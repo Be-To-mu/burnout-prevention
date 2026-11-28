@@ -15,7 +15,7 @@ People in meeting-heavy jobs burn out because the same kinds of events keep drai
 - Put concrete downtime events, using the person's best activity, into empty gaps in the calendar.
 
 ## Non-goals (MVP)
-- Real wearable data (Huawei Band / Apple Health). Heart rate is simulated.
+- Real wearable data (Huawei Band). Health data is **sample data written into Apple Health** (see below), so the app reads it exactly as it would read a real watch's data.
 - The Ask Margin chat assistant and everything else in `MVP_PROMPT.md` (score from sleep, meetings and email; gauge-first Today screen).
 - App Store readiness, multiple users, accounts, a cloud backend.
 
@@ -53,7 +53,8 @@ Laptop (Python)                         iPhone
 │    movie person      │   /state      ┌───────────────────────────────────────┐
 │ /register (token)    │ ◀───────────▶ │ App (SwiftUI)                          │
 └──────────────────────┘  (foreground) │  EventKit ← Google demo calendar       │
-                                       │  HR simulator · learners · Planner     │
+                                       │  HealthKit (sample data) · learners ·  │
+                                       │  Planner                              │
                                        │  writes snapshot · handles actions     │
                                        └───────────────────────────────────────┘
 ```
@@ -62,7 +63,23 @@ Laptop (Python)                         iPhone
 - **CalendarStore (EventKit, full access).** Reads the chosen demo calendar (picked in Settings, defaulting to the Google account's calendar). For each event it keeps title, start, end, whether the user is the organiser, and attendee count.
 - **Event similarity (title + description + people).** Each event gets a text profile: title, the calendar description (Google copies the invite body into it), organiser and attendee domains. Similarity uses on-device sentence embeddings (Apple `NaturalLanguage`, `NLEmbedding.sentenceEmbedding`) on title + description, plus a bonus for the same organiser or attendees. Events above a threshold join the same **event group**, so "Client demo – Acme" and "Pitch walkthrough for Globex" can match even with different titles. Groups are computed in the app and stored in the snapshot. The extension only looks them up, because it has too little memory to run embeddings. Downtime activities (walk, gym, yoga, movie, run...) are tagged by keyword.
 - **Invite emails (stretch).** Reading the invite emails themselves needs Gmail sign-in (OAuth) and about 45+ min. Google already puts the invite text in the event description, so the MVP uses that. Reading Gmail directly is a stretch goal.
-- **Heart rate simulator (deterministic, seeded).** Generates minute-level heart rate for the calendar's past weeks: a baseline of about 66 bpm with noise, a per-event-type stress lift (demos and reviews high, standups low), and per-activity recovery effects from the active **profile** (walker: walks lower heart rate strongly, movies barely; movie person: the reverse). The data is labeled "sample data" in the UI.
+- **Simulated health data in Apple Health (HealthKit).** A **Load sample health data** step writes about 4 weeks of sample data into HealthKit, aligned with the demo calendar:
+  - **Heart rate:** every few minutes, with a baseline of about 66 bpm and noise.
+  - **Lifts from stress:** heart rate rises from the profile's hidden stress causes.
+  - **Drops from recovery:** heart rate falls from the profile's recovery activities.
+  - **HRV (SDNN):** a few readings a day, lower on stressful days.
+  - **Resting heart rate:** daily.
+  - **Blood oxygen (SpO₂):** periodic, mostly 95–99%.
+  - **Sleep:** nightly stages, shorter and more broken after heavy days.
+  - **Steps:** low during meetings, high during walks.
+
+  Every sample carries metadata `{burnout_demo: true, profile}` so **Reset** deletes exactly the sample data and nothing else. The data shows up in the Health app, so a judge can open Health and see it. The app reads everything back through normal HealthKit queries, as a real product would. HealthKit works in the Simulator too, so the whole loop can be built there. During the live demo, a spike or calm-down from the laptop is also written into HealthKit by the app when it next runs (on a notification action or when opened). Health data is locked while the phone is locked, so the extension reads only the snapshot, never HealthKit.
+- **How each signal is used.**
+  - **Heart rate:** stress spikes and lift per factor.
+  - **HRV:** a second stress signal; low HRV on a day strengthens the evidence.
+  - **Sleep:** short or broken sleep lowers the next day's spike threshold, because the person is more vulnerable. Sleep after a downtime activity counts towards its recovery score.
+  - **Resting heart rate + HRV trend over weeks:** a simple **burnout trend** on Today (rising resting heart rate, falling HRV, shrinking sleep).
+  - **SpO₂:** shown for context only, not used in decisions.
 - **Personal stress model (learned, not fixed).** From the history the app learns this person's normal range: baseline and spread of heart rate at rest, by time of day. "Unusual stress" = heart rate beyond their own usual range (starting at ≥ 2 standard deviations above their time-of-day baseline for ≥ 5 min while still), and the threshold adapts with their confirmations: a confirmed "very stressful" at a lower lift lowers their threshold, and repeated "not stressful" raises it. Live state comes from the laptop: a spike push, or `/state` while the app is open.
 - **Never interrupt during the event.** The person may be presenting or in a meeting. When a spike happens during an event, the app only records it. The extension rewrites the push into a **passive** notification (no sound or banner, Notification Centre only): "Noted, I'll check in after Client demo."
 - **Check-in after the event ends** (end time + 2 min, or when the spike calms if there's no event). One notification asks **"Client demo looked stressful. Was it?"** (Very / A bit / Not really), and the move proposal follows. The answer also feeds the threshold and the learners. In real use the app schedules this for the event's end. In the demo, the laptop's **End event** button sends it, so the judges don't wait.
@@ -77,7 +94,7 @@ Laptop (Python)                         iPhone
 
   For each factor value, the app computes the average heart rate lift versus the personal baseline, the share confirmed stressful, and sample counts. A simple regularised regression over all factors together (about 100 events, fast on device) separates causes that overlap, e.g. Jan is in most demos. A factor is a **known stressor** with ≥ 3 samples and either an unusual lift or mostly "very stressful" confirmations.
 - **Explanation names the real cause.** "It's not demos, it's meetings with Jan: +28% across 6 meetings, any topic. You called 5 of 6 very stressful." The planner's "similar upcoming events" are those sharing the **strongest factor(s)**, not just the same event type. If the strongest factor is load, e.g. back-to-back days, it proposes moving whatever makes that day back-to-back.
-- **Demo profiles have hidden causes.** The simulator bakes a cause into each profile (e.g. profile 1: a specific person; profile 2: back-to-back afternoons), and the app has to discover it.
+- **Demo profiles have hidden causes.** The sample-data generator bakes a cause into each profile (e.g. profile 1: a specific person; profile 2: back-to-back afternoons), and the app has to discover it.
 - **Recovery learner.** For each downtime activity, the heart rate drop during the block and 60 min after, versus the hour before, with a sample count. Ranked best first, needing ≥ 3 samples. Wording describes an association, not a cause: "after walks your heart rate settled 18% faster (9 walks)".
 - **Planner (shared source, used by both the app and the extension).** On a spike at time *t*:
   1. (Runs at the post-event check-in.) Current event = the calendar event covering *t*. If none, the most recent event that ended within 30 min.
@@ -102,6 +119,7 @@ Laptop (Python)                         iPhone
 - **Stress spike:** sets the state and sends an APNs alert push (sandbox, token auth with a `.p8` key, HTTP/2) with `mutable-content: 1`, the generic fallback text, and `{kind: "spike", hr, at, profile}`.
 - **Calm down:** sets the state and sends a push ("Back to normal").
 - **Reset demo:** the app records every event it moves or creates (id + original times) and the control page's Reset puts the Google calendar back, so the demo can be rerun. Moving an organiser event with attendees may email them, so the sample attendees should be dummy addresses.
+- **Load sample health data / Reset** (per profile): tells the app to write or delete the HealthKit sample data.
 - **Profile switch (walker / movie person):** sets the state. Every push carries the profile, so the extension uses it even if the app is suspended.
 
 ## What's needed from the team
@@ -116,8 +134,8 @@ Laptop (Python)                         iPhone
 - How the laptop address is entered (text field is fine).
 
 ## Build order (timeboxed)
-1. Xcode project with app + extension + App Group. Planner, learners and simulator as plain Swift with unit tests against a fixture calendar (Simulator). **~1 h 15**
-2. EventKit read of the Google calendar, the snapshot writer, and the Today and Insights screens. **~1 h**
+1. Xcode project with app + extension + App Group. Planner, learners and the sample-data generator as plain Swift with unit tests against a fixture calendar (Simulator). **~1 h 15**
+2. HealthKit sample-data write/read/reset, EventKit read of the Google calendar, the snapshot writer, and the Today and Insights screens. **~1 h**
 3. Laptop server, APNs push, token registration. **~45 min**
 4. Service Extension rewrite and the notification actions moving events. **~1 h.** Checkpoint at hour 3.5, falling back to tap-to-open.
 5. Rehearse the demo on the real iPhone and reset the calendar between runs. **~45 min**
