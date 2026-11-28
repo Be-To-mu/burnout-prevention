@@ -1,6 +1,7 @@
 import BurnoutCore
 import Observation
 import SwiftUI
+import UIKit
 
 /// A calming activity: built-in ones map to what Doula can detect in the calendar; custom ones are the user's own.
 struct CalmingActivity: Identifiable, Hashable, Codable {
@@ -86,14 +87,21 @@ struct ActivityCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             ZStack {
-                LinearGradient(colors: [colors.0, colors.1], startPoint: .topLeading, endPoint: .bottomTrailing)
-                Circle().fill(Theme.amber.opacity(activity.tone == .moss ? 0.18 : 0.55))
-                    .frame(width: 150, height: 170).blur(radius: 18)
-                    .offset(x: -28, y: -40)
-                Image(systemName: activity.symbol)
-                    .font(.system(size: 54, weight: .light))
-                    .foregroundStyle(Theme.card.opacity(0.92))
-                    .shadow(color: Theme.cocoa.opacity(0.35), radius: 10, y: 6)
+                if let photo = UIImage(named: "activity-\(activity.id)") {
+                    Color.clear.overlay(Image(uiImage: photo).resizable().scaledToFill())
+                    // One warm grade over every photo, darker at the bottom for the caption.
+                    LinearGradient(colors: [Theme.amber.opacity(0.10), Theme.cocoa.opacity(0.10), Theme.cocoa.opacity(0.55)],
+                                   startPoint: .top, endPoint: .bottom)
+                } else {
+                    LinearGradient(colors: [colors.0, colors.1], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    Circle().fill(Theme.amber.opacity(activity.tone == .moss ? 0.18 : 0.55))
+                        .frame(width: 150, height: 170).blur(radius: 18)
+                        .offset(x: -28, y: -40)
+                    Image(systemName: activity.symbol)
+                        .font(.system(size: 54, weight: .light))
+                        .foregroundStyle(Theme.card.opacity(0.92))
+                        .shadow(color: Theme.cocoa.opacity(0.35), radius: 10, y: 6)
+                }
                 if let caption {
                     VStack { Spacer()
                         Text(caption).font(.caption.weight(.semibold)).foregroundStyle(Theme.card)

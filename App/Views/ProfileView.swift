@@ -5,12 +5,11 @@ import SwiftUI
 struct ProfileView: View {
     @Environment(AppModel.self) private var model
     @Environment(ActivityLibrary.self) private var library
-    @State private var tab = Tab.calming
+    @State private var tab = Tab.checkIns
     @State private var showingCatalog = false
     @State private var showingSettings = false
-    @State private var showingCalendar = false
 
-    enum Tab: String, CaseIterable { case calming = "Calming", stressful = "Stressful moments" }
+    enum Tab: String, CaseIterable { case checkIns = "Check-ins", calming = "Calming", stressful = "Stressful" }
 
     var body: some View {
         let calm = library.calmList(recovery: model.snapshot?.recovery ?? [])
@@ -19,10 +18,13 @@ struct ProfileView: View {
                 VStack(spacing: 16) {
                     summary(calmCount: calm.count)
                     Picker("Show", selection: $tab) {
-                        ForEach(Tab.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        ForEach(Tab.allCases, id: \.self) { t in
+                            Text(t == .checkIns && !model.openCheckIns.isEmpty ? "Check-ins (\(model.openCheckIns.count))" : t.rawValue).tag(t)
+                        }
                     }
                     .pickerStyle(.segmented)
                     switch tab {
+                    case .checkIns: checkIns
                     case .calming: calmingList(calm)
                     case .stressful: stressList
                     }
@@ -32,9 +34,7 @@ struct ProfileView: View {
             .doulaBackground()
             .sheet(isPresented: $showingCatalog) { ActivitiesView(isSheet: true) }
             .sheet(isPresented: $showingSettings) { SettingsView() }
-            .sheet(isPresented: $showingCalendar) {
-                CalendarView(store: model.calendar) { Task { await model.refresh() } }
-            }
+
         }
     }
 
@@ -62,11 +62,7 @@ struct ProfileView: View {
                 Text(model.personName).font(.title2.weight(.semibold)).foregroundStyle(Theme.card)
                 Text(subtitle).font(.subheadline).foregroundStyle(Theme.onDarkSecondary).multilineTextAlignment(.center)
             }
-            HStack(spacing: 12) {
-                OutlinePill(title: "Add calmer") { showingCatalog = true }
-                OutlinePill(title: "Settings") { showingSettings = true }
-            }
-            OutlinePill(title: "Calendar") { showingCalendar = true }
+            OutlinePill(title: "Settings") { showingSettings = true }
         }
         .padding(20)
         .background(LinearGradient(colors: [Color(red: 0.13, green: 0.11, blue: 0.10), Theme.cocoa], startPoint: .top, endPoint: .bottom),
@@ -89,6 +85,29 @@ struct ProfileView: View {
                       title: item.activity.name,
                       detail: item.score.map { "Heart rate settles \(Int($0.drop * 100))% faster" } ?? "Doula will learn how well this works",
                       tone: item.activity.tone == .moss ? Theme.moss : Theme.umber, accent: Theme.calmText)
+        }
+    }
+
+    @ViewBuilder private var checkIns: some View {
+        let open = model.openCheckIns
+        if open.isEmpty {
+            Card { Label("You're all caught up.", systemImage: "checkmark.circle").foregroundStyle(Theme.calmText) }
+        }
+        ForEach(open) { item in
+            switch item {
+            case .stress(let m):
+                CheckInCard(kicker: m.event.start.short, title: "\(m.event.title) looked stressful. Was it?",
+                            detail: m.lift.map { "Heart rate +\(Int($0 * 100))% above your normal" },
+                            choices: [("Very", Theme.cocoa), ("A bit", Theme.umber), ("Not really", Theme.umber.opacity(0.08))]) { i in
+                    Task { await model.answer(m, [Answer.very, .aBit, .notReally][i]) }
+                }
+            case .calm(let m):
+                CheckInCard(kicker: m.event.start.short, title: "Did \(m.event.title.lowercased()) help you unwind?",
+                            detail: m.drop.flatMap { $0 > 0.01 ? "Heart rate settled \(Int($0 * 100))% afterwards" : nil },
+                            choices: [("Yes", Theme.deepMoss), ("Not really", Theme.umber.opacity(0.08))]) { i in
+                    model.rate(m, helped: i == 0)
+                }
+            }
         }
     }
 
@@ -162,4 +181,30 @@ private struct MomentRow: View {
 
 extension String {
     func ifEmpty(_ fallback: String) -> String { isEmpty ? fallback : self }
+}
+
+/// An open question from a recent event or activity, answered in one tap.
+private struct CheckInCard: View {
+    var kicker: String; var title: String; var detail: String?
+    var choices: [(String, Color)]
+    var choose: (Int) -> Void
+    var body: some View {
+        Card {
+            Text(kicker).font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
+            Text(title).font(.headline).foregroundStyle(Theme.ink)
+            if let detail { Text(detail).font(.subheadline).foregroundStyle(Theme.muted) }
+            HStack(spacing: 8) {
+                ForEach(Array(choices.enumerated()), id: \.offset) { i, c in
+                    let light = c.1 == Theme.umber.opacity(0.08)
+                    Button { choose(i) } label: {
+                        Text(c.0).font(.subheadline.weight(.semibold))
+                            .foregroundStyle(light ? Theme.umber : Theme.card)
+                            .frame(maxWidth: .infinity).padding(.vertical, 10)
+                            .background(c.1, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
 }

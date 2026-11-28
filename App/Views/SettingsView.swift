@@ -4,6 +4,7 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @State private var showingCalendar = false
 
     var body: some View {
         @Bindable var model = model
@@ -36,6 +37,7 @@ struct SettingsView: View {
                     if model.isWorking { ProgressView() }
                 }
                 Section("Calendar") {
+                    Button("Open calendar") { showingCalendar = true }
                     Picker("Demo calendar", selection: Binding(
                         get: { model.calendar.demoCalendarID ?? "" },
                         set: { model.calendar.demoCalendarID = $0; Task { await model.refresh() } })) {
@@ -54,6 +56,7 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Settings")
+            .sheet(isPresented: $showingCalendar) { CalendarView(store: model.calendar) { Task { await model.refresh() } } }
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .doulaBackground()
         }

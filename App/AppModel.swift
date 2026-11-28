@@ -44,6 +44,46 @@ final class AppModel {
         var id: String { event.id }
     }
     private(set) var calmHistory: [CalmMoment] = []
+
+    /// Minutes per day with heart rate clearly above (stress) or below (calm) the person's own normal.
+    struct DayBalance: Identifiable, Equatable {
+        var day: Date
+        var stressMinutes: Double
+        var calmMinutes: Double
+        var id: Date { day }
+    }
+    private(set) var dailyBalance: [DayBalance] = []
+
+    /// "Did this help you unwind?" answers for past downtime, by event id.
+    var activityRatings: [String: Bool] {
+        get { GroupFile.read([String: Bool].self, from: groupFileURL("activityRatings.json")) ?? [:] }
+        set { try? GroupFile.write(newValue, to: groupFileURL("activityRatings.json")) }
+    }
+
+    enum CheckIn: Identifiable, Equatable {
+        case stress(StressMoment)
+        case calm(CalmMoment)
+        var id: String { switch self { case .stress(let m): "s-" + m.id; case .calm(let m): "c-" + m.id } }
+        var date: Date { switch self { case .stress(let m): m.event.start; case .calm(let m): m.event.start } }
+    }
+
+    /// Questions still open from the last 7 days: stressful moments without an answer, downtime without a rating.
+    var openCheckIns: [CheckIn] {
+        let since = now().addingTimeInterval(-7 * 86400)
+        let ratings = activityRatings
+        let s = stressMoments.filter { $0.answer == nil && $0.event.start >= since }.map(CheckIn.stress)
+        let c = calmHistory.filter { ratings[$0.id] == nil && $0.event.start >= since }.map(CheckIn.calm)
+        return (s + c).sorted { $0.date > $1.date }
+    }
+
+    func rate(_ m: CalmMoment, helped: Bool) {
+        var r = activityRatings; r[m.id] = helped; activityRatings = r
+    }
+
+    func answer(_ m: StressMoment, _ a: Answer) async {
+        record(answer: a, eventID: m.id, observedHR: nil)
+        await refresh()
+    }
     var personName: String {
         didSet { defaults.set(personName, forKey: "personName") }
     }
@@ -138,6 +178,16 @@ final class AppModel {
         do { try SnapshotStore.write(snap, to: groupFileURL("snapshot.json")) }
         catch { lastError = "Couldn't save the snapshot: \(error.localizedDescription)" }
         snapshot = snap
+        let cal = Calendar.current
+        var byDay: [Date: (Double, Double)] = [:]
+        for p in hr {
+            let z = baseline.z(p)
+            let d = cal.startOfDay(for: p.date)
+            var v = byDay[d] ?? (0, 0)
+            if z >= 1.5 { v.0 += 5 } else if z <= -0.5 { v.1 += 5 }   // samples are ~5 min apart
+            byDay[d] = v
+        }
+        dailyBalance = byDay.map { DayBalance(day: $0.key, stressMinutes: $0.value.0, calmMinutes: $0.value.1) }.sorted { $0.day < $1.day }
         calmHistory = past.compactMap { e -> CalmMoment? in
             guard let a = activity(for: e) else { return nil }
             let before = meanHeartRate(hr, in: DateInterval(start: e.start.addingTimeInterval(-3600), end: e.start))

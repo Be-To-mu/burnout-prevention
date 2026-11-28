@@ -16,36 +16,7 @@ struct InsightsView: View {
                     Text("Patterns from your last 4 weeks. These are associations, not diagnoses.")
                         .font(.subheadline).foregroundStyle(Theme.muted)
 
-                    SectionTitle(text: "Protecting your week")
-                    let flagged = model.flaggedUpcoming
-                    if flagged.isEmpty {
-                        Card { Text("Nothing this week looks like a known stressor.").foregroundStyle(Theme.muted) }
-                    }
-                    ForEach(flagged) { f in FlaggedRow(flagged: f) }
-
-                    SectionTitle(text: "What stresses you")
-                    Card {
-                        let s = (model.snapshot?.factorScores ?? []).filter(\.isStressor)
-                        if s.isEmpty { Text("No clear stressors yet.").foregroundStyle(Theme.muted) }
-                        ForEach(s.prefix(5), id: \.self) { f in
-                            Bar(label: model.label(f.factor).capitalizedFirst, value: f.lift, color: Theme.terracotta,
-                                trailing: "+\(Int(f.lift * 100))%",
-                                note: "\(f.samples) events" + (f.answeredCount > 0 ? " · you said \(f.confirmedCount)/\(f.answeredCount) very stressful" : ""))
-                        }
-                    }
-
-                    SectionTitle(text: "What helps you recover")
-                    Card {
-                        let r = model.snapshot?.recovery ?? []
-                        if r.isEmpty { Text("Not enough downtime yet to compare.").foregroundStyle(Theme.muted) }
-                        ForEach(r, id: \.self) { x in
-                            Bar(label: x.activity.label, value: max(0, x.drop), color: Theme.sage,
-                                trailing: x.drop > 0 ? "−\(Int(x.drop * 100))%" : "no change",
-                                note: "\(x.samples) times" + (x.sleepBonusMinutes > 5 ? " · \(Int(x.sleepBonusMinutes)) min more sleep that night" : ""))
-                        }
-                    }
-
-                    SectionTitle(text: "Burnout trend")
+                    SectionTitle(text: "Health data")
                     Card {
                         Spark(title: "Resting heart rate", unit: "bpm", points: model.trend.restingHR, color: Theme.terracotta)
                         Divider().overlay(Theme.line)
@@ -57,6 +28,37 @@ struct InsightsView: View {
                             HStack { Text("Blood oxygen").foregroundStyle(Theme.ink); Spacer()
                                 Text("\(Int((o > 1 ? o : o * 100).rounded()))%").foregroundStyle(Theme.muted) }
                                 .font(.subheadline)
+                        }
+                    }
+
+                    SectionTitle(text: "Stress vs calm")
+                    Card { BalanceChart(days: model.dailyBalance) }
+
+                    SectionTitle(text: "Protecting your week")
+                    let flagged = model.flaggedUpcoming
+                    if flagged.isEmpty {
+                        Card { Text("Nothing this week looks like a known stressor.").foregroundStyle(Theme.muted) }
+                    }
+                    ForEach(flagged) { f in FlaggedRow(flagged: f) }
+
+                    SectionTitle(text: "What stresses you")
+                    let stressors = (model.snapshot?.factorScores ?? []).filter(\.isStressor).prefix(4)
+                    if stressors.isEmpty { Card { Text("No clear stressors yet.").foregroundStyle(Theme.muted) } }
+                    ForEach(Array(stressors), id: \.self) { f in StressorCard(score: f) }
+
+                    SectionTitle(text: "What helps you recover")
+                    Card {
+                        let recent = model.calmHistory.filter { ($0.drop ?? 0) > 0.02 }.prefix(6)
+                        if recent.isEmpty { Text("No calming activities found in your calendar yet.").foregroundStyle(Theme.muted) }
+                        ForEach(Array(recent.enumerated()), id: \.element.id) { i, m in
+                            if i > 0 { Divider().overlay(Theme.line) }
+                            EventLine(title: m.event.title, date: m.event.start,
+                                      value: "−\(Int((m.drop ?? 0) * 100))%", color: Theme.calmText,
+                                      symbol: CalmingActivity.catalog.first { $0.detects == m.activity }?.symbol ?? "leaf")
+                        }
+                        if let best = model.snapshot?.recovery.first {
+                            Text("Overall, \(best.activity.label.lowercased()) settles your heart rate most (\(best.samples) times).")
+                                .font(.footnote).foregroundStyle(Theme.muted).padding(.top, 4)
                         }
                     }
                 }
@@ -142,4 +144,88 @@ struct FlaggedRow: View {
 
 extension String {
     var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
+}
+
+/// Daily minutes clearly above (stress) vs below (calm) the person's own normal heart rate.
+struct BalanceChart: View {
+    var days: [AppModel.DayBalance]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 16) {
+                Label("Calm", systemImage: "circle.fill").foregroundStyle(Theme.calmText)
+                Label("Stress", systemImage: "circle.fill").foregroundStyle(Theme.stressText)
+                Spacer()
+                Text("minutes per day").foregroundStyle(Theme.muted)
+            }
+            .font(.caption.weight(.semibold))
+            if days.isEmpty {
+                Text("Load sample data to see your days.").foregroundStyle(Theme.muted)
+            } else {
+                Chart {
+                    ForEach(days) { d in
+                        BarMark(x: .value("Day", d.day, unit: .day), y: .value("Calm", d.calmMinutes))
+                            .foregroundStyle(Theme.moss)
+                        BarMark(x: .value("Day", d.day, unit: .day), y: .value("Stress", -d.stressMinutes))
+                            .foregroundStyle(Theme.clay)
+                    }
+                    RuleMark(y: .value("Zero", 0)).foregroundStyle(Theme.line)
+                }
+                .chartYAxis {
+                    AxisMarks { v in
+                        AxisGridLine().foregroundStyle(Theme.line)
+                        AxisValueLabel { if let n = v.as(Double.self) { Text("\(Int(abs(n)))") } }
+                    }
+                }
+                .chartXAxis { AxisMarks(values: .stride(by: .day, count: 7)) { _ in AxisValueLabel(format: .dateTime.day().month(.abbreviated)) } }
+                .frame(height: 190)
+                .accessibilityLabel("Calm and stress minutes per day for the last \(days.count) days")
+                let calmDays = days.filter { $0.calmMinutes > $0.stressMinutes }.count
+                Text("\(calmDays) of your last \(days.count) days had more calm than stress.")
+                    .font(.footnote).foregroundStyle(Theme.muted)
+            }
+        }
+    }
+}
+
+/// A stress factor with the calendar events behind it: recent ones and what's coming up.
+struct StressorCard: View {
+    @Environment(AppModel.self) private var model
+    var score: FactorScore
+    var body: some View {
+        let past = model.stressMoments.filter { model.snapshot?.factorsOf($0.event).contains(score.factor) ?? false }.prefix(3)
+        let next = model.flaggedUpcoming.filter { $0.factor == score.factor }.prefix(2)
+        Card {
+            HStack(alignment: .firstTextBaseline) {
+                Text(model.label(score.factor).capitalizedFirst).font(.headline).foregroundStyle(Theme.ink)
+                Spacer()
+                Text("+\(Int(score.lift * 100))%").font(.subheadline.monospacedDigit().weight(.semibold)).foregroundStyle(Theme.stressText)
+            }
+            Text("\(score.samples) events" + (score.answeredCount > 0 ? " · you said \(score.confirmedCount) of \(score.answeredCount) very stressful" : ""))
+                .font(.caption).foregroundStyle(Theme.muted)
+            ForEach(Array(past)) { m in
+                EventLine(title: m.event.title, date: m.event.start,
+                          value: m.lift.map { "+\(Int($0 * 100))%" } ?? "", color: Theme.stressText, symbol: "waveform.path.ecg")
+            }
+            ForEach(Array(next)) { f in
+                EventLine(title: f.event.title, date: f.event.start, value: "coming up", color: Theme.umber, symbol: "calendar")
+            }
+        }
+    }
+}
+
+struct EventLine: View {
+    var title: String; var date: Date; var value: String; var color: Color; var symbol: String
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol).frame(width: 22).foregroundStyle(color)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.subheadline.weight(.medium)).foregroundStyle(Theme.ink).lineLimit(1)
+                Text(date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)))
+                    .font(.caption).foregroundStyle(Theme.muted)
+            }
+            Spacer()
+            Text(value).font(.subheadline.monospacedDigit().weight(.semibold)).foregroundStyle(color)
+        }
+        .accessibilityElement(children: .combine)
+    }
 }
