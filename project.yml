@@ -44,7 +44,7 @@ targets:
           NSAllowsArbitraryLoads: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.betomu.burnout
+        PRODUCT_BUNDLE_IDENTIFIER: com.health.doula
         GENERATE_INFOPLIST_FILE: NO
   BurnoutNotify:
     type: app-extension
@@ -65,7 +65,7 @@ targets:
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.betomu.burnout.notify
+        PRODUCT_BUNDLE_IDENTIFIER: com.health.doula.notify
   AppTests:
     type: bundle.unit-test
     platform: iOS

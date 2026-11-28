@@ -61,6 +61,7 @@ def test_reads_dotenv_but_prefers_exported_settings(tmp_path, monkeypatch):
         assert config.key_pem == b"test key"
         assert config.key_id == "EXPORTEDKEY"
         assert config.team_id == "FILETEAM"
+        assert config.topic == "com.health.doula"
         assert config.host == "api.sandbox.push.apple.com"
     finally:
         apns._config.cache_clear()

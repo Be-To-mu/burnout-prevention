@@ -86,7 +86,7 @@ def _config() -> _Config:
             key_pem=Path(key_path).expanduser().read_bytes(),
             key_id=key_id,
             team_id=team_id,
-            topic=settings.get("APNS_TOPIC") or "com.betomu.burnout",
+            topic=settings.get("APNS_TOPIC") or "com.health.doula",
             host=host,
         )
     except OSError:
