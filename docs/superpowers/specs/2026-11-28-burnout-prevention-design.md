@@ -1,0 +1,104 @@
+# Burnout prevention: design
+
+*28 Nov 2026 · hackathon, 5-hour build · iPhone app + laptop demo controller*
+
+## Intent
+
+People in meeting-heavy jobs burn out because the same kinds of events keep draining them and recovery never gets put in the calendar. The app spots a stress spike, works out which **type** of event caused it, and protects the rest of the week. It moves similar events if it can, nudges if it can't, and books downtime that is proven to work **for this person**. Learning each person's own recovery is the core idea: for some it's walking, for others a movie.
+
+**Demo success:** in about 2 minutes the judges see a spike triggered from the laptop, a notification on the phone that names the event and proposes moving a similar event later in the week, one tap that moves it in the real calendar, and a downtime suggestion that differs between two people's profiles.
+
+## Goals
+- Spike → event type → similar upcoming events → move or nudge, delivered as a **notification** while the app is in the background.
+- Learn which event types stress the person and which downtime activities bring them back down, and show the evidence (sample counts).
+- Put concrete downtime events, using the person's best activity, into empty gaps in the calendar.
+
+## Non-goals (MVP)
+- Real wearable data (Huawei Band / Apple Health). Heart rate is simulated.
+- The Ask Margin chat assistant and everything else in `MVP_PROMPT.md` (score from sleep, meetings and email; gauge-first Today screen).
+- App Store readiness, multiple users, accounts, a cloud backend.
+
+## Anti-goals
+- A demo that only works because the laptop scripted the answer (approach A). The phone must make the decision.
+- Moving an event the user doesn't own, or one with many attendees, without asking.
+- Presenting simulated data as real. The app labels it as sample data.
+
+## Constraints
+- 5 hours, 2 people (Tom, Alexei). Paid Apple developer account available.
+- **The sample calendar already exists in a Gmail account's Google Calendar, covering more than a week.** The iPhone gets it by adding that Google account in iOS Settings, after which EventKit sees it like any other calendar. Moves made through EventKit sync back to Google.
+- The phone and laptop are connected during the demo (iPhone Personal Hotspot). The laptop needs internet to reach Apple's push service, and the hotspot provides it.
+- iOS suspends background apps, so delivery is a **visible push notification** from the laptop through APNs.
+
+## Approaches considered
+| | How | Trade-off |
+|---|---|---|
+| **A. Laptop writes the message** | The laptop composes the full alert text | Simplest and most reliable, but the phone does no thinking. Breaks if the calendar changes. **Fallback only.** |
+| **B. Silent push wakes the app** | The app wakes, decides, and posts a local notification | The real-product design, but iOS may delay or drop silent pushes. Too risky on stage. |
+| **C. Notification Service Extension** ✅ | A visible push with `mutable-content: 1`. The extension on the phone rewrites the alert using the app's calendar snapshot and learned history | Phone logic is real and iOS runs the extension reliably. About 1 h more than A. **Chosen.** |
+
+**Fallback ladder:** if the extension fails at runtime, the laptop's generic text ("Stress spike detected, tap to see what to protect") still shows, and tapping it opens the app, which computes and shows the same proposal in-app. If the extension isn't working by **hour 3.5**, stop and rely on tap-to-open. Approach A is the last resort.
+
+## Design
+
+### Components
+```
+Laptop (Python)                         iPhone
+┌──────────────────────┐   APNs push   ┌───────────────────────────────────────┐
+│ Control page         │ ────────────▶ │ Notification Service Extension         │
+│  Stress spike        │               │  reads App Group snapshot → Planner →  │
+│  Calm down           │               │  rewrites alert + action buttons       │
+│  Profile: walker /   │               └───────────────────────────────────────┘
+│    movie person      │   /state      ┌───────────────────────────────────────┐
+│ /register (token)    │ ◀───────────▶ │ App (SwiftUI)                          │
+└──────────────────────┘  (foreground) │  EventKit ← Google demo calendar       │
+                                       │  HR simulator · learners · Planner     │
+                                       │  writes snapshot · handles actions     │
+                                       └───────────────────────────────────────┘
+```
+
+### Phone app
+- **CalendarStore (EventKit, full access).** Reads the chosen demo calendar (picked in Settings, defaulting to the Google account's calendar). For each event it keeps title, start, end, whether the user is the organiser, and attendee count.
+- **Event type.** Each title is normalised into a type key: lowercase, numbers, dates and text after " – " / ":" / "with" stripped, leaving keywords like `demo`, `standup`, `1:1`, `budget review`. A small keyword table maps synonyms (`pitch`/`demo`). Downtime types (walk, gym, yoga, movie, run, lunch break...) are tagged as recovery activities.
+- **Heart rate simulator (deterministic, seeded).** Generates minute-level heart rate for the calendar's past weeks: a baseline of about 66 bpm with noise, a per-event-type stress lift (demos and reviews high, standups low), and per-activity recovery effects from the active **profile** (walker: walks lower heart rate strongly, movies barely; movie person: the reverse). The data is labeled "sample data" in the UI.
+- **Stress detection.** Baseline = the person's resting median. A spike is heart rate ≥ 125% of baseline for ≥ 5 min while the simulated step count is low. Live state comes from the laptop: a spike push, or `/state` while the app is open.
+- **Trigger learner.** For each event type, the average heart rate lift during past events versus baseline, with a sample count. A type counts as a known stressor at lift ≥ 15% with ≥ 3 samples.
+- **Recovery learner.** For each downtime activity, the heart rate drop during the block and 60 min after, versus the hour before, with a sample count. Ranked best first, needing ≥ 3 samples. Wording describes an association, not a cause: "after walks your heart rate settled 18% faster (9 walks)".
+- **Planner (shared source, used by both the app and the extension).** On a spike at time *t*:
+  1. Current event = the calendar event covering *t*. If none, the most recent event that ended within 30 min.
+  2. Similar events = events of the same type in the next 7 days.
+  3. For each similar event: **movable** if the user is the organiser and attendees ≤ 3. Otherwise **nudge**.
+  4. Move proposal: from the movable similar events, the one on the busiest day (most booked minutes). New slot = the first free gap of the same length next week, 09:00–17:00, avoiding days that already hold one of these events.
+  5. Nudge proposal: a 15-min "Prep" block before and a 20-min "Recover" block after, where free.
+  6. Downtime proposal: the top recovery activity in the next free gap of ≥ 30 min today or tomorrow.
+- **Snapshot (App Group JSON).** Upcoming 14 days of events, the type table, the recovery ranking, the baseline and the active profile. Rewritten on launch, on `EKEventStoreChanged`, and on background refresh. The extension reads only this file and never touches EventKit.
+- **Notification actions.** Category `RESCHEDULE` offers Move it / Keep it. Category `NUDGE` offers Add prep + recovery / Dismiss. Both categories also offer Book [activity]. The handlers run in the app (launched in the background) and write the change through EventKit, then post a short confirmation.
+- **Screens (minimal).**
+  - **Today:** current status (calm/spike) and the week ahead with flagged stressor events and proposed downtime.
+  - **Insights:** what stresses you and what helps you recover, with counts.
+  - **Settings:** laptop address, calendar, profile and a "sample data" note.
+  - Opening from a notification shows the proposal sheet.
+
+### Laptop controller (Python)
+- Small HTTP server with a one-page control panel. `POST /register {token}` stores the device token. `GET /state` returns `{stress: calm|spike, hr, profile, at}` for the app while it's open.
+- **Stress spike:** sets the state and sends an APNs alert push (sandbox, token auth with a `.p8` key, HTTP/2) with `mutable-content: 1`, the generic fallback text, and `{kind: "spike", hr, at, profile}`.
+- **Calm down:** sets the state and sends a push ("Back to normal").
+- **Reset demo:** the app records every event it moves or creates (id + original times) and the control page's Reset puts the Google calendar back, so the demo can be rerun. Moving an organiser event with attendees may email them, so the sample attendees should be dummy addresses.
+- **Profile switch (walker / movie person):** sets the state. Every push carries the profile, so the extension uses it even if the app is suspended.
+
+## What's needed from the team
+- The demo Google account added on the demo iPhone (Settings → Apps → Calendar → Calendar Accounts) and the calendar name.
+- In the sample data: the "Client demo"-style events (one current at demo time plus two later in the week, one movable with you as organiser and few attendees, one with many attendees), plus past events and downtime blocks over several weeks.
+- An APNs auth key (`.p8`), Key ID, Team ID and the bundle ID registered with Push and App Groups.
+
+## Left to the builder
+- Exact thresholds and the keyword table (tune against the real sample calendar).
+- Visual design. No direction has been agreed; keep it clean and simple.
+- Python framework and the APNs client library.
+- How the laptop address is entered (text field is fine).
+
+## Build order (timeboxed)
+1. Xcode project with app + extension + App Group. Planner, learners and simulator as plain Swift with unit tests against a fixture calendar (Simulator). **~1 h 15**
+2. EventKit read of the Google calendar, the snapshot writer, and the Today and Insights screens. **~1 h**
+3. Laptop server, APNs push, token registration. **~45 min**
+4. Service Extension rewrite and the notification actions moving events. **~1 h.** Checkpoint at hour 3.5, falling back to tap-to-open.
+5. Rehearse the demo on the real iPhone and reset the calendar between runs. **~45 min**
