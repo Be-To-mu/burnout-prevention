@@ -64,12 +64,24 @@ Laptop (Python)                         iPhone
 - **Invite emails (stretch).** Reading the invite emails themselves needs Gmail sign-in (OAuth) and about 45+ min. Google already puts the invite text in the event description, so the MVP uses that. Reading Gmail directly is a stretch goal.
 - **Heart rate simulator (deterministic, seeded).** Generates minute-level heart rate for the calendar's past weeks: a baseline of about 66 bpm with noise, a per-event-type stress lift (demos and reviews high, standups low), and per-activity recovery effects from the active **profile** (walker: walks lower heart rate strongly, movies barely; movie person: the reverse). The data is labeled "sample data" in the UI.
 - **Personal stress model (learned, not fixed).** From the history the app learns this person's normal range: baseline and spread of heart rate at rest, by time of day. "Unusual stress" = heart rate beyond their own usual range (starting at ≥ 2 standard deviations above their time-of-day baseline for ≥ 5 min while still), and the threshold adapts with their confirmations: a confirmed "very stressful" at a lower lift lowers their threshold, and repeated "not stressful" raises it. Live state comes from the laptop: a spike push, or `/state` while the app is open.
-- **Qualitative confirmation.** Every spike notification asks **"Was this very stressful?"** (Very / A bit / Not really). It's also asked in the app after events in a known stressor group. Answers are stored per event and per group. The sample history includes some past answers, so the demo starts with evidence.
-- **Trigger learner (quantity + quality).** For each event group: average heart rate lift versus the personal baseline, the share of past events confirmed as stressful, and sample counts. A group is a **known stressor** when the lift is unusual for this person **or** confirmations say so, with ≥ 3 samples. Insights shows both ("+24% heart rate, you called 4 of 5 very stressful").
+- **Never interrupt during the event.** The person may be presenting or in a meeting. When a spike happens during an event, the app only records it. The extension rewrites the push into a **passive** notification (no sound or banner, Notification Centre only): "Noted, I'll check in after Client demo."
+- **Check-in after the event ends** (end time + 2 min, or when the spike calms if there's no event). One notification asks **"Client demo looked stressful. Was it?"** (Very / A bit / Not really), and the move proposal follows. The answer also feeds the threshold and the learners. In real use the app schedules this for the event's end. In the demo, the laptop's **End event** button sends it, so the judges don't wait.
+- The sample history includes some past answers, so the demo starts with evidence.
+- **Stress factors: anything can be the cause.** Every past event is described by its factors:
+  - **Event group:** the similarity group.
+  - **People:** organiser, each attendee, and their domain.
+  - **Subject:** key topics from the title and description.
+  - **Time:** time of day and weekday.
+  - **Load:** duration, back-to-back (≤ 10 min gap before), and meeting minutes already that day.
+  - **Format:** online or in person, if location or link is present.
+
+  For each factor value, the app computes the average heart rate lift versus the personal baseline, the share confirmed stressful, and sample counts. A simple regularised regression over all factors together (about 100 events, fast on device) separates causes that overlap, e.g. Jan is in most demos. A factor is a **known stressor** with ≥ 3 samples and either an unusual lift or mostly "very stressful" confirmations.
+- **Explanation names the real cause.** "It's not demos, it's meetings with Jan: +28% across 6 meetings, any topic. You called 5 of 6 very stressful." The planner's "similar upcoming events" are those sharing the **strongest factor(s)**, not just the same event type. If the strongest factor is load, e.g. back-to-back days, it proposes moving whatever makes that day back-to-back.
+- **Demo profiles have hidden causes.** The simulator bakes a cause into each profile (e.g. profile 1: a specific person; profile 2: back-to-back afternoons), and the app has to discover it.
 - **Recovery learner.** For each downtime activity, the heart rate drop during the block and 60 min after, versus the hour before, with a sample count. Ranked best first, needing ≥ 3 samples. Wording describes an association, not a cause: "after walks your heart rate settled 18% faster (9 walks)".
 - **Planner (shared source, used by both the app and the extension).** On a spike at time *t*:
-  1. Current event = the calendar event covering *t*. If none, the most recent event that ended within 30 min.
-  2. Similar events = events of the same type in the next 7 days.
+  1. (Runs at the post-event check-in.) Current event = the calendar event covering *t*. If none, the most recent event that ended within 30 min.
+  2. Similar events = upcoming events in the next 7 days that share the strongest stress factor(s) of the current event.
   3. **Always aim to move.** Pick the similar event on the busiest day (most booked minutes). Proposed slot = the first free gap of the same length next week, 09:00–17:00, avoiding days that already hold an event from this group.
      - **The user is the organiser:** the notification offers **Move it** (moves through EventKit), **Can't move this**, and **Keep it**.
      - **Someone else organises it:** the notification offers **Ask to move** (opens a pre-written email to the organiser proposing the new slot), **Can't move this**, and **Keep it**.
@@ -80,12 +92,13 @@ Laptop (Python)                         iPhone
 - **Notification actions.** Category `MOVE_OWN` offers Move it / Can't move this / Keep it. Category `MOVE_ASK` offers Ask to move / Can't move this / Keep it. Category `FALLBACK` offers Add prep + recovery / Dismiss. A separate confirmation question asks: Very stressful / A bit / Not really. Unanswered move proposals are tracked so the fallback fires on timeout. The handlers run in the app (launched in the background) and write the change through EventKit, then post a short confirmation.
 - **Screens (minimal).**
   - **Today:** current status (calm/spike) and the week ahead with flagged stressor events and proposed downtime.
-  - **Insights:** what stresses you (heart rate lift + your own confirmations) and what helps you recover, with counts.
+  - **Insights:** which factors stress you (event type, people, subject, time, load), with heart rate lift and your own confirmations, and what helps you recover, with counts.
   - **Settings:** laptop address, calendar, profile and a "sample data" note.
   - Opening from a notification shows the proposal sheet.
 
 ### Laptop controller (Python)
 - Small HTTP server with a one-page control panel. `POST /register {token}` stores the device token. `GET /state` returns `{stress: calm|spike, hr, profile, at}` for the app while it's open.
+- **End event:** sends the post-event check-in push (the real app schedules it for the event's end time).
 - **Stress spike:** sets the state and sends an APNs alert push (sandbox, token auth with a `.p8` key, HTTP/2) with `mutable-content: 1`, the generic fallback text, and `{kind: "spike", hr, at, profile}`.
 - **Calm down:** sets the state and sends a push ("Back to normal").
 - **Reset demo:** the app records every event it moves or creates (id + original times) and the control page's Reset puts the Google calendar back, so the demo can be rerun. Moving an organiser event with attendees may email them, so the sample attendees should be dummy addresses.
