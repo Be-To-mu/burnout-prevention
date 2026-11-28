@@ -1,0 +1,123 @@
+import Foundation
+
+public enum MoveMode: String, Codable, Sendable { case own, ask }
+
+public struct MoveProposal: Codable, Sendable, Hashable {
+    public var eventID: String
+    public var title: String
+    public var mode: MoveMode
+    public var organizerEmail: String?
+    public var slot: DateInterval?
+    public var sharedFactor: Factor
+}
+
+public struct FallbackProposal: Codable, Sendable, Hashable {
+    public var eventID: String
+    public var title: String
+    public var prep: DateInterval?
+    public var recover: DateInterval?
+}
+
+public struct DowntimeProposal: Codable, Sendable, Hashable {
+    public var activity: Activity
+    public var slot: DateInterval
+}
+
+/// The event covering `t`, else the one that ended most recently within 30 min. Activities don't count.
+public func currentEvent(at t: Date, events: [CalEvent]) -> CalEvent? {
+    let meetings = events.filter { activity(for: $0) == nil }
+    if let e = meetings.filter({ $0.start <= t && t < $0.end }).max(by: { $0.start < $1.start }) { return e }
+    return meetings.filter { $0.end <= t && t.timeIntervalSince($0.end) <= 30 * 60 }.max { $0.end < $1.end }
+}
+
+func isFree(_ iv: DateInterval, _ events: [CalEvent]) -> Bool {
+    !events.contains { $0.start < iv.end && iv.start < $0.end }
+}
+
+func bookedMinutes(on day: Date, _ events: [CalEvent], calendar: Calendar) -> Double {
+    events.filter { calendar.isDate($0.start, inSameDayAs: day) && activity(for: $0) == nil }
+        .reduce(0) { $0 + $1.duration / 60 }
+}
+
+/// First free gap of `length` between `fromHour` and `toHour` on each day in `days`, stepping 15 min.
+func firstFreeSlot(length: TimeInterval, days: [Date], fromHour: Int, toHour: Int, events: [CalEvent],
+                   notBefore: Date? = nil, calendar: Calendar) -> DateInterval? {
+    for day in days {
+        let start = calendar.date(bySettingHour: fromHour, minute: 0, second: 0, of: day)!
+        let end = calendar.date(bySettingHour: toHour, minute: 0, second: 0, of: day)!
+        var t = start
+        while t.addingTimeInterval(length) <= end {
+            if notBefore.map({ t >= $0 }) ?? true {
+                let iv = DateInterval(start: t, duration: length)
+                if isFree(iv, events) { return iv }
+            }
+            t = t.addingTimeInterval(15 * 60)
+        }
+    }
+    return nil
+}
+
+/// Always aim to move: the upcoming event (next 7 days) that shares the current event's strongest stress
+/// factor, on the busiest day, to the first free same-length slot next week (09–17, Mon–Fri).
+public func proposeMove(after current: CalEvent, at t: Date, events: [CalEvent], factorsOf: (CalEvent) -> Set<Factor>,
+                        scores: [FactorScore], calendar: Calendar = .current) -> MoveProposal? {
+    let mine = factorsOf(current)
+    let strongest = scores.filter { $0.isStressor && mine.contains($0.factor) }.map(\.factor)
+    let horizon = t.addingTimeInterval(7 * 86400)
+    let upcoming = events.filter { $0.id != current.id && $0.start > t && $0.start <= horizon && activity(for: $0) == nil }
+
+    for factor in strongest {
+        let candidates = upcoming.filter { factorsOf($0).contains(factor) }
+        guard let pick = candidates.max(by: {
+            let a = bookedMinutes(on: $0.start, events, calendar: calendar), b = bookedMinutes(on: $1.start, events, calendar: calendar)
+            return a != b ? a < b : $0.start > $1.start   // busiest day; ties → earliest
+        }) else { continue }
+
+        // Next week = the first Monday after the event (independent of the locale's first weekday).
+        let nextMonday = calendar.nextDate(after: calendar.startOfDay(for: pick.start), matching: DateComponents(weekday: 2),
+                                           matchingPolicy: .nextTime)!
+        let days = (0..<5).map { calendar.date(byAdding: .day, value: $0, to: nextMonday)! }
+            .filter { d in !events.contains { calendar.isDate($0.start, inSameDayAs: d) && $0.id != pick.id && factorsOf($0).contains(factor) } }
+        let slot = firstFreeSlot(length: pick.duration, days: days, fromHour: 9, toHour: 17,
+                                 events: events.filter { $0.id != pick.id }, calendar: calendar)
+        return MoveProposal(eventID: pick.id, title: pick.title, mode: pick.organizerIsSelf ? .own : .ask,
+                            organizerEmail: pick.organizerEmail, slot: slot, sharedFactor: factor)
+    }
+    return nil
+}
+
+/// Only after "Can't move this" or a timeout: 15 min prep before, 20 min recovery after, where free.
+public func proposeFallback(for e: CalEvent, events: [CalEvent]) -> FallbackProposal {
+    let prep = DateInterval(start: e.start.addingTimeInterval(-15 * 60), end: e.start)
+    let rec = DateInterval(start: e.end, end: e.end.addingTimeInterval(20 * 60))
+    let others = events.filter { $0.id != e.id }
+    return FallbackProposal(eventID: e.id, title: e.title, prep: isFree(prep, others) ? prep : nil,
+                            recover: isFree(rec, others) ? rec : nil)
+}
+
+/// The person's best recovery activity in the first free ≥ 30 min gap, today or tomorrow, 09:00–20:00.
+public func proposeDowntime(at t: Date, events: [CalEvent], recovery: [RecoveryScore],
+                            calendar: Calendar = .current) -> DowntimeProposal? {
+    guard let best = recovery.first else { return nil }
+    let today = calendar.startOfDay(for: t)
+    let days = [today, calendar.date(byAdding: .day, value: 1, to: today)!]
+    let length: TimeInterval = best.activity == .movie ? 90 * 60 : 30 * 60
+    let toHour = best.activity == .movie ? 23 : 20
+    guard let slot = firstFreeSlot(length: length, days: days, fromHour: 9, toHour: toHour, events: events,
+                                   notBefore: t, calendar: calendar) else { return nil }
+    return DowntimeProposal(activity: best.activity, slot: slot)
+}
+
+/// Names the real cause, e.g. "It's not demos, it's meetings with jan@acme.com: +28% heart rate across 6 meetings.
+/// You called 5 of 6 very stressful."
+public func explanation(for current: CalEvent, factorsOf: (CalEvent) -> Set<Factor>, scores: [FactorScore]) -> String? {
+    let mine = factorsOf(current)
+    guard let top = scores.first(where: { $0.isStressor && mine.contains($0.factor) }) else { return nil }
+    var parts: [String] = []
+    let lift = Int((top.lift * 100).rounded())
+    let what = "\(top.factor.label): \(lift >= 0 ? "+" : "")\(lift)% heart rate across \(top.samples) meetings."
+    if case .group = top.factor { parts.append("It's \(current.title)-type events, \(what)") }
+    else { parts.append("It's not \(current.title) itself, it's \(what)") }
+    if top.answeredCount > 0 { parts.append("You called \(top.confirmedCount) of \(top.answeredCount) very stressful.") }
+    return parts.joined(separator: " ")
+}
