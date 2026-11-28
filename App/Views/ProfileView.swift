@@ -12,7 +12,7 @@ struct ProfileView: View {
     enum Tab: String, CaseIterable { case checkIns = "Check-ins", calming = "Calming", stressful = "Stressful" }
 
     var body: some View {
-        let calm = library.calmList(recovery: model.snapshot?.recovery ?? [])
+        let calm = library.calmList(recovery: model.snapshot?.recovery ?? [], found: model.calendarCalmers)
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
@@ -76,12 +76,12 @@ struct ProfileView: View {
             .capitalizedFirst.ifEmpty("Still learning your patterns")
     }
 
-    @ViewBuilder private func calmingList(_ calm: [(activity: CalmingActivity, score: RecoveryScore?)]) -> some View {
+    @ViewBuilder private func calmingList(_ calm: [ActivityLibrary.CalmItem]) -> some View {
         if calm.isEmpty {
             Card { Text("Nothing yet. Add what helps you unwind.").foregroundStyle(Theme.muted) }
         }
         ForEach(calm, id: \.activity.id) { item in
-            MomentRow(icon: item.activity.symbol, kicker: item.score.map { "Measured · \($0.samples) times" } ?? "Added by you",
+            MomentRow(icon: item.activity.symbol, kicker: (item.score.map { "Measured · \($0.samples) times" } ?? (item.source == .calendar ? "Found in your calendar" : "Added by you")) + (library.isLiked(item.activity) ? " · ♥ liked" : ""),
                       title: item.activity.name,
                       detail: item.score.map { "Heart rate settles \(Int($0.drop * 100))% faster" } ?? "Doula will learn how well this works",
                       tone: item.activity.tone == .moss ? Theme.moss : Theme.umber, accent: Theme.calmText)

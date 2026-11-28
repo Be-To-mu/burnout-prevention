@@ -11,19 +11,20 @@ struct TodayView: View {
     private let columns = [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)]
 
     var body: some View {
-        let list = library.calmList(recovery: model.snapshot?.recovery ?? [])
+        let list = library.calmList(recovery: model.snapshot?.recovery ?? [], found: model.calendarCalmers)
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     header(best: list.first)
                     LazyVGrid(columns: columns, spacing: 18) {
                         ForEach(list, id: \.activity.id) { item in
-                            Button { scheduling = item.activity } label: {
-                                ActivityCard(activity: item.activity, caption: caption(item.score),
-                                             menu: AnyView(Image(systemName: "calendar.badge.plus").font(.title3).foregroundStyle(Theme.umber)))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityHint("Schedule in your calendar")
+                            ActivityCard(activity: item.activity, caption: caption(item),
+                                         menu: AnyView(Image(systemName: "calendar.badge.plus").font(.title3).foregroundStyle(.white)),
+                                         liked: library.isLiked(item.activity), onLike: { library.toggleLike(item.activity) })
+                                .contentShape(Rectangle())
+                                .onTapGesture { scheduling = item.activity }
+                                .accessibilityAddTraits(.isButton)
+                                .accessibilityHint("Schedule in your calendar")
                         }
                         Button { showingCatalog = true } label: { AddActivityCard() }.buttonStyle(.plain)
                     }
@@ -38,7 +39,7 @@ struct TodayView: View {
         }
     }
 
-    private func header(best: (activity: CalmingActivity, score: RecoveryScore?)?) -> some View {
+    private func header(best: ActivityLibrary.CalmItem?) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("DOULA").font(.subheadline.weight(.semibold)).tracking(2).foregroundStyle(Theme.umber)
@@ -57,9 +58,12 @@ struct TodayView: View {
         }
     }
 
-    private func caption(_ s: RecoveryScore?) -> String? {
-        guard let s else { return "Your pick" }
-        return "Settles you \(Int(s.drop * 100))% · \(s.samples)×"
+    private func caption(_ item: ActivityLibrary.CalmItem) -> String? {
+        switch item.source {
+        case .measured: item.score.map { "Settles you \(Int($0.drop * 100))% · \($0.samples)×" }
+        case .calendar: "Found in your calendar"
+        case .added: "Your pick"
+        }
     }
 
     @ViewBuilder private var history: some View {

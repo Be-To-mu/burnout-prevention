@@ -54,6 +54,13 @@ final class AppModel {
     }
     private(set) var dailyBalance: [DayBalance] = []
 
+    /// Downtime activities in the calendar that brought heart rate down at least once (demo: no minimum count).
+    var calendarCalmers: [Activity] {
+        var seen: [Activity] = []
+        for m in calmHistory where (m.drop ?? 0) > 0 && !seen.contains(m.activity) { seen.append(m.activity) }
+        return seen
+    }
+
     /// "Did this help you unwind?" answers for past downtime, by event id.
     var activityRatings: [String: Bool] {
         get { GroupFile.read([String: Bool].self, from: groupFileURL("activityRatings.json")) ?? [:] }

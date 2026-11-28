@@ -61,7 +61,8 @@ struct BurnoutApp: App {
                     onboarded = true
                     Task {
                         _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge, .timeSensitive])
-                        await model.requestPermissions(); await model.refresh()
+                        await model.requestPermissions()
+                        if model.demoMode { await model.loadSamples() } else { await model.refresh() }
                     }
                 }
                 .environment(library)
@@ -91,7 +92,8 @@ struct BurnoutApp: App {
                     return
                 }
                 #endif
-                await model.refresh()
+                // Demo: fresh sample data on every launch.
+                if model.demoMode { await model.loadSamples() } else { await model.refresh() }
             }
             .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in
                 Task { await model.refresh() }
