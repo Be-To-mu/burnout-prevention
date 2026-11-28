@@ -5,8 +5,8 @@ import SwiftUI
 struct TodayView: View {
     @Environment(AppModel.self) private var model
     @Environment(ActivityLibrary.self) private var library
-    var openProfile: () -> Void = {}
     @State private var showingCatalog = false
+    @State private var showingProfile = false
     @State private var scheduling: CalmingActivity?
 
     var body: some View {
@@ -59,6 +59,7 @@ struct TodayView: View {
             .doulaBackground()
             .refreshable { await model.refresh() }
             .sheet(isPresented: $showingCatalog) { ActivitiesView(isSheet: true) }
+            .sheet(isPresented: $showingProfile) { ProfileView().presentationDragIndicator(.visible) }
             .sheet(item: $scheduling) { a in ScheduleSheet(activity: a) }
         }
     }
@@ -67,7 +68,7 @@ struct TodayView: View {
         HStack {
             Text("Doula").font(.brand).foregroundStyle(Theme.ink)
             Spacer()
-            RoundIcon(symbol: "person.fill", label: "Profile", action: openProfile)
+            RoundIcon(symbol: "person.fill", label: "Profile") { showingProfile = true }
         }
     }
 
