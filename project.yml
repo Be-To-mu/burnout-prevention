@@ -12,8 +12,10 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "6.0"
+    CURRENT_PROJECT_VERSION: "4"
     # Overridable for personal (free-team) builds: see AGENTS.md
     DOULA_BUNDLE_ID: com.health.doula
+    DOULA_LAPTOP_URL: ""
     DOULA_APP_ENTITLEMENTS: App/App.entitlements
     DOULA_NOTIFY_ENTITLEMENTS: Notify/Notify.entitlements
     CODE_SIGN_STYLE: Automatic
@@ -29,7 +31,9 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Doula
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleName: Doula
+        DoulaLaptopURL: $(DOULA_LAPTOP_URL)
         UILaunchScreen: {}
         UIBackgroundModes: [remote-notification]
         NSHealthShareUsageDescription: Reads sample health data to learn what stresses you and what helps you recover.
@@ -43,6 +47,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(DOULA_BUNDLE_ID)
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_STANDALONE_ICON_BEHAVIOR: all
         CODE_SIGN_ENTITLEMENTS: $(DOULA_APP_ENTITLEMENTS)
         GENERATE_INFOPLIST_FILE: NO
   BurnoutNotify:
@@ -55,6 +60,7 @@ targets:
       path: Notify/Info.plist
       properties:
         CFBundleDisplayName: Doula Notifications
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.usernotifications.service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService

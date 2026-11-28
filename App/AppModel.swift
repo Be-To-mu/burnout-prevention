@@ -94,8 +94,17 @@ final class AppModel {
     var personName: String {
         didSet { defaults.set(personName, forKey: "personName") }
     }
-    /// Set when the user taps a notification; the proposal screen shows it.
-    var openedProposal: Plan?
+    struct NotificationSheet: Identifiable {
+        enum Content {
+            case checkIn(eventID: String?, title: String?, observedHR: Double?)
+            case proposal(Plan)
+        }
+
+        let id = UUID()
+        var content: Content
+    }
+
+    var notificationSheet: NotificationSheet?
 
     var profile: ProfileID {
         didSet { defaults.set(profile.rawValue, forKey: "profile") }
@@ -125,7 +134,8 @@ final class AppModel {
         self.groupFileURL = groupFileURL
         profile = defaults.string(forKey: "profile").flatMap(ProfileID.init(rawValue:)) ?? .walker
         demoMode = defaults.object(forKey: "demoMode") as? Bool ?? true
-        laptopURLString = defaults.string(forKey: "laptopURL") ?? "http://172.20.10.2:8787"
+        let buildAddress = Bundle.main.object(forInfoDictionaryKey: "DoulaLaptopURL") as? String ?? ""
+        laptopURLString = defaults.string(forKey: "laptopURL") ?? (buildAddress.isEmpty ? "http://172.20.10.2:8787" : buildAddress)
         personName = defaults.string(forKey: "personName") ?? "Sam Rivera"
     }
 
@@ -232,7 +242,7 @@ final class AppModel {
         try? await health.write(SampleBundle(heartRate: points), profile: profile, replacingHistory: false)
     }
 
-    func loadSamples() async {
+    func loadSamples(preservingResponses: Bool = false) async {
         isWorking = true; defer { isWorking = false }
         let t = now()
         let from = t.addingTimeInterval(-Double(Self.historyDays) * 86400)
@@ -242,8 +252,14 @@ final class AppModel {
         let bundle = generateSamples(events: events, profile: p, from: from, to: t, seed: 42)
         do {
             try await health.write(bundle, profile: profile, replacingHistory: true)
-            confirmations = bundle.confirmations
-            threshold = StressThreshold()
+            if preservingResponses {
+                let existing = confirmations
+                let answeredIDs = Set(existing.map(\.eventID))
+                confirmations = bundle.confirmations.filter { !answeredIDs.contains($0.eventID) } + existing
+            } else {
+                confirmations = bundle.confirmations
+                threshold = StressThreshold()
+            }
             lastError = nil
         } catch { lastError = "Couldn't write sample health data: \(error.localizedDescription)" }
         await refresh()

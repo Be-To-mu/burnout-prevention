@@ -63,6 +63,37 @@ struct NotificationFlowTests {
         try model.calendar.resetDemo()
     }
 
+    @Test func notificationTapOpensCheckIn() async throws {
+        let (model, store, cal, ids, now) = try await makeWorld()
+        defer { try? store.removeCalendar(cal, commit: true) }
+        let actions = NotificationActions()
+        actions.model = model
+        let tap = UNNotificationDefaultActionIdentifier
+
+        await actions.handle(action: tap, info: ["eventID": ids.demo, "hr": "104"], category: Category.checkIn)
+        guard case let .checkIn(id, title, hr)? = model.notificationSheet?.content else {
+            Issue.record("A check-in notification should open its question.")
+            return
+        }
+        #expect(id == ids.demo)
+        #expect(title == "Client demo – rehearsal")
+        #expect(hr == 104)
+
+        model.record(answer: .aBit, eventID: id, observedHR: hr)
+        await model.loadSamples(preservingResponses: true)
+        #expect(model.confirmations.contains { $0.eventID == ids.demo && $0.answer == .aBit })
+
+        model.notificationSheet = nil
+        await actions.handle(action: tap, info: ["kind": "spike", "at": now.iso], passive: true)
+        #expect(model.notificationSheet == nil)
+
+        await actions.handle(action: tap, info: ["kind": "endEvent"])
+        guard case .checkIn(nil, nil, nil)? = model.notificationSheet?.content else {
+            Issue.record("A check-in without calendar context should still open its question.")
+            return
+        }
+    }
+
     private func makeWorld() async throws -> (AppModel, EKEventStore, EKCalendar, (demo: String, walkthrough: String), Date) {
         let store = EKEventStore()
         let calendarStore = CalendarStore(store: store, defaults: UserDefaults(suiteName: UUID().uuidString)!,

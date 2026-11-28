@@ -34,18 +34,28 @@ final class NotificationActions: NSObject, UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async
         -> UNNotificationPresentationOptions { [.banner, .list, .sound] }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                            didReceive response: UNNotificationResponse,
+                                            withCompletionHandler completionHandler: @escaping @Sendable () -> Void) {
         let action = response.actionIdentifier
-        let info = response.notification.request.content.userInfo.reduce(into: [String: String]()) { r, kv in
+        let content = response.notification.request.content
+        let category = content.categoryIdentifier
+        let passive = content.interruptionLevel == .passive
+        let info = content.userInfo.reduce(into: [String: String]()) { r, kv in
             if let k = kv.key as? String { r[k] = kv.value as? String ?? (kv.value as? NSNumber)?.stringValue }
         }
-        await handle(action: action, info: info)
+        Task { @MainActor in
+            await handle(action: action, info: info, category: category, passive: passive)
+            // UIKit completes the notification’s scene update on this thread.
+            completionHandler()
+        }
     }
 
     // MARK: Actions
 
-    func handle(action: String, info: [String: String]) async {
+    func handle(action: String, info: [String: String], category: String = "", passive: Bool = false) async {
         guard let model else { return }
+        if action == UNNotificationDefaultActionIdentifier && passive { return }
         if model.snapshot == nil { await model.refresh() }
         switch action {
         case "very", "abit", "notreally":
@@ -82,7 +92,25 @@ final class NotificationActions: NSObject, UNUserNotificationCenterDelegate {
                 await model.refresh()
             }
         case UNNotificationDefaultActionIdentifier:
-            model.openedProposal = model.plan(afterEventID: info["eventID"], at: info.date("at"))
+            let eventID = info["eventID"]
+            let kind = info["kind"].flatMap(PushPayload.Kind.init(rawValue:))
+            if category == Category.checkIn || (category.isEmpty && (kind == .spike || kind == .endEvent)) {
+                let title = model.snapshot?.events.first { $0.id == eventID }?.title
+                model.notificationSheet = .init(content: .checkIn(
+                    eventID: eventID, title: title, observedHR: info["hr"].flatMap(Double.init)
+                ))
+                return
+            }
+
+            switch category {
+            case Category.moveOwn, Category.moveAsk, Category.fallback, Category.downtime:
+                let plan = model.plan(afterEventID: eventID, at: info.date("at"))
+                if plan.move != nil || plan.downtime != nil {
+                    model.notificationSheet = .init(content: .proposal(plan))
+                }
+            default:
+                break
+            }
         default:
             break
         }
