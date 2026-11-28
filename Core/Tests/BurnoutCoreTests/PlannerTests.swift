@@ -88,3 +88,10 @@ private func week() -> [CalEvent] {
     let s = explanation(for: evs[0], factorsOf: fOf(evs), scores: [score(.person(jan))])!
     #expect(s == "It's not Client demo itself, it's meetings with jan@acme.com: +28% heart rate across 6 meetings. You called 4 of 5 very stressful.")
 }
+
+@Test func sameDayPrefersTheBackToBackOne() {
+    let evs = [week()[0], ev("fri1", "Client demo – rehearsal", 13, 0, 14, 0, day: 4, attendees: [jan]),
+            ev("fri2", "Client demo – rehearsal", 14, 0, 15, 0, day: 4, attendees: [jan])]
+    let p = proposeMove(after: evs[0], at: at(0, 11, 2), events: evs, factorsOf: fOf(evs), scores: [score(.person(jan))], calendar: testCal)
+    #expect(p?.eventID == "fri2")
+}

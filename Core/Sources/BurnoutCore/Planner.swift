@@ -68,10 +68,11 @@ public func proposeMove(after current: CalEvent, at t: Date, events: [CalEvent],
 
     for factor in strongest {
         let candidates = upcoming.filter { factorsOf($0).contains(factor) }
-        guard let pick = candidates.max(by: {
-            let a = bookedMinutes(on: $0.start, events, calendar: calendar), b = bookedMinutes(on: $1.start, events, calendar: calendar)
-            return a != b ? a < b : $0.start > $1.start   // busiest day; ties → earliest
-        }) else { continue }
+        // Busiest day first; on that day prefer the back-to-back one (moving it frees a gap); then earliest.
+        func rank(_ e: CalEvent) -> (Double, Int, Double) {
+            (bookedMinutes(on: e.start, events, calendar: calendar), factorsOf(e).contains(.backToBack) ? 1 : 0, -e.start.timeIntervalSince1970)
+        }
+        guard let pick = candidates.max(by: { rank($0) < rank($1) }) else { continue }
 
         // Next week = the first Monday after the event (independent of the locale's first weekday).
         let nextMonday = calendar.nextDate(after: calendar.startOfDay(for: pick.start), matching: DateComponents(weekday: 2),
