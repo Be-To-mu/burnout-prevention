@@ -35,27 +35,34 @@ public enum Activity: String, Codable, Hashable, Sendable, CaseIterable {
         default: rawValue.capitalized
         }
     }
+    /// Whole words (or "phrase with spaces"); a trailing "*" matches any word starting with the stem.
     var keywords: [String] {
         switch self {
-        case .walk: ["walk", "wandel", "stroll", "hike"]
-        case .gym: ["gym", "workout", "sport"]
-        case .yoga: ["yoga", "pilates", "meditat"]
-        case .run: ["run ", "running", "jog", "hardlop"]
-        case .movie: ["movie", "film", "cinema", "netflix", "bios"]
-        case .reading: ["reading", "book", "lezen"]
-        case .lunchBreak: ["lunch break", "lunchbreak", "lunch pauze"]
+        case .walk: ["walk", "walking", "wandelen", "wandeling", "stroll", "hike", "hiking"]
+        case .gym: ["gym", "workout", "sport", "sports", "fitness"]
+        case .yoga: ["yoga", "pilates", "meditat*", "mindful*"]
+        case .run: ["run", "running", "jog", "jogging", "hardlopen"]
+        case .movie: ["movie", "movies", "film", "cinema", "netflix", "bioscoop"]
+        case .reading: ["reading", "lezen"]
+        case .lunchBreak: ["lunch break", "lunchbreak", "lunchpauze"]
+        }
+    }
+
+    func matches(words: [String], text: String) -> Bool {
+        keywords.contains { k in
+            if k.contains(" ") { return text.contains(k) }
+            if k.hasSuffix("*") { let stem = String(k.dropLast()); return words.contains { $0.hasPrefix(stem) } }
+            return words.contains(k)
         }
     }
 }
 
-/// Downtime activity for an event, by keyword in the title. Nil for ordinary events.
+/// Downtime activity for an event, by whole-word keyword in the title. Nil for ordinary events.
 public func activity(for e: CalEvent) -> Activity? {
-    let t = " " + e.title.lowercased() + " "
+    let text = e.title.lowercased()
+    let words = text.split(whereSeparator: { !$0.isLetter }).map(String.init)
     // Order matters: "Lunch walk" is a walk, not a lunch break.
-    for a in [Activity.walk, .run, .gym, .yoga, .movie, .reading, .lunchBreak] where a.keywords.contains(where: t.contains) {
-        return a
-    }
-    return nil
+    return [Activity.walk, .run, .gym, .yoga, .movie, .reading, .lunchBreak].first { $0.matches(words: words, text: text) }
 }
 
 public enum Factor: Hashable, Codable, Sendable {

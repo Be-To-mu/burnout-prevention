@@ -14,7 +14,7 @@ func topics(of e: CalEvent, limit: Int = 5) -> [String] {
     for raw in text.lowercased().split(whereSeparator: { !$0.isLetter }) {
         let w = String(raw)
         guard w.count >= 4, !stopWords.contains(w), !out.contains(w) else { continue }
-        guard !Activity.allCases.contains(where: { a in a.keywords.contains { $0.trimmingCharacters(in: .whitespaces) == w } }) else { continue }
+        guard !Activity.allCases.contains(where: { $0.matches(words: [w], text: w) }) else { continue }
         out.append(w)
         if out.count == limit { break }
     }

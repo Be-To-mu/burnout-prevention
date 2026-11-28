@@ -27,6 +27,9 @@ import Foundation
     #expect(activity(for: ev("w", "Lunch walk", 12, 0, 12, 30)) == .walk)
     #expect(activity(for: ev("m", "Movie night", 20, 0, 22, 0)) == .movie)
     #expect(activity(for: ev("d", "Client demo", 10, 0, 11, 0)) == nil)
+    #expect(activity(for: ev("p", "Pitch walkthrough for Globex", 10, 0, 11, 0)) == nil)
+    #expect(activity(for: ev("y", "Morning meditation", 7, 0, 7, 20)) == .yoga)
+    #expect(activity(for: ev("l", "Lunch break", 12, 0, 12, 45)) == .lunchBreak)
 }
 
 @Test func activitiesHaveNoMeetingFactors() {
