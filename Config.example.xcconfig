@@ -1,0 +1,2 @@
+// Copy to Config.xcconfig (not committed) and fill in Alexei's Apple Team ID.
+DEVELOPMENT_TEAM = XXXXXXXXXX

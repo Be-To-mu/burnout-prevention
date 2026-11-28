@@ -1,0 +1,86 @@
+name: Burnout
+options:
+  bundleIdPrefix: com.betomu
+  deploymentTarget:
+    iOS: "26.0"
+configFiles:
+  Debug: Config.xcconfig
+  Release: Config.xcconfig
+packages:
+  BurnoutCore:
+    path: Core
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    CODE_SIGN_STYLE: Automatic
+targets:
+  Burnout:
+    type: application
+    platform: iOS
+    sources: [App]
+    dependencies:
+      - package: BurnoutCore
+      - target: BurnoutNotify
+    entitlements:
+      path: App/App.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
+        com.apple.security.application-groups: [group.com.betomu.burnout]
+        aps-environment: development
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Burnout
+        UILaunchScreen: {}
+        UIBackgroundModes: [remote-notification]
+        NSHealthShareUsageDescription: Reads sample health data to learn what stresses you and what helps you recover.
+        NSHealthUpdateUsageDescription: Writes sample health data for the demo.
+        NSCalendarsFullAccessUsageDescription: Finds stressful events and moves them when you ask.
+        NSLocalNetworkUsageDescription: Connects to the demo controller on your laptop.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+          NSAllowsArbitraryLoads: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.betomu.burnout
+        GENERATE_INFOPLIST_FILE: NO
+  BurnoutNotify:
+    type: app-extension
+    platform: iOS
+    sources: [Notify]
+    dependencies:
+      - package: BurnoutCore
+    entitlements:
+      path: Notify/Notify.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.betomu.burnout]
+    info:
+      path: Notify/Info.plist
+      properties:
+        CFBundleDisplayName: BurnoutNotify
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.usernotifications.service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.betomu.burnout.notify
+  AppTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [AppTests]
+    dependencies:
+      - target: Burnout
+      - package: BurnoutCore
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Burnout.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Burnout
+        BUNDLE_LOADER: $(TEST_HOST)
+schemes:
+  Burnout:
+    build:
+      targets:
+        Burnout: all
+    test:
+      targets: [AppTests]
