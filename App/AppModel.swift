@@ -54,6 +54,15 @@ final class AppModel {
     }
     private(set) var dailyBalance: [DayBalance] = []
 
+    /// Stress level per 30 minutes: mean heart-rate deviation from the person's own normal (z-score, clamped ±3).
+    /// Above 0 = more stressed than usual, below 0 = calmer.
+    struct StressPoint: Identifiable, Equatable {
+        var time: Date
+        var level: Double
+        var id: Date { time }
+    }
+    private(set) var stressSeries: [StressPoint] = []
+
     /// Downtime activities in the calendar that brought heart rate down at least once (demo: no minimum count).
     var calendarCalmers: [Activity] {
         var seen: [Activity] = []
@@ -199,6 +208,14 @@ final class AppModel {
             if z >= 1.5 { v.0 += 5 } else if z <= -0.5 { v.1 += 5 }   // samples are ~5 min apart
             byDay[d] = v
         }
+        var buckets: [Date: (Double, Int)] = [:]
+        for p in hr where p.date <= t {
+            let b = Date(timeIntervalSinceReferenceDate: (p.date.timeIntervalSinceReferenceDate / 1800).rounded(.down) * 1800)
+            let v = buckets[b] ?? (0, 0)
+            buckets[b] = (v.0 + baseline.z(p), v.1 + 1)
+        }
+        stressSeries = buckets.map { StressPoint(time: $0.key, level: max(-3, min(3, $0.value.0 / Double($0.value.1)))) }
+            .sorted { $0.time < $1.time }
         dailyBalance = byDay.map { DayBalance(day: $0.key, stressMinutes: $0.value.0, calmMinutes: $0.value.1) }.sorted { $0.day < $1.day }
         calmHistory = past.compactMap { e -> CalmMoment? in
             guard let a = activity(for: e) else { return nil }

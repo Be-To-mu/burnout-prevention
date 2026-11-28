@@ -19,22 +19,10 @@ struct InsightsView: View {
                     CheckInsSection()
 
                     SectionTitle(text: "Health data")
-                    Card {
-                        Spark(title: "Resting heart rate", unit: "bpm", points: model.trend.restingHR, color: Theme.terracotta)
-                        Divider().overlay(Theme.line)
-                        Spark(title: "Heart rate variability", unit: "ms", points: model.trend.hrv, color: Theme.plum)
-                        Divider().overlay(Theme.line)
-                        Spark(title: "Sleep", unit: "h", points: model.trend.sleepHours, color: Theme.sage)
-                        if let o = model.trend.latestSpO2 {
-                            Divider().overlay(Theme.line)
-                            HStack { Text("Blood oxygen").foregroundStyle(Theme.ink); Spacer()
-                                Text("\(Int((o > 1 ? o : o * 100).rounded()))%").foregroundStyle(Theme.muted) }
-                                .font(.subheadline)
-                        }
-                    }
+                    HealthAverages(trend: model.trend)
 
                     SectionTitle(text: "Stress vs calm")
-                    Card { BalanceChart(days: model.dailyBalance) }
+                    Card { StressLineChart(points: model.stressSeries) }
 
                     SectionTitle(text: "Protecting your week")
                     let flagged = model.flaggedUpcoming
@@ -148,43 +136,115 @@ extension String {
     var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
 }
 
-/// Daily minutes clearly above (stress) vs below (calm) the person's own normal heart rate.
-struct BalanceChart: View {
-    var days: [AppModel.DayBalance]
+/// Stress level over time in 30-minute steps. Scrolls back through the history, never past now.
+struct StressLineChart: View {
+    var points: [AppModel.StressPoint]
+    @State private var scrollX: Date = Date()
+    private let window: TimeInterval = 12 * 3600
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 16) {
-                HStack(spacing: 4) { Image(systemName: "circle.fill").foregroundStyle(Theme.oliveLeaf); Text("Calm").foregroundStyle(Theme.ink) }
-                HStack(spacing: 4) { Image(systemName: "circle.fill").foregroundStyle(Theme.rosyGranite); Text("Stress").foregroundStyle(Theme.ink) }
+            HStack {
+                Text("Heart rate vs your normal, every 30 min").font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
                 Spacer()
-                Text("minutes per day").foregroundStyle(Theme.muted)
+                Label("Scroll back", systemImage: "arrow.left").font(.caption).foregroundStyle(Theme.muted)
             }
-            .font(.caption.weight(.semibold))
-            if days.isEmpty {
+            if points.isEmpty {
                 Text("Load sample data to see your days.").foregroundStyle(Theme.muted)
             } else {
-                Chart {
-                    ForEach(days) { d in
-                        BarMark(x: .value("Day", d.day, unit: .day), y: .value("Calm", d.calmMinutes))
-                            .foregroundStyle(Theme.oliveLeaf)
-                        BarMark(x: .value("Day", d.day, unit: .day), y: .value("Stress", -d.stressMinutes))
-                            .foregroundStyle(Theme.rosyGranite)
+                let now = Date()
+                let start = points.first!.time
+                HStack(alignment: .top, spacing: 6) {
+                    // Fixed labels: high is stressful, low is calm.
+                    VStack(alignment: .leading) {
+                        Label("Stressed", systemImage: "arrow.up").foregroundStyle(Theme.stressText)
+                        Spacer()
+                        Text("Normal").foregroundStyle(Theme.muted)
+                        Spacer()
+                        Label("Calm", systemImage: "arrow.down").foregroundStyle(Theme.calmText)
                     }
-                    RuleMark(y: .value("Zero", 0)).foregroundStyle(Theme.line)
-                }
-                .chartYAxis {
-                    AxisMarks { v in
-                        AxisGridLine().foregroundStyle(Theme.line)
-                        AxisValueLabel { if let n = v.as(Double.self) { Text("\(Int(abs(n)))") } }
+                    .font(.caption2.weight(.semibold))
+                    .labelStyle(.titleAndIcon)
+                    .frame(width: 70, height: 200)
+
+                    Chart {
+                        RectangleMark(xStart: .value("From", start), xEnd: .value("To", now), yStart: .value("", 0), yEnd: .value("", 3))
+                            .foregroundStyle(Theme.rosyGranite.opacity(0.18))
+                        RectangleMark(xStart: .value("From", start), xEnd: .value("To", now), yStart: .value("", -3), yEnd: .value("", 0))
+                            .foregroundStyle(Theme.oliveLeaf.opacity(0.22))
+                        RuleMark(y: .value("Your normal", 0)).foregroundStyle(Theme.muted.opacity(0.5))
+                            .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                        ForEach(points) { p in
+                            LineMark(x: .value("Time", p.time), y: .value("Stress", p.level))
+                                .interpolationMethod(.monotone)
+                                .foregroundStyle(Theme.pitchBlack)
+                                .lineStyle(StrokeStyle(lineWidth: 2))
+                        }
                     }
+                    .chartYScale(domain: -3...3)
+                    .chartYAxis(.hidden)
+                    .chartXScale(domain: start...now)
+                    .chartXAxis {
+                        AxisMarks(values: .stride(by: .hour, count: 3)) { v in
+                            AxisGridLine().foregroundStyle(Theme.line)
+                            AxisValueLabel {
+                                if let d = v.as(Date.self) {
+                                    Text(Calendar.current.component(.hour, from: d) == 0
+                                         ? d.formatted(.dateTime.weekday(.abbreviated).day())
+                                         : d.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)))
+                                }
+                            }
+                        }
+                    }
+                    .chartScrollableAxes(.horizontal)
+                    .chartXVisibleDomain(length: window)
+                    .chartScrollPosition(x: $scrollX)
+                    .frame(height: 200)
+                    .onAppear { scrollX = now.addingTimeInterval(-window) }
+                    .accessibilityLabel("Stress level every 30 minutes; high is stressed, low is calm. Scroll back to see earlier.")
                 }
-                .chartXAxis { AxisMarks(values: .stride(by: .day, count: 7)) { _ in AxisValueLabel(format: .dateTime.day().month(.abbreviated)) } }
-                .frame(height: 190)
-                .accessibilityLabel("Calm and stress minutes per day for the last \(days.count) days")
-                let calmDays = days.filter { $0.calmMinutes > $0.stressMinutes }.count
-                Text("\(calmDays) of your last \(days.count) days had more calm than stress.")
-                    .font(.footnote).foregroundStyle(Theme.muted)
+                Text(visibleSummary).font(.footnote).foregroundStyle(Theme.muted)
             }
+        }
+    }
+
+    private var visibleSummary: String {
+        let shown = points.filter { $0.time >= scrollX && $0.time <= scrollX.addingTimeInterval(window) }
+        guard !shown.isEmpty else { return " " }
+        let calm = shown.filter { $0.level < 0 }.count
+        return "\(Int(Double(calm) / Double(shown.count) * 100))% of this stretch was calmer than your normal."
+    }
+}
+
+/// Health data as plain averages over the last 4 weeks.
+struct HealthAverages: View {
+    var trend: AppModel.Trend
+    var body: some View {
+        let cols = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
+        LazyVGrid(columns: cols, spacing: 12) {
+            Tile(title: "Resting heart rate", value: avg(trend.restingHR).map { "\(Int($0.rounded()))" }, unit: "bpm")
+            Tile(title: "Heart rate variability", value: avg(trend.hrv).map { "\(Int($0.rounded()))" }, unit: "ms")
+            Tile(title: "Sleep", value: avg(trend.sleepHours).map { String(format: "%.1f", $0) }, unit: "h a night")
+            Tile(title: "Blood oxygen", value: trend.latestSpO2.map { "\(Int(($0 > 1 ? $0 : $0 * 100).rounded()))" }, unit: "%")
+        }
+    }
+    private func avg(_ xs: [(Date, Double)]) -> Double? { xs.isEmpty ? nil : xs.map(\.1).reduce(0, +) / Double(xs.count) }
+
+    private struct Tile: View {
+        var title: String; var value: String?; var unit: String
+        var body: some View {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title).font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(value ?? "–").font(.system(.title, design: .serif)).foregroundStyle(Theme.ink)
+                    Text(unit).font(.caption).foregroundStyle(Theme.muted)
+                }
+                Text("4-week average").font(.caption2).foregroundStyle(Theme.muted)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .accessibilityElement(children: .combine)
         }
     }
 }
