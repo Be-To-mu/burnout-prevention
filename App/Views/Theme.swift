@@ -7,8 +7,8 @@ enum Theme {
     static let platinum = Color(hex: 0xEAE9ED)
     static let pitchBlack = Color(hex: 0x18140D)
     static let rosyGranite = Color(hex: 0x959191)
-    /// Accent green #8F9648: a fill only — content on it is Pitch Black (5.8:1); white would be 3.2:1.
-    static let oliveLeaf = Color(hex: 0x8F9648)
+    /// Accent green #ABB65C: a fill only — content on it is Pitch Black (8.4:1); white would be 2.2:1.
+    static let oliveLeaf = Color(hex: 0xABB65C)
     static let onAccent = pitchBlack
     static let olive = Color(hex: 0x7F8031)
 
