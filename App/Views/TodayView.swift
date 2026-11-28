@@ -1,12 +1,12 @@
 import BurnoutCore
 import SwiftUI
 
-/// Home: only the positive. What calms you (measured or added), and the next moment to do it.
+/// Home: everything that has calmed you, learned or your own, one tap from your calendar.
 struct TodayView: View {
     @Environment(AppModel.self) private var model
     @Environment(ActivityLibrary.self) private var library
     @State private var showingCatalog = false
-    @State private var booked: String?
+    @State private var scheduling: CalmingActivity?
 
     private let columns = [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)]
 
@@ -18,74 +18,119 @@ struct TodayView: View {
                     header(best: list.first)
                     LazyVGrid(columns: columns, spacing: 18) {
                         ForEach(list, id: \.activity.id) { item in
-                            ActivityCard(activity: item.activity, caption: caption(item.score),
-                                         menu: AnyView(menu(for: item.activity, measured: item.score != nil)))
+                            Button { scheduling = item.activity } label: {
+                                ActivityCard(activity: item.activity, caption: caption(item.score),
+                                             menu: AnyView(Image(systemName: "calendar.badge.plus").font(.title3).foregroundStyle(Theme.umber)))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Schedule in your calendar")
                         }
                         Button { showingCatalog = true } label: { AddActivityCard() }.buttonStyle(.plain)
                     }
-                    if let best = list.first { nextMoment(best.activity) }
+                    history
                 }
                 .padding(20)
             }
             .doulaBackground()
             .refreshable { await model.refresh() }
             .sheet(isPresented: $showingCatalog) { ActivitiesView(isSheet: true) }
+            .sheet(item: $scheduling) { a in ScheduleSheet(activity: a).presentationDetents([.medium]) }
         }
     }
 
     private func header(best: (activity: CalmingActivity, score: RecoveryScore?)?) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("Doula").font(.subheadline.weight(.semibold)).tracking(1.5).foregroundStyle(Theme.umber)
+                Text("DOULA").font(.subheadline.weight(.semibold)).tracking(2).foregroundStyle(Theme.umber)
                 Spacer()
                 SampleDataBadge()
             }
             Text("What calms you").font(.doulaTitle()).foregroundStyle(Theme.ink)
             Group {
                 if let best, best.score != nil {
-                    Text("\(best.activity.name) brings you back fastest.")
+                    Text("\(best.activity.name) brings you back fastest. Tap any card to make room for it.")
                 } else {
-                    Text("Add the things that help you unwind. Doula will learn which work best.")
+                    Text("Tap any card to make room for it in your week.")
                 }
             }
-            .font(.title3).foregroundStyle(Theme.muted)
+            .font(.body).foregroundStyle(Theme.muted)
         }
     }
 
     private func caption(_ s: RecoveryScore?) -> String? {
-        guard let s else { return "Added by you" }
+        guard let s else { return "Your pick" }
         return "Settles you \(Int(s.drop * 100))% · \(s.samples)×"
     }
 
-    private func menu(for a: CalmingActivity, measured: Bool) -> some View {
-        Menu {
-            Button("Book next free slot", systemImage: "calendar.badge.plus") { book(a) }
-            if !measured { Button("Remove", systemImage: "minus.circle", role: .destructive) { library.remove(a) } }
-        } label: {
-            Image(systemName: "ellipsis").font(.headline).foregroundStyle(Theme.ink).frame(width: 32, height: 28)
-        }
-        .accessibilityLabel("Options for \(a.name)")
-    }
-
-    @ViewBuilder private func nextMoment(_ a: CalmingActivity) -> some View {
-        if let slot = model.nextFree(minutes: a.minutes) {
+    @ViewBuilder private var history: some View {
+        let recent = model.calmHistory.prefix(6)
+        if !recent.isEmpty {
+            SectionTitle(text: "Calm over time")
             Card {
-                Text(booked ?? "Your next free moment").font(.subheadline).foregroundStyle(Theme.muted)
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("\(a.name), \(slot.start.short)").font(.doulaTitle(.title3)).foregroundStyle(Theme.ink)
-                        Text("\(a.minutes) min").font(.subheadline).foregroundStyle(Theme.muted)
+                ForEach(Array(recent.enumerated()), id: \.element.id) { i, m in
+                    if i > 0 { Divider().overlay(Theme.line) }
+                    HStack(spacing: 12) {
+                        Image(systemName: CalmingActivity.catalog.first { $0.detects == m.activity }?.symbol ?? "leaf")
+                            .frame(width: 28).foregroundStyle(Theme.calmText)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(m.event.title).font(.headline).foregroundStyle(Theme.ink)
+                            Text(m.event.start.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)))
+                                .font(.subheadline).foregroundStyle(Theme.muted)
+                        }
+                        Spacer()
+                        if let d = m.drop, d > 0.01 {
+                            Text("−\(Int(d * 100))%").font(.subheadline.monospacedDigit().weight(.semibold)).foregroundStyle(Theme.calmText)
+                                .accessibilityLabel("Heart rate settled \(Int(d * 100)) percent")
+                        }
                     }
-                    Spacer()
-                    DoulaButton(title: "Book") { book(a) }
+                    .accessibilityElement(children: .combine)
                 }
             }
         }
     }
+}
 
-    private func book(_ a: CalmingActivity) {
-        Task {
-            if let s = await model.bookNext(a.name, minutes: a.minutes) { booked = "Booked \(a.name.lowercased()) for \(s.start.short)" }
+/// One tap to put an activity in the calendar: the next free slots that fit it.
+struct ScheduleSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    var activity: CalmingActivity
+    @State private var done: DateInterval?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 12) {
+                Image(systemName: activity.symbol).font(.title).foregroundStyle(Theme.calmText)
+                VStack(alignment: .leading) {
+                    Text(activity.name).font(.doulaTitle(.title2)).foregroundStyle(Theme.ink)
+                    Text("\(activity.minutes) min").foregroundStyle(Theme.muted)
+                }
+            }
+            if let done {
+                Label("Added to your calendar for \(done.start.short)", systemImage: "checkmark.circle.fill")
+                    .font(.headline).foregroundStyle(Theme.calmText)
+                DoulaButton(title: "Done") { dismiss() }
+            } else {
+                Text("Free moments that fit").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.muted)
+                let slots = model.freeSlots(minutes: activity.minutes)
+                if slots.isEmpty { Text("No free time in the next few days.").foregroundStyle(Theme.muted) }
+                ForEach(slots, id: \.start) { slot in
+                    Button {
+                        Task { if await model.book(activity.name, at: slot) { done = slot } }
+                    } label: {
+                        HStack {
+                            Text("\(slot.start.short) – \(slot.end.time)").font(.headline).foregroundStyle(Theme.ink)
+                            Spacer()
+                            Image(systemName: "plus.circle.fill").font(.title2).foregroundStyle(Theme.cocoa)
+                        }
+                        .padding(14).background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            Spacer()
         }
+        .padding(24)
+        .background(Theme.sand.ignoresSafeArea())
     }
 }

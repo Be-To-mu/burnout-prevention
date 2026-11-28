@@ -11,7 +11,13 @@ enum Theme {
     static let moss = Color(red: 0.306, green: 0.420, blue: 0.235)       // #4E6B3C
     static let deepMoss = Color(red: 0.176, green: 0.247, blue: 0.141)   // #2D3F24
     static let ink = cocoa
-    static let muted = cocoa.opacity(0.58)
+    /// Secondary text: 7.5:1 on sand, 6.1:1 on the grey rows (WCAG AA needs 4.5:1).
+    static let muted = Color(red: 0.353, green: 0.275, blue: 0.239)   // #5A463D
+    /// Text in green / clay: darker than the fills so it stays ≥ 5.7:1.
+    static let calmText = deepMoss
+    static let stressText = Color(red: 0.478, green: 0.243, blue: 0.149) // #7A3E26
+    /// Light text on dark cards.
+    static let onDarkSecondary = Color(red: 0.984, green: 0.973, blue: 0.953).opacity(0.78)
     static let line = cocoa.opacity(0.10)
 
     // Roles

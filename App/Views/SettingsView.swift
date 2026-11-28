@@ -15,13 +15,14 @@ struct SettingsView: View {
                 }
                 Section("You") {
                     TextField("Name", text: $model.personName)
+                    Button("Choose what calms you again") { UserDefaults.standard.set(false, forKey: "onboarded"); dismiss() }
                 }
                 Section("Demo controller") {
                     TextField("Laptop address", text: $model.laptopURLString)
                         .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                     Label(model.laptopConnected ? "Connected" : "Not connected",
                           systemImage: model.laptopConnected ? "checkmark.circle.fill" : "circle.dashed")
-                        .foregroundStyle(model.laptopConnected ? Theme.sage : Theme.muted)
+                        .foregroundStyle(model.laptopConnected ? Theme.calmText : Theme.muted)
                     Toggle("Demo mode (fallback after 1 min)", isOn: $model.demoMode).tint(Theme.plum)
                 }
                 Section("Sample person") {
@@ -49,7 +50,7 @@ struct SettingsView: View {
                         if let e = model.lastError { Text(e) }
                         Button("Open Settings") { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
                     }
-                    .foregroundStyle(Theme.terracotta)
+                    .foregroundStyle(Theme.stressText)
                 }
             }
             .navigationTitle("Settings")

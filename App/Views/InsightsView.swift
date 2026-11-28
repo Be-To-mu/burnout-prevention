@@ -72,7 +72,7 @@ private struct Bar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack { Text(label).font(.headline).foregroundStyle(Theme.ink); Spacer()
-                Text(trailing).font(.subheadline.monospacedDigit().weight(.semibold)).foregroundStyle(color) }
+                Text(trailing).font(.subheadline.monospacedDigit().weight(.semibold)).foregroundStyle(color == Theme.sage ? Theme.calmText : Theme.stressText) }
             GeometryReader { g in
                 ZStack(alignment: .leading) {
                     Capsule().fill(color.opacity(0.12))
@@ -118,7 +118,7 @@ struct FlaggedRow: View {
         Card {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(flagged.event.start.short).font(.caption.weight(.semibold)).foregroundStyle(Theme.stress)
+                    Text(flagged.event.start.short).font(.caption.weight(.semibold)).foregroundStyle(Theme.stressText)
                     Text(flagged.event.title).font(.headline).foregroundStyle(Theme.ink)
                     Text(model.label(flagged.factor).capitalizedFirst).font(.subheadline).foregroundStyle(Theme.muted)
                 }

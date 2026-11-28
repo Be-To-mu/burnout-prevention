@@ -39,8 +39,14 @@ final class ActivityLibrary {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        added = (defaults.data(forKey: "calmList")).flatMap { try? JSONDecoder().decode([CalmingActivity].self, from: $0) } ?? []
+        // Demo default: a few things that calm the sample person, until onboarding replaces them.
+        added = (defaults.data(forKey: "calmList")).flatMap { try? JSONDecoder().decode([CalmingActivity].self, from: $0) }
+            ?? CalmingActivity.catalog.filter { Self.demoDefaults.contains($0.id) }
     }
+
+    static let demoDefaults = ["walk", "yoga", "movie", "reading", "friend"]
+
+    func replace(with list: [CalmingActivity]) { added = list; save() }
 
     func contains(_ a: CalmingActivity) -> Bool { added.contains { $0.id == a.id } }
     func add(_ a: CalmingActivity) { guard !contains(a) else { return }; added.append(a); save() }
@@ -92,7 +98,7 @@ struct ActivityCard: View {
                     VStack { Spacer()
                         Text(caption).font(.caption.weight(.semibold)).foregroundStyle(Theme.card)
                             .padding(.horizontal, 10).padding(.vertical, 5)
-                            .background(.black.opacity(0.22), in: Capsule())
+                            .background(.black.opacity(0.45), in: Capsule())
                             .padding(10)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

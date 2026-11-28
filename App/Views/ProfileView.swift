@@ -8,6 +8,7 @@ struct ProfileView: View {
     @State private var tab = Tab.calming
     @State private var showingCatalog = false
     @State private var showingSettings = false
+    @State private var showingCalendar = false
 
     enum Tab: String, CaseIterable { case calming = "Calming", stressful = "Stressful moments" }
 
@@ -31,6 +32,9 @@ struct ProfileView: View {
             .doulaBackground()
             .sheet(isPresented: $showingCatalog) { ActivitiesView(isSheet: true) }
             .sheet(isPresented: $showingSettings) { SettingsView() }
+            .sheet(isPresented: $showingCalendar) {
+                CalendarView(store: model.calendar) { Task { await model.refresh() } }
+            }
         }
     }
 
@@ -56,12 +60,13 @@ struct ProfileView: View {
             .padding(.top, 10)
             VStack(spacing: 4) {
                 Text(model.personName).font(.title2.weight(.semibold)).foregroundStyle(Theme.card)
-                Text(subtitle).font(.subheadline).foregroundStyle(Theme.card.opacity(0.55)).multilineTextAlignment(.center)
+                Text(subtitle).font(.subheadline).foregroundStyle(Theme.onDarkSecondary).multilineTextAlignment(.center)
             }
             HStack(spacing: 12) {
                 OutlinePill(title: "Add calmer") { showingCatalog = true }
                 OutlinePill(title: "Settings") { showingSettings = true }
             }
+            OutlinePill(title: "Calendar") { showingCalendar = true }
         }
         .padding(20)
         .background(LinearGradient(colors: [Color(red: 0.13, green: 0.11, blue: 0.10), Theme.cocoa], startPoint: .top, endPoint: .bottom),
@@ -83,7 +88,7 @@ struct ProfileView: View {
             MomentRow(icon: item.activity.symbol, kicker: item.score.map { "Measured · \($0.samples) times" } ?? "Added by you",
                       title: item.activity.name,
                       detail: item.score.map { "Heart rate settles \(Int($0.drop * 100))% faster" } ?? "Doula will learn how well this works",
-                      tone: item.activity.tone == .moss ? Theme.moss : Theme.umber, accent: Theme.moss)
+                      tone: item.activity.tone == .moss ? Theme.moss : Theme.umber, accent: Theme.calmText)
         }
     }
 
@@ -98,7 +103,7 @@ struct ProfileView: View {
                       detail: [m.lift.map { "+\(Int($0 * 100))% heart rate" },
                                m.answer.map { $0 == .very ? "you said very stressful" : $0 == .aBit ? "you said a bit stressful" : "you said not really" }]
                         .compactMap { $0 }.joined(separator: " · "),
-                      tone: Theme.clay, accent: Theme.clay)
+                      tone: Theme.clay, accent: Theme.stressText)
         }
     }
 }
@@ -108,7 +113,7 @@ private struct Stat: View {
     var body: some View {
         VStack(spacing: 2) {
             Text(value).font(.title2.weight(.medium).monospacedDigit()).foregroundStyle(Theme.card)
-            Text(label).font(.caption).foregroundStyle(Theme.card.opacity(0.5))
+            Text(label).font(.caption).foregroundStyle(Theme.onDarkSecondary)
         }
         .frame(width: 92)
         .accessibilityElement(children: .combine)

@@ -11,6 +11,7 @@ enum SimulatorDemo {
         guard let i = a.firstIndex(of: "-simDemo"), i + 1 < a.count else { return nil }
         return a[i + 1]
     }
+    static var showOnboarding: Bool { ProcessInfo.processInfo.arguments.contains("-onboarding") }
     static var tab: String? {
         let a = ProcessInfo.processInfo.arguments
         guard let i = a.firstIndex(of: "-tab"), i + 1 < a.count else { return nil }

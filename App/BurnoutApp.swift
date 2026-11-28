@@ -34,11 +34,13 @@ struct BurnoutApp: App {
 
     @State private var tab = "today"
     @State private var library = ActivityLibrary()
+    @AppStorage("onboarded") private var onboarded = false
 
     init() {
         #if DEBUG && targetEnvironment(simulator)
         let m = SimulatorDemo.tsvPath != nil ? AppModel(health: SimulatorDemo.MemoryHealth()) : AppModel()
         _tab = State(initialValue: SimulatorDemo.tab ?? "today")
+        if SimulatorDemo.tsvPath != nil { UserDefaults.standard.set(!SimulatorDemo.showOnboarding, forKey: "onboarded") }
         #else
         let m = AppModel()
         #endif
@@ -52,12 +54,17 @@ struct BurnoutApp: App {
                 Tab("Today", systemImage: "sun.horizon", value: "today") { TodayView() }
                 Tab("Activities", systemImage: "square.grid.2x2", value: "activities") { ActivitiesView() }
                 Tab("Insights", systemImage: "waveform.path.ecg", value: "insights") { InsightsView() }
-                Tab("Calendar", systemImage: "calendar", value: "calendar") {
-                    CalendarView(store: model.calendar) {
-                        Task { await model.refresh() }
+                Tab("Profile", systemImage: "person.crop.circle", value: "profile") { ProfileView() }
+            }
+            .fullScreenCover(isPresented: Binding(get: { !onboarded }, set: { onboarded = !$0 })) {
+                OnboardingView {
+                    onboarded = true
+                    Task {
+                        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge, .timeSensitive])
+                        await model.requestPermissions(); await model.refresh()
                     }
                 }
-                Tab("Profile", systemImage: "person.crop.circle", value: "profile") { ProfileView() }
+                .environment(library)
             }
             .tint(Theme.cocoa)
             .environment(library)
@@ -72,6 +79,7 @@ struct BurnoutApp: App {
                 #else
                 let skipNotificationPrompt = false
                 #endif
+                guard onboarded else { return }   // first run: onboarding asks once it's done
                 if !skipNotificationPrompt {
                     _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge, .timeSensitive])
                 }

@@ -35,6 +35,15 @@ final class AppModel {
         var id: String { event.id }
     }
     private(set) var stressMoments: [StressMoment] = []
+
+    /// Past downtime that measurably settled heart rate, newest first.
+    struct CalmMoment: Identifiable, Equatable {
+        var event: CalEvent
+        var activity: Activity
+        var drop: Double?
+        var id: String { event.id }
+    }
+    private(set) var calmHistory: [CalmMoment] = []
     var personName: String {
         didSet { defaults.set(personName, forKey: "personName") }
     }
@@ -129,6 +138,13 @@ final class AppModel {
         do { try SnapshotStore.write(snap, to: groupFileURL("snapshot.json")) }
         catch { lastError = "Couldn't save the snapshot: \(error.localizedDescription)" }
         snapshot = snap
+        calmHistory = past.compactMap { e -> CalmMoment? in
+            guard let a = activity(for: e) else { return nil }
+            let before = meanHeartRate(hr, in: DateInterval(start: e.start.addingTimeInterval(-3600), end: e.start))
+            let after = meanHeartRate(hr, in: DateInterval(start: e.start, end: e.end.addingTimeInterval(3600)))
+            let drop = before.flatMap { b in after.map { (b - $0) / b } }
+            return CalmMoment(event: e, activity: a, drop: drop)
+        }.sorted { $0.event.start > $1.event.start }
         let answers = Dictionary(confirmations.map { ($0.eventID, $0.answer) }, uniquingKeysWith: { _, b in b })
         stressMoments = past.filter { activity(for: $0) == nil }.compactMap { e in
             let lift = meanHeartRate(hr, in: e.interval).map { $0 / baseline.mean(at: e.start) - 1 }
@@ -265,6 +281,22 @@ final class AppModel {
         do { _ = try calendar.create(title: title, slot: slot) } catch { lastError = error.localizedDescription; return nil }
         await refresh()
         return slot
+    }
+
+    /// The next few free slots of `minutes` (today and the next two days), spaced at least two hours apart.
+    func freeSlots(minutes: Int, count: Int = 3) -> [DateInterval] {
+        guard let snap = snapshot else { return [] }
+        var out: [DateInterval] = [], t = now()
+        while out.count < count, let s = nextFreeSlot(length: Double(minutes) * 60, after: t, events: snap.events) {
+            out.append(s); t = s.end.addingTimeInterval(2 * 3600)
+        }
+        return out
+    }
+
+    func book(_ title: String, at slot: DateInterval) async -> Bool {
+        do { _ = try calendar.create(title: title, slot: slot) } catch { lastError = error.localizedDescription; return false }
+        await refresh()
+        return true
     }
 
     func nextFree(minutes: Int) -> DateInterval? {
