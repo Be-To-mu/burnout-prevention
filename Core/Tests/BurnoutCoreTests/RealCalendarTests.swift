@@ -53,7 +53,7 @@ func realDemoCalendarProposal() throws {
         if let m = proposeMove(after: cur, at: now, events: evs, factorsOf: fOf, scores: scores, calendar: cal) {
             let shared = evs.filter { $0.start > now && $0.start < now.addingTimeInterval(7 * 86400) && fOf($0).contains(m.sharedFactor) }.map(\.title)
             print("  candidates sharing \(m.sharedFactor.label):", shared)
-            print("  MOVE:", m.title, "→", m.slot.map { "\($0.start.formatted(.dateTime.weekday().day().hour().minute().locale(Locale(identifier: "en_GB")))) " } ?? "no slot")
+            print("  MOVE:", m.title, evs.first { $0.id == m.eventID }!.start.formatted(.dateTime.weekday().day().hour().minute().locale(Locale(identifier: "en_GB"))), "→", m.slot.map { "\($0.start.formatted(.dateTime.weekday().day().hour().minute().locale(Locale(identifier: "en_GB")))) " } ?? "no slot")
         } else { print("  MOVE: none") }
         print("  downtime:", proposeDowntime(at: now.addingTimeInterval(45 * 60), events: evs, recovery: rec, calendar: cal).map { "\($0.activity.label) \($0.slot.start.formatted(.dateTime.weekday().hour().minute()))" } ?? "-")
     }
