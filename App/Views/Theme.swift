@@ -1,38 +1,47 @@
 import SwiftUI
 
 /// Doula's palette, taken from the reference: cocoa shadows, warm amber light, moss green, soft sand.
+/// Palette from a Japanese zen garden: raked sand, linen, stone, moss, bark, and a warm taupe accent.
 enum Theme {
-    static let sand = Color(red: 0.953, green: 0.925, blue: 0.890)       // #F3ECE3 background
-    static let card = Color(red: 0.984, green: 0.973, blue: 0.953)       // #FBF8F3
-    static let cocoa = Color(red: 0.180, green: 0.118, blue: 0.098)      // #2E1E19
-    static let umber = Color(red: 0.353, green: 0.227, blue: 0.173)      // #5A3A2C
-    static let clay = Color(red: 0.541, green: 0.353, blue: 0.267)       // #8A5A44
-    static let amber = Color(red: 0.910, green: 0.769, blue: 0.604)      // #E8C49A
-    static let moss = Color(red: 0.306, green: 0.420, blue: 0.235)       // #4E6B3C
-    static let deepMoss = Color(red: 0.176, green: 0.247, blue: 0.141)   // #2D3F24
+    static let sand = Color(hex: 0xE7E2D9)       // raked sand — background
+    static let card = Color(hex: 0xF5F2EC)       // linen — cards
+    static let stone = Color(hex: 0x8A867E)      // garden stone — quiet fills
+    static let moss = Color(hex: 0x56622F)       // moss — calm
+    static let deepMoss = Color(hex: 0x3F4A22)
+    static let bark = Color(hex: 0x4E4136)       // tree bark — strong accent, text-safe
+    static let taupe = Color(hex: 0xA37D66)      // warm taupe — round buttons, tiles (white icons only)
+    static let taupeDark = Color(hex: 0x7A5A47)  // taupe for text on sand (4.8:1)
+    static let amber = Color(hex: 0xD9CBB4)      // soft light on sand
+    static let cocoa = Color(hex: 0x2B2824)      // ink (11.4:1 on sand)
     static let ink = cocoa
-    /// Secondary text: 7.5:1 on sand, 6.1:1 on the grey rows (WCAG AA needs 4.5:1).
-    static let muted = Color(red: 0.353, green: 0.275, blue: 0.239)   // #5A463D
-    /// Text in green / clay: darker than the fills so it stays ≥ 5.7:1.
-    static let calmText = deepMoss
-    static let stressText = Color(red: 0.478, green: 0.243, blue: 0.149) // #7A3E26
-    /// Light text on dark cards.
-    static let onDarkSecondary = Color(red: 0.984, green: 0.973, blue: 0.953).opacity(0.78)
+    /// Secondary text: 5.8:1 on sand, 6.7:1 on linen.
+    static let muted = Color(hex: 0x5B544C)
     static let line = cocoa.opacity(0.10)
+    static let calmText = moss                   // 5.1:1 on sand
+    static let stressText = Color(hex: 0x7A3E26) // rust, used sparingly
+    static let onDarkSecondary = Color.white.opacity(0.8)
 
-    // Roles
-    static let accent = umber
+    // Roles / older names used across screens
+    static let umber = bark
+    static let clay = taupe
+    static let accent = bark
     static let calm = moss
-    static let stress = clay
-    // Back-compat names used by other screens
+    static let stress = stressText
     static let cream = sand
-    static let plum = umber
-    static let terracotta = clay
+    static let plum = bark
+    static let terracotta = taupe
     static let sage = moss
+}
+
+extension Color {
+    init(hex: UInt32) {
+        self.init(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+    }
 }
 
 extension Font {
     static func doulaTitle(_ style: Font.TextStyle = .largeTitle) -> Font { .system(style, design: .serif).weight(.regular) }
+    static var brand: Font { .system(.title, design: .serif).weight(.light) }
     static var cardTitle: Font { .system(.headline, design: .default).weight(.medium) }
 }
 

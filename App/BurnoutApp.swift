@@ -51,7 +51,7 @@ struct BurnoutApp: App {
     var body: some Scene {
         WindowGroup {
             TabView(selection: $tab) {
-                Tab("Doula", systemImage: "sun.horizon", value: "today") { TodayView() }
+                Tab("Doula", systemImage: "sun.horizon", value: "today") { TodayView(openProfile: { tab = "profile" }) }
                 Tab("Insights", systemImage: "waveform.path.ecg", value: "insights") { InsightsView() }
                 Tab("Profile", systemImage: "person.crop.circle", value: "profile") { ProfileView() }
                     .badge(model.openCheckIns.count)
@@ -67,7 +67,7 @@ struct BurnoutApp: App {
                 }
                 .environment(library)
             }
-            .tint(Theme.cocoa)
+            .tint(Theme.bark)
             .environment(library)
             .sheet(item: Binding(get: { model.openedProposal.map(ProposalSheetItem.init) },
                                  set: { if $0 == nil { model.openedProposal = nil } })) { item in

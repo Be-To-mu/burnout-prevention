@@ -285,18 +285,33 @@ final class AppModel {
         var downtime: DowntimeProposal?
     }
 
+    /// Recovery ranking with a boost for activities the person likes, so those get proposed more often.
+    var recoveryForProposals: [RecoveryScore] {
+        let likedIDs = Set(defaults.stringArray(forKey: "likedActivities") ?? ["walk", "movie"])
+        let catalogIDs: [Activity: String] = [.walk: "walk", .yoga: "yoga", .movie: "movie", .gym: "gym", .run: "run",
+                                              .reading: "reading", .lunchBreak: "lunch"]
+        let likedActivities = Set(catalogIDs.filter { likedIDs.contains($0.value) }.map(\.key))
+        return (snapshot?.recovery ?? []).sorted {
+            ($0.drop + (likedActivities.contains($0.activity) ? Self.likeBoost : 0)) >
+            ($1.drop + (likedActivities.contains($1.activity) ? Self.likeBoost : 0))
+        }
+    }
+    /// How much "liked" counts, in heart-rate-drop terms (8 percentage points).
+    static let likeBoost = 0.08
+
     func plan(afterEventID id: String?, at t: Date? = nil) -> Plan {
         guard let snap = snapshot else { return Plan() }
+        let recovery = recoveryForProposals
         let t = t ?? now()
         let current = id.flatMap { id in snap.events.first { $0.id == id } } ?? currentEvent(at: t, events: snap.events)
         guard let current else {
-            return Plan(downtime: proposeDowntime(at: t, events: snap.events, recovery: snap.recovery))
+            return Plan(downtime: proposeDowntime(at: t, events: snap.events, recovery: recovery))
         }
         let fOf: (CalEvent) -> Set<Factor> = { snap.factorsOf($0) }
         return Plan(current: current,
                     explanation: explanation(for: current, factorsOf: fOf, scores: snap.factorScores),
                     move: proposeMove(after: current, at: t, events: snap.events, factorsOf: fOf, scores: snap.factorScores),
-                    downtime: proposeDowntime(at: t, events: snap.events, recovery: snap.recovery))
+                    downtime: proposeDowntime(at: t, events: snap.events, recovery: recovery))
     }
 
     struct Flagged: Identifiable, Equatable {
