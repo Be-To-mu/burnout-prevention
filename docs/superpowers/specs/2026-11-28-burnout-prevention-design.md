@@ -21,12 +21,12 @@ People in meeting-heavy jobs burn out because the same kinds of events keep drai
 
 ## Anti-goals
 - A demo that only works because the laptop scripted the answer (approach A). The phone must make the decision.
-- Moving any event without the user's tap. Editing an event the user doesn't own (the app asks the organiser instead).
+- Saving a calendar addition or edit before the user grants Calendar access and accepts the proposed details. For changes to invited events, ask the organiser.
 - Presenting simulated data as real. The app labels it as sample data.
 
 ## Constraints
 - 5 hours, 2 people (Tom, Alexei). Paid Apple developer account available.
-- **The sample calendar already exists in a Gmail account's Google Calendar, covering more than a week.** The iPhone gets it by adding that Google account in iOS Settings, after which EventKit sees it like any other calendar. Moves made through EventKit sync back to Google.
+- **The sample calendar already exists in a Gmail account's Google Calendar, covering more than a week.** The iPhone gets it by adding that Google account in iOS Settings, after which EventKit sees it like any other calendar. Confirmed additions and edits to the selected Google calendar sync through iOS.
 - **Demo account:** `burnouttest53@gmail.com`. The password is shared within the team only and **never goes in the repo**.
 - The phone and laptop are connected during the demo (iPhone Personal Hotspot). The laptop needs internet to reach Apple's push service, and the hotspot provides it.
 - iOS suspends background apps, so delivery is a **visible push notification** from the laptop through APNs.
@@ -60,7 +60,7 @@ Laptop (Python)                         iPhone
 ```
 
 ### Phone app
-- **CalendarStore (EventKit, full access).** Reads the chosen demo calendar (picked in Settings, defaulting to the Google account's calendar). For each event it keeps title, start, end, whether the user is the organiser, and attendee count.
+- **CalendarStore (EventKit, full access).** Reads the chosen demo calendar, defaulting to the demo Google account's calendar when available. For each event it keeps title, start, end, whether the user is the organiser, and attendee count. The calendar screen lets users choose the demo calendar, add events, and edit the title and times of events they organise. The editor shows the details and destination calendar before the user taps **Add** or **Save**.
 - **Event similarity (title + description + people).** Each event gets a text profile: title, the calendar description (Google copies the invite body into it), organiser and attendee domains. Similarity uses on-device sentence embeddings (Apple `NaturalLanguage`, `NLEmbedding.sentenceEmbedding`) on title + description, plus a bonus for the same organiser or attendees. Events above a threshold join the same **event group**, so "Client demo – Acme" and "Pitch walkthrough for Globex" can match even with different titles. Groups are computed in the app and stored in the snapshot. The extension only looks them up, because it has too little memory to run embeddings. Downtime activities (walk, gym, yoga, movie, run...) are tagged by keyword.
 - **Invite emails (stretch).** Reading the invite emails themselves needs Gmail sign-in (OAuth) and about 45+ min. Google already puts the invite text in the event description, so the MVP uses that. Reading Gmail directly is a stretch goal.
 - **Simulated health data in Apple Health (HealthKit).** A **Load sample health data** step writes about 4 weeks of sample data into HealthKit, aligned with the demo calendar:
@@ -118,7 +118,7 @@ Laptop (Python)                         iPhone
 - **End event:** sends the post-event check-in push (the real app schedules it for the event's end time).
 - **Stress spike:** sets the state and sends an APNs alert push (sandbox, token auth with a `.p8` key, HTTP/2) with `mutable-content: 1`, the generic fallback text, and `{kind: "spike", hr, at, profile}`.
 - **Calm down:** sets the state and sends a push ("Back to normal").
-- **Reset demo:** the app records every event it moves or creates (id + original times) and the control page's Reset puts the Google calendar back, so the demo can be rerun. Moving an organiser event with attendees may email them, so the sample attendees should be dummy addresses.
+- **Reset demo.** The app records the original title or times when it changes them, and tracks events it creates. The control page’s Reset restores those fields and removes app-created events so the demo can be rerun. Moving an organiser event with attendees may email them, so the sample attendees should be dummy addresses.
 - **Load sample health data / Reset** (per profile): tells the app to write or delete the HealthKit sample data.
 - **Profile switch (walker / movie person):** sets the state. Every push carries the profile, so the extension uses it even if the app is suspended.
 

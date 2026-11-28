@@ -17,7 +17,7 @@
 - Every HealthKit sample written carries metadata `burnout_demo = true` and `burnout_profile = <profile id>`.
 - Never interrupt during an event: a spike during an event produces only a `.passive` notification.
 - Always propose moving first. Prep and recovery blocks only after **Can't move this** or a timeout (30 min in normal mode, 60 s in demo mode).
-- The app never edits an event without a user tap, and never edits an event whose organiser isn't the current user (it opens an email instead).
+- Adding or updating events requires iOS Calendar permission and the user’s explicit acceptance of the details and destination calendar. For events organised by someone else, the app offers to ask the organiser.
 - The UI labels all health data as "Sample data".
 - Starting spike threshold z = 2.0 (≥ 5 min, steps low). Known-stressor / recovery evidence needs ≥ 3 samples.
 
@@ -51,7 +51,8 @@ Core/Sources/BurnoutCore/Composer.swift    push payload + snapshot → notificat
 Core/Tests/BurnoutCoreTests/*.swift
 App/BurnoutApp.swift, App/AppModel.swift   app entry + pipeline
 App/HealthStore.swift                      HealthKit write/read/reset
-App/CalendarStore.swift                    EventKit read/move/create + move log
+App/CalendarStore.swift                    EventKit read, confirmed writes and reset
+App/CalendarView.swift                     calendar picker, agenda and event editor
 App/LaptopClient.swift                     register token, poll /state
 App/NotificationActions.swift              categories + action handling + timeout fallback
 App/Views/{Today,Insights,Settings,Proposal}View.swift
@@ -71,7 +72,7 @@ AGENTS.md                                  build + run commands
 **Interfaces:**
 - Produces: targets `Burnout` (app) and `BurnoutNotify` (extension), both depending on the local package product `BurnoutCore`. Build command recorded in `AGENTS.md`.
 
-- [ ] **Step 1: Write `project.yml`.** iOS 26.0 deployment target. App entitlements: HealthKit, App Groups `group.com.betomu.burnout`, `aps-environment = development`. Background mode `remote-notification`. Usage strings: `NSHealthShareUsageDescription`, `NSHealthUpdateUsageDescription` ("Reads and writes sample health data for the demo"), `NSCalendarsFullAccessUsageDescription` ("Finds stressful events and moves them when you ask"), `NSLocalNetworkUsageDescription` + `NSAppTransportSecurity.NSAllowsLocalNetworking = true` (laptop over hotspot). Extension: App Groups only.
+- [ ] **Step 1: Write `project.yml`.** iOS 26.0 deployment target. App entitlements: HealthKit, App Groups `group.com.betomu.burnout`, `aps-environment = development`. Background mode `remote-notification`. Usage strings: `NSHealthShareUsageDescription`, `NSHealthUpdateUsageDescription` ("Reads and writes sample health data for the demo"), `NSCalendarsFullAccessUsageDescription` ("Reads your demo calendar and adds or updates events you approve"), `NSLocalNetworkUsageDescription` + `NSAppTransportSecurity.NSAllowsLocalNetworking = true` (laptop over hotspot). Extension: App Groups only.
 - [ ] **Step 2: Write `Core/Package.swift`** (library `BurnoutCore`, platforms iOS 26 / macOS 26, test target `BurnoutCoreTests`) with an empty `Models.swift`.
 - [ ] **Step 3: Generate and build.**
   Run: `xcodegen generate && xcodebuild -scheme Burnout -destination 'platform=iOS Simulator,name=iPhone 17' build | tail -1`
@@ -284,19 +285,20 @@ AGENTS.md                                  build + run commands
 - [ ] **Step 4: Run, expect PASS.**
 - [ ] **Step 5: Commit** `feat(app): HealthKit sample write, read and reset`.
 
-### Task 9: CalendarStore + move log (Alexei, ~35 min)
+### Task 9: CalendarStore + confirmed Google Calendar changes (Alexei, ~35 min)
 
-**Files:** Create `App/CalendarStore.swift`, `Core/Sources/BurnoutCore/MoveLog.swift`. Tests: `Core/Tests/BurnoutCoreTests/MoveLogTests.swift`
+**Files:** Create `App/CalendarStore.swift`, `App/CalendarView.swift` and `Core/Sources/BurnoutCore/MoveLog.swift`. Connect the calendar screen in `App/BurnoutApp.swift`. Tests live in `AppTests/CalendarStoreTests.swift` and `Core/Tests/BurnoutCoreTests/MoveLogTests.swift`.
 
 **Interfaces:**
-- Produces: `struct MoveLog: Codable { mutating func recordMove(eventID: String, originalStart: Date, originalEnd: Date); mutating func recordCreated(eventID: String); var restorePlan: (moves: [String: DateInterval], deletes: [String]) }` (App Group `movelog.json`).
+- Produces: `struct MoveLog: Codable { mutating func recordMove(eventID: String, originalStart: Date, originalEnd: Date); mutating func recordTitleChange(eventID: String, originalTitle: String); mutating func recordCreated(eventID: String); var restorePlan: (moves: [String: DateInterval], deletes: [String]); var titlesToRestore: [String: String] }` (App Group `movelog.json`).
 - `@MainActor final class CalendarStore { func requestAccess() async throws -> Bool; func calendars() -> [EKCalendar]; var demoCalendarID: String? /* default: first calendar whose source title contains "burnouttest53" */; func events(from: Date, to: Date) -> [CalEvent]; func move(eventID: String, to: DateInterval) throws; func create(title: String, slot: DateInterval) throws -> String; func resetDemo() throws }`. `CalEvent` mapping: `organizerIsSelf = event.organizer?.isCurrentUser ?? true`; `isOnline` = URL or location contains "meet.google"/"zoom"/"teams".
+- The editor uses `CalendarStore.draft(eventID:startingAt:)` to prepare a new event or an edit and `saveConfirmedDraft(_:)` to apply it.
 
-- [ ] **Step 1: Failing tests:** `firstMoveKeepsOriginal` and `secondMoveStillRestoresOriginal` (Review Focus 5), `createdEventsAreDeleted`.
+- [ ] **Step 1: Add tests for draft and reset behavior.** Verify that drafts leave events untouched, confirmed additions and edits apply to the selected calendar, stale drafts are rejected, and reset restores the original title and times while deleting app-created events.
 - [ ] **Step 2: Run, expect FAIL.**
-- [ ] **Step 3: Implement.** `move` refuses (throws `.notOrganizer`) when `organizerIsSelf == false`. It saves with `.thisEvent`.
-- [ ] **Step 4: Run, expect PASS.** Manually on the Simulator: add a test event, move it, reset it, check Calendar.
-- [ ] **Step 5: Commit** `feat(app): calendar read/move with resettable log`.
+- [ ] **Step 3: Implement.** Request EventKit full access when the user enables Calendar. Show the title, start, end and selected calendar before applying a write through **Add** or **Save**. Discard the draft on **Cancel**. Recheck authorization, calendar writability and selection at save time. Edits require the user to be the organiser and apply with `.thisEvent`. Added events and the original values of edited fields are tracked for reset.
+- [ ] **Step 4: Run, expect PASS.** On the Simulator, check denial, cancellation, adding an event, editing its title and time, and reset. During the iPhone rehearsal, select the demo Google Calendar from the account added in iOS Settings. Verify the confirmed addition and update in Google Calendar after sync.
+- [ ] **Step 5: Commit** `feat(app): confirm calendar additions and edits`.
 
 ### Task 10: App pipeline + laptop client (Tom, ~35 min)
 
@@ -322,7 +324,7 @@ AGENTS.md                                  build + run commands
 - Produces: `NotificationActions.registerCategories()` and `UNUserNotificationCenterDelegate` handling.
 
 - [ ] **Step 1: Extension.** Parse `PushPayload`. On `spike`, call `PendingStore.appendSpike`. `compose(payload, SnapshotStore.read(...))`. If non-nil, set title/body/category/userInfo and `interruptionLevel = .passive` when `passive`, else `.timeSensitive`. If nil, deliver the original. `serviceExtensionTimeWillExpire` delivers the original.
-- [ ] **Step 2: Actions in the app** (all non-foreground except `ask`):
+- [ ] **Step 2: Actions in the app.** Show the proposed event titles, times and calendar before the user accepts a write. Open the in-app proposal for review when these details need more space. A timeout only presents a proposal.
   - `very`/`abit`/`notreally`: store the `Confirmation`, `threshold.apply`, then `refresh()`. Then compute `proposeMove`. If there is one, post a local notification: category `MOVE_OWN` or `MOVE_ASK`, title "Protect your week", body = `explanation` + " Move "<title>" to <slot>?" (or "…can it move?" when `slot == nil`). Schedule the timeout fallback local notification (60 s demo / 30 min normal).
   - `move`: `CalendarStore.move`, record in `MoveLog`, cancel the timeout, then post "Moved to <slot>" + a `DOWNTIME` proposal if any.
   - `ask`: open a `mailto:` to the organiser with subject "Could we move <title>?" and the proposed slot in the body. Cancel the timeout.
@@ -348,12 +350,12 @@ AGENTS.md                                  build + run commands
 - [ ] **Step 1: TodayView.** Status (calm/spike + live HR from `/state`), "Sample data" label, burnout trend line (resting HR, HRV and sleep over 4 weeks, three small sparklines; latest SpO₂ as a plain number, context only), next 7 days with stressor events flagged with their factor label and proposed downtime.
 - [ ] **Step 2: InsightsView.** "What stresses you": top `FactorScore`s with lift %, "you called X of Y very stressful" and the sample count. "What helps you recover": `RecoveryScore`s with drop % and counts, worded as an association.
 - [ ] **Step 3: SettingsView.** Laptop URL, demo calendar picker, profile, demo mode toggle, Load sample data, Reset, permission problems.
-- [ ] **Step 4: ProposalView.** The same move / fallback / downtime choices as the notifications, opened from a notification tap (also the hour 3.5 fallback).
+- [ ] **Step 4: ProposalView.** The same move / fallback / downtime choices as the notifications, opened from a notification tap (also the hour 3.5 fallback). Show the details and destination calendar before the user confirms. Make Task 9’s calendar screen accessible from Today.
 - [ ] **Step 5: Verify** in the Simulator with sample data at Dynamic Type XL. Commit `feat(app): today, insights, settings, proposal screens`.
 
 ### Task 13: Device run + rehearsal (both, ~30 min)
 
 - [ ] **Step 1:** Demo iPhone: add `burnouttest53@gmail.com` (Settings → Apps → Calendar → Calendar Accounts). Turn Personal Hotspot on, with the laptop joined. Set the laptop URL in Settings.
 - [ ] **Step 2:** Confirm the sample calendar has a demo-type event covering the demo time, two similar ones later in the week (one organised by the test account, one by someone else with a different title but a similar description), and dummy attendees.
-- [ ] **Step 3:** Run the full script twice per profile: Load sample data → Today/Insights → Stress spike → End event → Very → Move it → event moved in Calendar → Reset. Note timings.
+- [ ] **Step 3:** Run the full script twice per profile: Load sample data → Today/Insights → Stress spike → End event → Very → Move it → event moved in Calendar → Reset. Note timings and complete Task 9’s Google Calendar sync check.
 - [ ] **Step 4:** Record the build/run commands and anything verified on device in `AGENTS.md`. Commit `docs: demo runbook`.

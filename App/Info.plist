@@ -28,7 +28,7 @@
 		<true/>
 	</dict>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Finds stressful events and moves them when you ask.</string>
+	<string>Reads your demo calendar and adds or updates events you approve.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Reads sample health data to learn what stresses you and what helps you recover.</string>
 	<key>NSHealthUpdateUsageDescription</key>

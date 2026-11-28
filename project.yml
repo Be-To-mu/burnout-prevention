@@ -36,7 +36,7 @@ targets:
         UIBackgroundModes: [remote-notification]
         NSHealthShareUsageDescription: Reads sample health data to learn what stresses you and what helps you recover.
         NSHealthUpdateUsageDescription: Writes sample health data for the demo.
-        NSCalendarsFullAccessUsageDescription: Finds stressful events and moves them when you ask.
+        NSCalendarsFullAccessUsageDescription: Reads your demo calendar and adds or updates events you approve.
         NSLocalNetworkUsageDescription: Connects to the demo controller on your laptop.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true

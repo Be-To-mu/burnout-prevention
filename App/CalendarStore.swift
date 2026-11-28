@@ -7,20 +7,44 @@ final class CalendarStore {
     enum Failure: LocalizedError {
         case accessDenied, noDemoCalendar, eventUnavailable, outsideDemoCalendar, notOrganizer
         case readOnlyCalendar, invalidSlot, missingIdentifier, unreadableMoveLog
+        case missingTitle, calendarChanged, eventChanged
 
         var errorDescription: String? {
             switch self {
             case .accessDenied: "Calendar access is off. Open Settings to allow full access."
-            case .noDemoCalendar: "Choose a demo calendar in Settings."
+            case .noDemoCalendar: "Choose a demo calendar."
             case .eventUnavailable: "This event is no longer available."
             case .outsideDemoCalendar: "This event is outside the demo calendar."
-            case .notOrganizer: "Ask the organiser to move this event."
+            case .notOrganizer: "Ask the organiser to change this event."
             case .readOnlyCalendar: "This calendar is read-only."
-            case .invalidSlot: "Choose a slot with a start and end time."
+            case .invalidSlot: "The end must be after the start."
             case .missingIdentifier: "Calendar couldn’t identify the saved event."
             case .unreadableMoveLog: "The demo calendar’s move history couldn’t be read."
+            case .missingTitle: "Enter an event title."
+            case .calendarChanged: "Open the editor again to use the selected calendar."
+            case .eventChanged: "Open this event again to see the latest details."
             }
         }
+    }
+
+    struct Draft: Identifiable {
+        struct Details: Equatable {
+            var title: String
+            var start: Date
+            var end: Date
+
+            var hasTitle: Bool { !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        }
+
+        let id = UUID()
+        let calendarID: String
+        let calendarName: String
+        let eventID: String?
+        let isAllDay: Bool
+        let original: Details?
+        var details: Details
+
+        var canSave: Bool { details.hasTitle && details.start < details.end && details != original }
     }
 
     private let store: EKEventStore
@@ -74,16 +98,59 @@ final class CalendarStore {
         }.sorted { $0.start == $1.start ? $0.id < $1.id : $0.start < $1.start }
     }
 
+    func draft(eventID: String? = nil, startingAt start: Date = .now) throws -> Draft {
+        let calendar = try writableDemoCalendar()
+        let event = try eventID.map { try writableEvent($0, in: calendar) }
+        let original = try event.map(details(for:))
+        return Draft(
+            calendarID: calendar.calendarIdentifier,
+            calendarName: "\(calendar.title) (\(calendar.source.title))",
+            eventID: eventID,
+            isAllDay: event?.isAllDay ?? false,
+            original: original,
+            details: original ?? .init(title: "", start: start, end: start + 3600)
+        )
+    }
+
+    func saveConfirmedDraft(_ draft: Draft) throws {
+        let calendar = try writableDemoCalendar()
+        guard calendar.calendarIdentifier == draft.calendarID else { throw Failure.calendarChanged }
+        guard draft.details.hasTitle else { throw Failure.missingTitle }
+        guard draft.details.start < draft.details.end else { throw Failure.invalidSlot }
+        let slot = DateInterval(start: draft.details.start, end: draft.details.end)
+
+        if let eventID = draft.eventID {
+            let event = try writableEvent(eventID, in: calendar)
+            guard try details(for: event) == draft.original, event.isAllDay == draft.isAllDay else {
+                throw Failure.eventChanged
+            }
+            try update(event, eventID: eventID, title: draft.details.title, slot: slot, in: calendar)
+        } else {
+            _ = try create(title: draft.details.title, slot: slot, in: calendar)
+        }
+    }
+
     func move(eventID: String, to slot: DateInterval) throws {
         guard slot.duration > 0 else { throw Failure.invalidSlot }
-        guard hasAccess else { throw Failure.accessDenied }
-        guard let calendar = demoCalendar else { throw Failure.noDemoCalendar }
-        guard let event = event(withID: eventID, in: calendar) else { throw Failure.eventUnavailable }
-        try verifyWritable(event, in: calendar)
+        let calendar = try writableDemoCalendar()
+        let event = try writableEvent(eventID, in: calendar)
+        try update(event, eventID: eventID, title: nil, slot: slot, in: calendar)
+    }
+
+    private func update(_ event: EKEvent, eventID: String, title: String?, slot: DateInterval, in calendar: EKCalendar) throws {
+        let moves = event.startDate != slot.start || event.endDate != slot.end
+        let renames = title != nil && title != event.title
+        guard moves || renames else { return }
         try saveChanges(in: calendar) { log in
-            log.recordMove(eventID: eventID, originalStart: event.startDate, originalEnd: event.endDate)
-            event.startDate = slot.start
-            event.endDate = slot.end
+            if moves {
+                log.recordMove(eventID: eventID, originalStart: event.startDate, originalEnd: event.endDate)
+                event.startDate = slot.start
+                event.endDate = slot.end
+            }
+            if renames {
+                log.recordTitleChange(eventID: eventID, originalTitle: event.title ?? "")
+                event.title = title
+            }
             try store.save(event, span: .thisEvent, commit: false)
             if let savedID = identifier(for: event, exactOccurrence: occurrenceStart(in: eventID) != nil) {
                 log.replaceIdentifier(eventID, with: savedID)
@@ -93,10 +160,11 @@ final class CalendarStore {
 
     func create(title: String, slot: DateInterval) throws -> String {
         guard slot.duration > 0 else { throw Failure.invalidSlot }
-        guard hasAccess else { throw Failure.accessDenied }
-        guard let calendar = demoCalendar else { throw Failure.noDemoCalendar }
-        guard calendar.allowsContentModifications else { throw Failure.readOnlyCalendar }
+        let calendar = try writableDemoCalendar()
+        return try create(title: title, slot: slot, in: calendar)
+    }
 
+    private func create(title: String, slot: DateInterval, in calendar: EKCalendar) throws -> String {
         let event = EKEvent(eventStore: store)
         event.calendar = calendar
         event.title = title
@@ -116,12 +184,16 @@ final class CalendarStore {
         var logs = try readMoveLogs()
         guard let log = logs.removeValue(forKey: calendar.calendarIdentifier) else { return }
         let plan = log.restorePlan
+        let titles = log.titlesToRestore
         do {
-            for (id, slot) in plan.moves {
+            for id in Set(plan.moves.keys).union(titles.keys) {
                 guard let event = event(withID: id, in: calendar) else { continue }
                 try verifyWritable(event, in: calendar)
-                event.startDate = slot.start
-                event.endDate = slot.end
+                if let slot = plan.moves[id] {
+                    event.startDate = slot.start
+                    event.endDate = slot.end
+                }
+                if let title = titles[id] { event.title = title }
                 try store.save(event, span: .thisEvent, commit: false)
             }
             for id in plan.deletes {
@@ -142,6 +214,24 @@ final class CalendarStore {
     private var demoCalendar: EKCalendar? {
         guard let id = demoCalendarID else { return nil }
         return store.calendar(withIdentifier: id)
+    }
+
+    private func writableDemoCalendar() throws -> EKCalendar {
+        guard hasAccess else { throw Failure.accessDenied }
+        guard let calendar = demoCalendar else { throw Failure.noDemoCalendar }
+        guard calendar.allowsContentModifications else { throw Failure.readOnlyCalendar }
+        return calendar
+    }
+
+    private func writableEvent(_ id: String, in calendar: EKCalendar) throws -> EKEvent {
+        guard let event = event(withID: id, in: calendar) else { throw Failure.eventUnavailable }
+        try verifyWritable(event, in: calendar)
+        return event
+    }
+
+    private func details(for event: EKEvent) throws -> Draft.Details {
+        guard let start = event.startDate, let end = event.endDate else { throw Failure.eventUnavailable }
+        return .init(title: event.title ?? "", start: start, end: end)
     }
 
     private func verifyWritable(_ event: EKEvent, in calendar: EKCalendar) throws {

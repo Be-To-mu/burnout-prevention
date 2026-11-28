@@ -29,4 +29,22 @@ struct MoveLogTests {
         #expect(log.restorePlan.deletes == ["prep", "walk"])
         #expect(log.restorePlan.moves.isEmpty)
     }
+
+    @Test func preservesOriginalTitleAndTimeAcrossEditsAndIdentifierChanges() throws {
+        let original = DateInterval(start: at(0, 9, 0), end: at(0, 10, 0))
+        var log = MoveLog()
+        log.recordMove(eventID: "meeting", originalStart: original.start, originalEnd: original.end)
+        // Older move logs did not store any titles.
+        log = try JSONDecoder().decode(MoveLog.self, from: JSONEncoder().encode(log))
+        log.recordTitleChange(eventID: "meeting", originalTitle: "Review")
+        log.replaceIdentifier("meeting", with: "occurrence")
+        log.recordTitleChange(eventID: "occurrence", originalTitle: "First rename")
+        log.recordCreated(eventID: "prep")
+        log.recordTitleChange(eventID: "prep", originalTitle: "Prep")
+
+        let persisted = try JSONDecoder().decode(MoveLog.self, from: JSONEncoder().encode(log))
+        #expect(persisted.restorePlan.moves == ["occurrence": original])
+        #expect(persisted.titlesToRestore == ["occurrence": "Review"])
+        #expect(persisted.restorePlan.deletes == ["prep"])
+    }
 }

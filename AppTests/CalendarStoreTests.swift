@@ -68,6 +68,58 @@ struct CalendarStoreTests {
         }
     }
 
+    @Test func savesConfirmedDraftsAndResetsOriginalDetails() async throws {
+        try await withTestCalendar { store, calendarStore, calendar, day in
+            let slot = DateInterval(start: day + 12 * 3600, duration: 1800)
+            let id = try seed(in: calendar, store: store, slot: slot)
+            var edit = try calendarStore.draft(eventID: id)
+            edit.details.title = "Updated review"
+            edit.details.start += 3600
+            edit.details.end += 3600
+            var addition = try calendarStore.draft(startingAt: slot.start - 3600)
+            addition.details.title = "Prep"
+
+            let beforeSave = calendarStore.events(from: day, to: day + 86400)
+            #expect(beforeSave.map(\.title) == ["Synthetic review"])
+            #expect(beforeSave.first?.start == slot.start)
+
+            try calendarStore.saveConfirmedDraft(edit)
+            try calendarStore.saveConfirmedDraft(addition)
+            let afterSave = calendarStore.events(from: day, to: day + 86400)
+            #expect(afterSave.map(\.title) == ["Prep", "Updated review"])
+            #expect(afterSave.map(\.start) == [addition.details.start, edit.details.start])
+            #expect(afterSave.map(\.end) == [addition.details.end, edit.details.end])
+
+            try calendarStore.resetDemo()
+            let restored = calendarStore.events(from: day, to: day + 86400)
+            #expect(restored.map(\.title) == ["Synthetic review"])
+            #expect(restored.first?.interval == slot)
+        }
+    }
+
+    @Test func rejectsDraftsWhenTheCalendarOrEventChanges() async throws {
+        try await withTestCalendar { store, calendarStore, calendar, day in
+            let slot = DateInterval(start: day + 12 * 3600, duration: 1800)
+            let id = try seed(in: calendar, store: store, slot: slot)
+            var addition = try calendarStore.draft(startingAt: slot.start)
+            addition.details.title = "Prep"
+            let other = try makeCalendar(in: store)
+            defer { try? store.removeCalendar(other, commit: true) }
+            calendarStore.demoCalendarID = other.calendarIdentifier
+            #expect(throws: CalendarStore.Failure.self) { try calendarStore.saveConfirmedDraft(addition) }
+            #expect(calendarStore.events(from: day, to: day + 86400).isEmpty)
+
+            calendarStore.demoCalendarID = calendar.calendarIdentifier
+            var edit = try calendarStore.draft(eventID: id)
+            edit.details.title = "Draft title"
+            let event = try #require(store.event(withIdentifier: id))
+            event.title = "Changed in Calendar"
+            try store.save(event, span: .thisEvent, commit: true)
+            #expect(throws: CalendarStore.Failure.self) { try calendarStore.saveConfirmedDraft(edit) }
+            #expect(calendarStore.events(from: day, to: day + 86400).map(\.title) == ["Changed in Calendar"])
+        }
+    }
+
     private func withTestCalendar(_ body: (EKEventStore, CalendarStore, EKCalendar, Date) throws -> Void) async throws {
         let store = EKEventStore()
         let sandbox = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
