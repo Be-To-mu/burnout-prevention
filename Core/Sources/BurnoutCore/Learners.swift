@@ -12,6 +12,8 @@ public struct FactorScore: Codable, Sendable, Hashable {
     public var strength: Double
 }
 
+public func meanHeartRate(_ hr: [HRPoint], in iv: DateInterval) -> Double? { meanHR(hr, in: iv) }
+
 func meanHR(_ hr: [HRPoint], in iv: DateInterval) -> Double? {
     let xs = hr.filter { iv.contains($0.date) }.map(\.bpm)
     return xs.isEmpty ? nil : xs.reduce(0, +) / Double(xs.count)

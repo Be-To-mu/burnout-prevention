@@ -26,6 +26,18 @@ final class AppModel {
     private(set) var isWorking = false
     private(set) var lastError: String?
     private(set) var laptopConnected = false
+
+    /// Past events that were measurably stressful (heart rate ≥ 15% above normal) or that the person called stressful.
+    struct StressMoment: Identifiable, Equatable {
+        var event: CalEvent
+        var lift: Double?
+        var answer: Answer?
+        var id: String { event.id }
+    }
+    private(set) var stressMoments: [StressMoment] = []
+    var personName: String {
+        didSet { defaults.set(personName, forKey: "personName") }
+    }
     /// Set when the user taps a notification; the proposal screen shows it.
     var openedProposal: Plan?
 
@@ -58,6 +70,7 @@ final class AppModel {
         profile = defaults.string(forKey: "profile").flatMap(ProfileID.init(rawValue:)) ?? .walker
         demoMode = defaults.object(forKey: "demoMode") as? Bool ?? true
         laptopURLString = defaults.string(forKey: "laptopURL") ?? "http://172.20.10.2:8787"
+        personName = defaults.string(forKey: "personName") ?? "Sam Rivera"
     }
 
     var laptop: LaptopClient? { URL(string: laptopURLString).map(LaptopClient.init) }
@@ -116,6 +129,13 @@ final class AppModel {
         do { try SnapshotStore.write(snap, to: groupFileURL("snapshot.json")) }
         catch { lastError = "Couldn't save the snapshot: \(error.localizedDescription)" }
         snapshot = snap
+        let answers = Dictionary(confirmations.map { ($0.eventID, $0.answer) }, uniquingKeysWith: { _, b in b })
+        stressMoments = past.filter { activity(for: $0) == nil }.compactMap { e in
+            let lift = meanHeartRate(hr, in: e.interval).map { $0 / baseline.mean(at: e.start) - 1 }
+            let a = answers[e.id]
+            guard (lift ?? 0) >= 0.15 || a == .very || a == .aBit else { return nil }
+            return StressMoment(event: e, lift: lift, answer: a)
+        }.sorted { $0.event.start > $1.event.start }
 
         trend.restingHR = (try? await health.restingTrend(days: Self.historyDays)) ?? []
         trend.hrv = (try? await health.hrv(from: from, to: t)) ?? []
@@ -206,15 +226,54 @@ final class AppModel {
                     downtime: proposeDowntime(at: t, events: snap.events, recovery: snap.recovery))
     }
 
-    /// Upcoming events (next 7 days) that share a known stress factor, with that factor's label.
-    var flaggedUpcoming: [(event: CalEvent, reason: String)] {
+    struct Flagged: Identifiable, Equatable {
+        var event: CalEvent
+        var factor: Factor
+        var reason: String { factor.label }
+        var id: String { event.id }
+    }
+
+    /// Upcoming events (next 7 days) that share a known stress factor, strongest factor first.
+    var flaggedUpcoming: [Flagged] {
         guard let snap = snapshot else { return [] }
         let t = now()
         let stressors = snap.factorScores.filter(\.isStressor)
-        return snap.events.filter { $0.start > t && $0.start < t.addingTimeInterval(7 * 86400) }.compactMap { e in
+        return snap.events.filter { $0.start > t && $0.start < t.addingTimeInterval(7 * 86400) && activity(for: $0) == nil }.compactMap { e in
             let fs = snap.factorsOf(e)
-            return stressors.first { fs.contains($0.factor) }.map { (e, $0.factor.label) }
+            return stressors.first { fs.contains($0.factor) }.map { Flagged(event: e, factor: $0.factor) }
         }
+    }
+
+    /// Where a flagged event could move (same rules as after a spike).
+    func moveProposal(for f: Flagged) -> MoveProposal? {
+        guard let snap = snapshot else { return nil }
+        return BurnoutCore.moveProposal(for: f.event, sharing: f.factor, events: snap.events, factorsOf: { snap.factorsOf($0) })
+    }
+
+    /// Human label for a factor; event groups are named after their most common title.
+    func label(_ f: Factor) -> String {
+        guard case .group(let g) = f, let snap = snapshot else { return f.label }
+        let titles = snap.events.filter { snap.groups[$0.id] == g }.map(\.title)
+        let common = Dictionary(grouping: titles, by: { $0 }).max { $0.value.count < $1.value.count }?.key
+        return common.map { "events like “\($0)”" } ?? "similar events"
+    }
+
+    /// Books `title` in the next free slot of `minutes`; returns the slot.
+    @discardableResult
+    func bookNext(_ title: String, minutes: Int) async -> DateInterval? {
+        guard let snap = snapshot, let slot = nextFreeSlot(length: Double(minutes) * 60, after: now(), events: snap.events) else { return nil }
+        do { _ = try calendar.create(title: title, slot: slot) } catch { lastError = error.localizedDescription; return nil }
+        await refresh()
+        return slot
+    }
+
+    func nextFree(minutes: Int) -> DateInterval? {
+        snapshot.flatMap { nextFreeSlot(length: Double(minutes) * 60, after: now(), events: $0.events) }
+    }
+
+    var currentHR: Double? {
+        if case .spike(let hr) = status { return hr }
+        return snapshot.map { $0.baseline.mean(at: now()) }
     }
 
     // MARK: Laptop

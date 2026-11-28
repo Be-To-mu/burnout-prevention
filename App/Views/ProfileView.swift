@@ -1,0 +1,160 @@
+import BurnoutCore
+import SwiftUI
+
+/// Person summary in a dark card, then two tabs: what calms them, and the stressful moments Doula recorded.
+struct ProfileView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(ActivityLibrary.self) private var library
+    @State private var tab = Tab.calming
+    @State private var showingCatalog = false
+    @State private var showingSettings = false
+
+    enum Tab: String, CaseIterable { case calming = "Calming", stressful = "Stressful moments" }
+
+    var body: some View {
+        let calm = library.calmList(recovery: model.snapshot?.recovery ?? [])
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 16) {
+                    summary(calmCount: calm.count)
+                    Picker("Show", selection: $tab) {
+                        ForEach(Tab.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    switch tab {
+                    case .calming: calmingList(calm)
+                    case .stressful: stressList
+                    }
+                }
+                .padding(16)
+            }
+            .doulaBackground()
+            .sheet(isPresented: $showingCatalog) { ActivitiesView(isSheet: true) }
+            .sheet(isPresented: $showingSettings) { SettingsView() }
+        }
+    }
+
+    private var initials: String {
+        model.personName.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined()
+    }
+
+    private func summary(calmCount: Int) -> some View {
+        VStack(spacing: 14) {
+            HStack(alignment: .center) {
+                Stat(value: "\(calmCount)", label: "Calmers")
+                Spacer()
+                ZStack {
+                    Circle().fill(LinearGradient(colors: [Theme.clay, Theme.umber], startPoint: .top, endPoint: .bottom))
+                    Text(initials).font(.system(size: 40, weight: .light, design: .serif)).foregroundStyle(Theme.amber)
+                }
+                .frame(width: 118, height: 118)
+                .overlay(Circle().strokeBorder(Theme.card.opacity(0.9), lineWidth: 3).padding(-6))
+                .accessibilityHidden(true)
+                Spacer()
+                Stat(value: "\(model.stressMoments.count)", label: "Stress moments")
+            }
+            .padding(.top, 10)
+            VStack(spacing: 4) {
+                Text(model.personName).font(.title2.weight(.semibold)).foregroundStyle(Theme.card)
+                Text(subtitle).font(.subheadline).foregroundStyle(Theme.card.opacity(0.55)).multilineTextAlignment(.center)
+            }
+            HStack(spacing: 12) {
+                OutlinePill(title: "Add calmer") { showingCatalog = true }
+                OutlinePill(title: "Settings") { showingSettings = true }
+            }
+        }
+        .padding(20)
+        .background(LinearGradient(colors: [Color(red: 0.13, green: 0.11, blue: 0.10), Theme.cocoa], startPoint: .top, endPoint: .bottom),
+                    in: RoundedRectangle(cornerRadius: 34, style: .continuous))
+    }
+
+    private var subtitle: String {
+        let best = model.snapshot?.recovery.first.map { "\($0.activity.label) calms you most" }
+        let cause = (model.snapshot?.factorScores ?? []).first(where: \.isStressor).map { model.label($0.factor) }
+        return [best, cause.map { "watch out for \($0)" }].compactMap { $0 }.joined(separator: " · ")
+            .capitalizedFirst.ifEmpty("Still learning your patterns")
+    }
+
+    @ViewBuilder private func calmingList(_ calm: [(activity: CalmingActivity, score: RecoveryScore?)]) -> some View {
+        if calm.isEmpty {
+            Card { Text("Nothing yet. Add what helps you unwind.").foregroundStyle(Theme.muted) }
+        }
+        ForEach(calm, id: \.activity.id) { item in
+            MomentRow(icon: item.activity.symbol, kicker: item.score.map { "Measured · \($0.samples) times" } ?? "Added by you",
+                      title: item.activity.name,
+                      detail: item.score.map { "Heart rate settles \(Int($0.drop * 100))% faster" } ?? "Doula will learn how well this works",
+                      tone: item.activity.tone == .moss ? Theme.moss : Theme.umber, accent: Theme.moss)
+        }
+    }
+
+    @ViewBuilder private var stressList: some View {
+        if model.stressMoments.isEmpty {
+            Card { Text("No stressful moments recorded.").foregroundStyle(Theme.muted) }
+        }
+        ForEach(model.stressMoments) { m in
+            MomentRow(icon: "waveform.path.ecg",
+                      kicker: m.event.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)),
+                      title: m.event.title,
+                      detail: [m.lift.map { "+\(Int($0 * 100))% heart rate" },
+                               m.answer.map { $0 == .very ? "you said very stressful" : $0 == .aBit ? "you said a bit stressful" : "you said not really" }]
+                        .compactMap { $0 }.joined(separator: " · "),
+                      tone: Theme.clay, accent: Theme.clay)
+        }
+    }
+}
+
+private struct Stat: View {
+    var value: String; var label: String
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(value).font(.title2.weight(.medium).monospacedDigit()).foregroundStyle(Theme.card)
+            Text(label).font(.caption).foregroundStyle(Theme.card.opacity(0.5))
+        }
+        .frame(width: 92)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct OutlinePill: View {
+    var title: String; var action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.card)
+                .frame(maxWidth: .infinity).padding(.vertical, 12)
+                .overlay(Capsule().strokeBorder(Theme.card.opacity(0.85), lineWidth: 1.2))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Light card with text on the left and a toned image block on the right (like the reference's lesson card).
+private struct MomentRow: View {
+    var icon: String; var kicker: String; var title: String; var detail: String; var tone: Color; var accent: Color
+    var body: some View {
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 6) {
+                Label(kicker, systemImage: "sparkle").font(.caption).foregroundStyle(Theme.muted).labelStyle(.titleAndIcon)
+                Text(title).font(.title3.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2)
+                Text(detail).font(.footnote.weight(.medium)).foregroundStyle(accent)
+            }
+            .padding(16)
+            Spacer(minLength: 8)
+            ZStack {
+                LinearGradient(colors: [tone, Theme.cocoa], startPoint: .topLeading, endPoint: .bottomTrailing)
+                Circle().fill(Theme.amber.opacity(0.35)).frame(width: 80).blur(radius: 14).offset(x: -14, y: -16)
+                Image(systemName: icon).font(.system(size: 30, weight: .light)).foregroundStyle(Theme.card.opacity(0.9))
+            }
+            .frame(width: 118)
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .padding(6)
+            .accessibilityHidden(true)
+        }
+        .frame(minHeight: 120)
+        .background(Color(red: 0.86, green: 0.84, blue: 0.82), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+extension String {
+    func ifEmpty(_ fallback: String) -> String { isEmpty ? fallback : self }
+}

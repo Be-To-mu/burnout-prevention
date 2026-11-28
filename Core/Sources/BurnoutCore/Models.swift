@@ -79,7 +79,7 @@ public enum Factor: Hashable, Codable, Sendable {
 
     public var label: String {
         switch self {
-        case .group(let g): "event type #\(g)"
+        case .group: "similar events"
         case .person(let p): "meetings with \(p)"
         case .domain(let d): "meetings with people from \(d)"
         case .topic(let t): "meetings about \(t)"

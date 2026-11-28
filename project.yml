@@ -32,6 +32,7 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Doula
+        CFBundleName: Doula
         UILaunchScreen: {}
         UIBackgroundModes: [remote-notification]
         NSHealthShareUsageDescription: Reads sample health data to learn what stresses you and what helps you recover.

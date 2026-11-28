@@ -74,17 +74,24 @@ public func proposeMove(after current: CalEvent, at t: Date, events: [CalEvent],
         }
         guard let pick = candidates.max(by: { rank($0) < rank($1) }) else { continue }
 
-        // Next week = the first Monday after the event (independent of the locale's first weekday).
-        let nextMonday = calendar.nextDate(after: calendar.startOfDay(for: pick.start), matching: DateComponents(weekday: 2),
-                                           matchingPolicy: .nextTime)!
-        let days = (0..<5).map { calendar.date(byAdding: .day, value: $0, to: nextMonday)! }
-            .filter { d in !events.contains { calendar.isDate($0.start, inSameDayAs: d) && $0.id != pick.id && factorsOf($0).contains(factor) } }
-        let slot = firstFreeSlot(length: pick.duration, days: days, fromHour: 9, toHour: 17,
-                                 events: events.filter { $0.id != pick.id }, calendar: calendar)
-        return MoveProposal(eventID: pick.id, title: pick.title, mode: pick.organizerIsSelf ? .own : .ask,
-                            organizerEmail: pick.organizerEmail, slot: slot, sharedFactor: factor)
+        return moveProposal(for: pick, sharing: factor, events: events, factorsOf: factorsOf, calendar: calendar)
     }
     return nil
+}
+
+/// Where `pick` could go: the first free same-length slot next week (Mon–Fri 09–17), avoiding days that already
+/// have an event sharing `factor`.
+public func moveProposal(for pick: CalEvent, sharing factor: Factor, events: [CalEvent], factorsOf: (CalEvent) -> Set<Factor>,
+                         calendar: Calendar = .current) -> MoveProposal {
+    // Next week = the first Monday after the event (independent of the locale's first weekday).
+    let nextMonday = calendar.nextDate(after: calendar.startOfDay(for: pick.start), matching: DateComponents(weekday: 2),
+                                       matchingPolicy: .nextTime)!
+    let days = (0..<5).map { calendar.date(byAdding: .day, value: $0, to: nextMonday)! }
+        .filter { d in !events.contains { calendar.isDate($0.start, inSameDayAs: d) && $0.id != pick.id && factorsOf($0).contains(factor) } }
+    let slot = firstFreeSlot(length: pick.duration, days: days, fromHour: 9, toHour: 17,
+                             events: events.filter { $0.id != pick.id }, calendar: calendar)
+    return MoveProposal(eventID: pick.id, title: pick.title, mode: pick.organizerIsSelf ? .own : .ask,
+                        organizerEmail: pick.organizerEmail, slot: slot, sharedFactor: factor)
 }
 
 /// Only after "Can't move this" or a timeout: 15 min prep before, 20 min recovery after, where free.
@@ -94,6 +101,16 @@ public func proposeFallback(for e: CalEvent, events: [CalEvent]) -> FallbackProp
     let others = events.filter { $0.id != e.id }
     return FallbackProposal(eventID: e.id, title: e.title, prep: isFree(prep, others) ? prep : nil,
                             recover: isFree(rec, others) ? rec : nil)
+}
+
+/// The first free gap of `length` from `t` onwards, today and the next two days, between `fromHour` and `toHour`.
+public func nextFreeSlot(length: TimeInterval, after t: Date, events: [CalEvent], fromHour: Int = 9, toHour: Int = 21,
+                         calendar: Calendar = .current) -> DateInterval? {
+    let today = calendar.startOfDay(for: t)
+    let days = (0..<3).map { calendar.date(byAdding: .day, value: $0, to: today)! }
+    // Round up to the next quarter hour so suggestions look like real calendar times.
+    let q = 15.0 * 60, start = Date(timeIntervalSinceReferenceDate: (t.timeIntervalSinceReferenceDate / q).rounded(.up) * q)
+    return firstFreeSlot(length: length, days: days, fromHour: fromHour, toHour: toHour, events: events, notBefore: start, calendar: calendar)
 }
 
 /// The person's best recovery activity in the first free ≥ 30 min gap, today or tomorrow, 09:00–20:00.
