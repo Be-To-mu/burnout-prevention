@@ -100,7 +100,7 @@ struct RootView: View {
                     Button("Reset demo", role: .destructive) { Task { await model.reset() } }.disabled(model.isWorking)
                 }
             }
-            .navigationTitle("Burnout")
+            .navigationTitle("Doula")
         }
     }
 }

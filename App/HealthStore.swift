@@ -9,7 +9,7 @@ actor HealthStore {
         var errorDescription: String? {
             switch self {
             case .unavailable: "Apple Health is unavailable on this device."
-            case .sharingDenied: "Allow Burnout to write sample data in Apple Health."
+            case .sharingDenied: "Allow Doula to write sample data in Apple Health."
             case .sampleUpdateInProgress: "A sample data update is already running."
             case .invalidSample: "The sample health data contains an invalid reading."
             case .inactiveProfile: "Load sample data for this profile first."

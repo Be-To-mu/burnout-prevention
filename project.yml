@@ -31,7 +31,7 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: Burnout
+        CFBundleDisplayName: Doula
         UILaunchScreen: {}
         UIBackgroundModes: [remote-notification]
         NSHealthShareUsageDescription: Reads sample health data to learn what stresses you and what helps you recover.
@@ -58,7 +58,7 @@ targets:
     info:
       path: Notify/Info.plist
       properties:
-        CFBundleDisplayName: BurnoutNotify
+        CFBundleDisplayName: Doula Notifications
         NSExtension:
           NSExtensionPointIdentifier: com.apple.usernotifications.service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService

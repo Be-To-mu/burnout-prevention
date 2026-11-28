@@ -52,7 +52,7 @@ def create_app(
     sender: _Sender = apns.send,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> FastAPI:
-    app = FastAPI(title="Burnout controller")
+    app = FastAPI(title="Doula controller")
     state = _State(at=now())
 
     @app.get("/", include_in_schema=False)

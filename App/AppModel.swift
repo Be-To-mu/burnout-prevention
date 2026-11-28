@@ -86,7 +86,7 @@ final class AppModel {
             try await health.requestAuthorization()
             healthPermissionProblem = nil
         } catch {
-            healthPermissionProblem = "Health access is off. Open Settings → Health → Data Access to allow Burnout."
+            healthPermissionProblem = "Health access is off. Open Settings → Health → Data Access to allow Doula."
         }
     }
 
