@@ -143,66 +143,60 @@ struct StressLineChart: View {
     private let window: TimeInterval = 12 * 3600
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("Heart rate vs your normal, every 30 min").font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
-                Spacer()
-                Label("Scroll back", systemImage: "arrow.left").font(.caption).foregroundStyle(Theme.muted)
-            }
+        VStack(alignment: .leading, spacing: 8) {
             if points.isEmpty {
-                Text("Load sample data to see your days.").foregroundStyle(Theme.muted)
+                Text("Load sample data to see your stress level.").foregroundStyle(Theme.muted)
             } else {
                 let now = Date()
                 let start = points.first!.time
-                HStack(alignment: .top, spacing: 6) {
-                    // Fixed labels: high is stressful, low is calm.
-                    VStack(alignment: .leading) {
-                        Label("Stressed", systemImage: "arrow.up").foregroundStyle(Theme.stressText)
-                        Spacer()
-                        Text("Normal").foregroundStyle(Theme.muted)
-                        Spacer()
-                        Label("Calm", systemImage: "arrow.down").foregroundStyle(Theme.calmText)
-                    }
-                    .font(.caption2.weight(.semibold))
-                    .labelStyle(.titleAndIcon)
-                    .frame(width: 70, height: 200)
+                HStack {
+                    Label("Stressed", systemImage: "arrow.up").foregroundStyle(Theme.stressText)
+                    Spacer()
+                    Label("Scroll back", systemImage: "arrow.left").foregroundStyle(Theme.muted)
+                }
+                .font(.caption.weight(.semibold))
 
-                    Chart {
-                        RectangleMark(xStart: .value("From", start), xEnd: .value("To", now), yStart: .value("", 0), yEnd: .value("", 3))
-                            .foregroundStyle(Theme.rosyGranite.opacity(0.18))
-                        RectangleMark(xStart: .value("From", start), xEnd: .value("To", now), yStart: .value("", -3), yEnd: .value("", 0))
-                            .foregroundStyle(Theme.oliveLeaf.opacity(0.22))
-                        RuleMark(y: .value("Your normal", 0)).foregroundStyle(Theme.muted.opacity(0.5))
-                            .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                        ForEach(points) { p in
-                            LineMark(x: .value("Time", p.time), y: .value("Stress", p.level))
-                                .interpolationMethod(.monotone)
-                                .foregroundStyle(Theme.pitchBlack)
-                                .lineStyle(StrokeStyle(lineWidth: 2))
-                        }
+                Chart {
+                    RectangleMark(xStart: .value("From", start), xEnd: .value("To", now), yStart: .value("", 0), yEnd: .value("", 3))
+                        .foregroundStyle(Theme.rosyGranite.opacity(0.18))
+                    RectangleMark(xStart: .value("From", start), xEnd: .value("To", now), yStart: .value("", -3), yEnd: .value("", 0))
+                        .foregroundStyle(Theme.oliveLeaf.opacity(0.22))
+                    RuleMark(y: .value("Middle", 0)).foregroundStyle(Theme.muted.opacity(0.4))
+                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                    ForEach(points) { p in
+                        LineMark(x: .value("Time", p.time), y: .value("Stress level", p.level))
+                            .interpolationMethod(.monotone)
+                            .foregroundStyle(Theme.pitchBlack)
+                            .lineStyle(StrokeStyle(lineWidth: 2))
                     }
-                    .chartYScale(domain: -3...3)
-                    .chartYAxis(.hidden)
-                    .chartXScale(domain: start...now)
-                    .chartXAxis {
-                        AxisMarks(values: .stride(by: .hour, count: 3)) { v in
-                            AxisGridLine().foregroundStyle(Theme.line)
-                            AxisValueLabel {
-                                if let d = v.as(Date.self) {
-                                    Text(Calendar.current.component(.hour, from: d) == 0
-                                         ? d.formatted(.dateTime.weekday(.abbreviated).day())
-                                         : d.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)))
+                }
+                .chartYScale(domain: -3...3)
+                .chartYAxis(.hidden)
+                .chartXScale(domain: start...now)
+                .chartXAxis {
+                    AxisMarks(values: .stride(by: .hour, count: 3)) { v in
+                        AxisGridLine().foregroundStyle(Theme.line)
+                        AxisTick().foregroundStyle(Theme.muted)
+                        AxisValueLabel(centered: false) {
+                            if let d = v.as(Date.self) {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(d.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)))
+                                        .font(.caption2.weight(.semibold)).foregroundStyle(Theme.ink)
+                                    Text(d.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
+                                        .font(.caption2).foregroundStyle(Theme.muted)
                                 }
                             }
                         }
                     }
-                    .chartScrollableAxes(.horizontal)
-                    .chartXVisibleDomain(length: window)
-                    .chartScrollPosition(x: $scrollX)
-                    .frame(height: 200)
-                    .onAppear { scrollX = now.addingTimeInterval(-window) }
-                    .accessibilityLabel("Stress level every 30 minutes; high is stressed, low is calm. Scroll back to see earlier.")
                 }
+                .chartScrollableAxes(.horizontal)
+                .chartXVisibleDomain(length: window)
+                .chartScrollPosition(x: $scrollX)
+                .frame(height: 220)
+                .onAppear { scrollX = now.addingTimeInterval(-window) }
+                .accessibilityLabel("Stress level over time; high is stressed, low is calm. Scroll back to see earlier.")
+
+                Label("Calm", systemImage: "arrow.down").font(.caption.weight(.semibold)).foregroundStyle(Theme.calmText)
                 Text(visibleSummary).font(.footnote).foregroundStyle(Theme.muted)
             }
         }
@@ -212,7 +206,7 @@ struct StressLineChart: View {
         let shown = points.filter { $0.time >= scrollX && $0.time <= scrollX.addingTimeInterval(window) }
         guard !shown.isEmpty else { return " " }
         let calm = shown.filter { $0.level < 0 }.count
-        return "\(Int(Double(calm) / Double(shown.count) * 100))% of this stretch was calmer than your normal."
+        return "\(Int(Double(calm) / Double(shown.count) * 100))% of this stretch was calmer than usual."
     }
 }
 
