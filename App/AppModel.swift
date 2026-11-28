@@ -26,6 +26,8 @@ final class AppModel {
     private(set) var isWorking = false
     private(set) var lastError: String?
     private(set) var laptopConnected = false
+    /// Set when the user taps a notification; the proposal screen shows it.
+    var openedProposal: Plan?
 
     var profile: ProfileID {
         didSet { defaults.set(profile.rawValue, forKey: "profile") }
@@ -72,6 +74,12 @@ final class AppModel {
     }
 
     // MARK: Pipeline
+
+    /// Asked on first launch: calendar first (nothing works without it), then Health.
+    func requestPermissions() async {
+        _ = try? await calendar.requestAccess()
+        await requestHealthAccess()
+    }
 
     func requestHealthAccess() async {
         do {

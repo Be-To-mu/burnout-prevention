@@ -10,6 +10,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        NotificationActions.shared.model = AppDelegate.model
+        NotificationActions.shared.register()
         application.registerForRemoteNotifications()
         return true
     }
@@ -49,7 +51,7 @@ struct BurnoutApp: App {
             .environment(model)
             .task {
                 _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge, .timeSensitive])
-                await model.requestHealthAccess()
+                await model.requestPermissions()
                 await model.refresh()
             }
             .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in

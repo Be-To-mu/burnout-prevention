@@ -1,0 +1,107 @@
+#if targetEnvironment(simulator)
+import BurnoutCore
+import EventKit
+import Foundation
+import Testing
+import UserNotifications
+@testable import Burnout
+
+@MainActor
+@Suite(.serialized)
+struct NotificationFlowTests {
+    /// Check-in "Very" → move proposal (+ 60 s fallback) → "Move it" moves the event and offers downtime.
+    @Test func checkInThenMove() async throws {
+        let (model, store, cal, ids, now) = try await makeWorld()
+        defer { try? store.removeCalendar(cal, commit: true) }
+
+        let actions = NotificationActions()
+        var sent: [UNNotificationRequest] = [], cancelled: [String] = []
+        actions.model = model
+        actions.send = { sent.append($0) }
+        actions.cancel = { cancelled.append($0) }
+
+        await actions.handle(action: "very", info: ["eventID": ids.demo, "at": now.iso, "hr": "104"])
+        let move = try #require(sent.first { $0.identifier.hasPrefix("move-") })
+        #expect(move.content.categoryIdentifier == Category.moveOwn)
+        #expect(move.content.body.contains("back-to-back"))
+        #expect(move.content.body.contains("Product walkthrough"))
+        let fallback = try #require(sent.first { $0.identifier.hasPrefix("fallback-") })
+        #expect((fallback.trigger as? UNTimeIntervalNotificationTrigger)?.timeInterval == 60)
+        #expect(model.confirmations.contains { $0.eventID == ids.demo && $0.answer == .very })
+
+        let info = move.content.userInfo as! [String: String]
+        let target = try #require(info.slot)
+        await actions.handle(action: "move", info: info)
+        #expect(cancelled.contains("fallback-\(info["eventID"]!)"))
+        let moved = try #require(store.event(withIdentifier: info["eventID"]!))
+        #expect(moved.startDate == target.start)
+        #expect(sent.contains { $0.identifier == "downtime" && $0.content.title.hasPrefix("Moved Product walkthrough") })
+        try model.calendar.resetDemo()
+    }
+
+    @Test func cantMoveGivesFallbackNowAndNotReallyStops() async throws {
+        let (model, store, cal, ids, now) = try await makeWorld()
+        defer { try? store.removeCalendar(cal, commit: true) }
+        let actions = NotificationActions()
+        var sent: [UNNotificationRequest] = []
+        actions.model = model; actions.send = { sent.append($0) }; actions.cancel = { _ in }
+
+        await actions.handle(action: "notreally", info: ["eventID": ids.demo, "at": now.iso, "hr": "104"])
+        #expect(sent.isEmpty)
+
+        await actions.handle(action: "cant", info: ["eventID": ids.walkthrough, "title": "Product walkthrough – customer rollout"])
+        let fb = try #require(sent.first { $0.identifier == "fallback-\(ids.walkthrough)" })
+        #expect(fb.trigger == nil)
+        #expect(fb.content.categoryIdentifier == Category.fallback)
+        // Prep slot is taken by "Prototype prep" (13:35–13:55 overlaps 13:45–14:00), recovery is free.
+        #expect(fb.content.body.contains("20 min to recover"))
+        #expect(!fb.content.body.contains("15 min to prepare"))
+
+        await actions.handle(action: "addblocks", info: fb.content.userInfo as! [String: String])
+        let day = Calendar.current.startOfDay(for: store.event(withIdentifier: ids.walkthrough)!.startDate)
+        #expect(model.calendar.events(from: day, to: day + 86400).contains { $0.title.hasPrefix("Recover after") })
+        try model.calendar.resetDemo()
+    }
+
+    private func makeWorld() async throws -> (AppModel, EKEventStore, EKCalendar, (demo: String, walkthrough: String), Date) {
+        let store = EKEventStore()
+        let calendarStore = CalendarStore(store: store, defaults: UserDefaults(suiteName: UUID().uuidString)!,
+                                          moveLogURL: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        try #require(try await calendarStore.requestAccess())
+        let cal = EKCalendar(for: .event, eventStore: store)
+        cal.title = "Burnout notification test"
+        cal.source = try #require(store.sources.first { $0.sourceType == .local })
+        try store.saveCalendar(cal, commit: true)
+        calendarStore.demoCalendarID = cal.calendarIdentifier
+
+        let c = Calendar.current
+        let now = c.date(bySettingHour: 14, minute: 20, second: 0, of: Date())!
+        @discardableResult func add(_ title: String, day: Int, _ h: Int, _ m: Int, minutes: Int) -> String {
+            let e = EKEvent(eventStore: store); e.calendar = cal; e.title = title
+            e.startDate = c.date(byAdding: DateComponents(day: day, hour: h, minute: m), to: c.startOfDay(for: now))!
+            e.endDate = e.startDate.addingTimeInterval(Double(minutes) * 60)
+            try? store.save(e, span: .thisEvent, commit: true)
+            return e.eventIdentifier!
+        }
+        for d in -27...(-1) {
+            add("Standup", day: d, 9, 0, minutes: 30)
+            if d % 2 == 0 { add("Prep", day: d, 13, 35, minutes: 20); add("Design review", day: d, 14, 0, minutes: 60) }
+            else { add("Finance sync", day: d, 15, 0, minutes: 45) }
+            if d % 3 == 0 { add("Movie night", day: d, 19, 0, minutes: 120) }
+            if d % 3 == 1 { add("Lunch walk", day: d, 12, 30, minutes: 30) }
+        }
+        add("Demo prep", day: 0, 13, 35, minutes: 20)
+        let demo = add("Client demo – rehearsal", day: 0, 14, 0, minutes: 60)
+        add("Prototype prep", day: 2, 13, 35, minutes: 20)
+        let walk = add("Product walkthrough – customer rollout", day: 2, 14, 0, minutes: 45)
+
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
+        let model = AppModel(health: FakeHealth(), calendar: calendarStore, defaults: UserDefaults(suiteName: UUID().uuidString)!,
+                             groupFileURL: { tmp.appendingPathComponent($0) }, now: { now })
+        model.profile = .moviePerson
+        await model.loadSamples()
+        return (model, store, cal, (demo, walk), now)
+    }
+}
+#endif

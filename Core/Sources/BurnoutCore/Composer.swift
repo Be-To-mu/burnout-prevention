@@ -41,7 +41,7 @@ public struct ComposedNotification: Sendable, Equatable {
 public func compose(_ p: PushPayload, snapshot: Snapshot?) -> ComposedNotification? {
     guard let s = snapshot else { return nil }
     let current = currentEvent(at: p.at, events: s.events)
-    var info = ["kind": p.kind.rawValue, "at": ISO8601DateFormatter().string(from: p.at)]
+    var info = ["kind": p.kind.rawValue, "at": ISO8601DateFormatter().string(from: p.at), "hr": String(Int(p.hr))]
     if let c = current { info["eventID"] = c.id }
 
     switch p.kind {
