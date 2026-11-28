@@ -17,12 +17,9 @@ struct ProfileView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     summary(calmCount: calm.count)
-                    Picker("Show", selection: $tab) {
-                        ForEach(Tab.allCases, id: \.self) { t in
-                            Text(t == .checkIns && !model.openCheckIns.isEmpty ? "Check-ins (\(model.openCheckIns.count))" : t.rawValue).tag(t)
-                        }
-                    }
-                    .pickerStyle(.segmented)
+                    GardenTabs(selection: $tab, titles: Tab.allCases.map { t in
+                        (t, t == .checkIns && !model.openCheckIns.isEmpty ? "Check-ins (\(model.openCheckIns.count))" : t.rawValue)
+                    })
                     switch tab {
                     case .checkIns: checkIns
                     case .calming: calmingList(calm)
@@ -48,11 +45,11 @@ struct ProfileView: View {
                 Stat(value: "\(calmCount)", label: "Calmers")
                 Spacer()
                 ZStack {
-                    Circle().fill(LinearGradient(colors: [Theme.clay, Theme.umber], startPoint: .top, endPoint: .bottom))
-                    Text(initials).font(.system(size: 40, weight: .light, design: .serif)).foregroundStyle(Theme.amber)
+                    Circle().fill(LinearGradient(colors: [Theme.olive, Theme.oliveLeaf], startPoint: .top, endPoint: .bottom))
+                    Text(initials).font(.system(size: 40, weight: .light, design: .serif)).foregroundStyle(Theme.platinum)
                 }
                 .frame(width: 118, height: 118)
-                .overlay(Circle().strokeBorder(Theme.card.opacity(0.9), lineWidth: 3).padding(-6))
+                .overlay(Circle().strokeBorder(Theme.platinum.opacity(0.9), lineWidth: 3).padding(-6))
                 .accessibilityHidden(true)
                 Spacer()
                 Stat(value: "\(model.stressMoments.count)", label: "Stress moments")
@@ -65,8 +62,7 @@ struct ProfileView: View {
             OutlinePill(title: "Settings") { showingSettings = true }
         }
         .padding(20)
-        .background(LinearGradient(colors: [Color(red: 0.13, green: 0.11, blue: 0.10), Theme.cocoa], startPoint: .top, endPoint: .bottom),
-                    in: RoundedRectangle(cornerRadius: 34, style: .continuous))
+        .background(Theme.pitchBlack, in: RoundedRectangle(cornerRadius: 34, style: .continuous))
     }
 
     private var subtitle: String {
@@ -84,7 +80,7 @@ struct ProfileView: View {
             MomentRow(icon: item.activity.symbol, kicker: (item.score.map { "Measured · \($0.samples) times" } ?? (item.source == .calendar ? "Found in your calendar" : "Added by you")) + (library.isLiked(item.activity) ? " · ♥ liked" : ""),
                       title: item.activity.name,
                       detail: item.score.map { "Heart rate settles \(Int($0.drop * 100))% faster" } ?? "Doula will learn how well this works",
-                      tone: item.activity.tone == .moss ? Theme.moss : Theme.umber, accent: Theme.calmText)
+                      tone: Theme.oliveLeaf, accent: Theme.calmText)
         }
     }
 
@@ -98,13 +94,13 @@ struct ProfileView: View {
             case .stress(let m):
                 CheckInCard(kicker: m.event.start.short, title: "\(m.event.title) looked stressful. Was it?",
                             detail: m.lift.map { "Heart rate +\(Int($0 * 100))% above your normal" },
-                            choices: [("Very", Theme.cocoa), ("A bit", Theme.umber), ("Not really", Theme.umber.opacity(0.08))]) { i in
+                            choices: [("Very", Theme.pitchBlack), ("A bit", Theme.oliveLeaf), ("Not really", Theme.rosyGranite.opacity(0.25))]) { i in
                     Task { await model.answer(m, [Answer.very, .aBit, .notReally][i]) }
                 }
             case .calm(let m):
                 CheckInCard(kicker: m.event.start.short, title: "Did \(m.event.title.lowercased()) help you unwind?",
                             detail: m.drop.flatMap { $0 > 0.01 ? "Heart rate settled \(Int($0 * 100))% afterwards" : nil },
-                            choices: [("Yes", Theme.deepMoss), ("Not really", Theme.umber.opacity(0.08))]) { i in
+                            choices: [("Yes", Theme.oliveLeaf), ("Not really", Theme.rosyGranite.opacity(0.25))]) { i in
                     model.rate(m, helped: i == 0)
                 }
             }
@@ -122,7 +118,7 @@ struct ProfileView: View {
                       detail: [m.lift.map { "+\(Int($0 * 100))% heart rate" },
                                m.answer.map { $0 == .very ? "you said very stressful" : $0 == .aBit ? "you said a bit stressful" : "you said not really" }]
                         .compactMap { $0 }.joined(separator: " · "),
-                      tone: Theme.clay, accent: Theme.stressText)
+                      tone: Theme.rosyGranite, accent: Theme.stressText)
         }
     }
 }
@@ -164,8 +160,7 @@ private struct MomentRow: View {
             .padding(16)
             Spacer(minLength: 8)
             ZStack {
-                LinearGradient(colors: [tone, Theme.cocoa], startPoint: .topLeading, endPoint: .bottomTrailing)
-                Circle().fill(Theme.amber.opacity(0.35)).frame(width: 80).blur(radius: 14).offset(x: -14, y: -16)
+                LinearGradient(colors: [tone, Theme.pitchBlack], startPoint: .topLeading, endPoint: .bottomTrailing)
                 Image(systemName: icon).font(.system(size: 30, weight: .light)).foregroundStyle(Theme.card.opacity(0.9))
             }
             .frame(width: 118)
@@ -174,7 +169,7 @@ private struct MomentRow: View {
             .accessibilityHidden(true)
         }
         .frame(minHeight: 120)
-        .background(Color(red: 0.86, green: 0.84, blue: 0.82), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }
@@ -195,10 +190,10 @@ private struct CheckInCard: View {
             if let detail { Text(detail).font(.subheadline).foregroundStyle(Theme.muted) }
             HStack(spacing: 8) {
                 ForEach(Array(choices.enumerated()), id: \.offset) { i, c in
-                    let light = c.1 == Theme.umber.opacity(0.08)
+                    let light = c.1 == Theme.rosyGranite.opacity(0.25)
                     Button { choose(i) } label: {
                         Text(c.0).font(.subheadline.weight(.semibold))
-                            .foregroundStyle(light ? Theme.umber : Theme.card)
+                            .foregroundStyle(light ? Theme.pitchBlack : Theme.platinum)
                             .frame(maxWidth: .infinity).padding(.vertical, 10)
                             .background(c.1, in: Capsule())
                     }
@@ -206,5 +201,31 @@ private struct CheckInCard: View {
                 }
             }
         }
+    }
+}
+
+/// Segmented tabs in the garden palette: Olive Leaf pill for the selected tab on a Rosy Granite track.
+struct GardenTabs<T: Hashable>: View {
+    @Binding var selection: T
+    var titles: [(T, String)]
+    @Namespace private var pill
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(titles, id: \.0) { value, title in
+                let on = value == selection
+                Button { withAnimation(.snappy) { selection = value } } label: {
+                    Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                        .foregroundStyle(on ? Theme.platinum : Theme.pitchBlack)
+                        .frame(maxWidth: .infinity).padding(.vertical, 10)
+                        .background {
+                            if on { Capsule().fill(Theme.oliveLeaf).matchedGeometryEffect(id: "pill", in: pill) }
+                        }
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+            }
+        }
+        .padding(4)
+        .background(Theme.rosyGranite.opacity(0.28), in: Capsule())
     }
 }

@@ -152,8 +152,8 @@ struct BalanceChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 16) {
-                Label("Calm", systemImage: "circle.fill").foregroundStyle(Theme.calmText)
-                Label("Stress", systemImage: "circle.fill").foregroundStyle(Theme.stressText)
+                HStack(spacing: 4) { Image(systemName: "circle.fill").foregroundStyle(Theme.oliveLeaf); Text("Calm").foregroundStyle(Theme.ink) }
+                HStack(spacing: 4) { Image(systemName: "circle.fill").foregroundStyle(Theme.rosyGranite); Text("Stress").foregroundStyle(Theme.ink) }
                 Spacer()
                 Text("minutes per day").foregroundStyle(Theme.muted)
             }
@@ -164,9 +164,9 @@ struct BalanceChart: View {
                 Chart {
                     ForEach(days) { d in
                         BarMark(x: .value("Day", d.day, unit: .day), y: .value("Calm", d.calmMinutes))
-                            .foregroundStyle(Theme.moss)
+                            .foregroundStyle(Theme.oliveLeaf)
                         BarMark(x: .value("Day", d.day, unit: .day), y: .value("Stress", -d.stressMinutes))
-                            .foregroundStyle(Theme.clay)
+                            .foregroundStyle(Theme.rosyGranite)
                     }
                     RuleMark(y: .value("Zero", 0)).foregroundStyle(Theme.line)
                 }

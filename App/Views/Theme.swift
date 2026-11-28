@@ -1,36 +1,43 @@
 import SwiftUI
 
 /// Doula's palette, taken from the reference: cocoa shadows, warm amber light, moss green, soft sand.
-/// Palette from a Japanese zen garden: raked sand, linen, stone, moss, bark, and a warm taupe accent.
+/// Japanese garden palette: Platinum, Pitch Black, Rosy Granite, Olive Leaf, Olive.
 enum Theme {
-    static let sand = Color(hex: 0xE7E2D9)       // raked sand — background
-    static let card = Color(hex: 0xF5F2EC)       // linen — cards
-    static let stone = Color(hex: 0x8A867E)      // garden stone — quiet fills
-    static let moss = Color(hex: 0x56622F)       // moss — calm
-    static let deepMoss = Color(hex: 0x3F4A22)
-    static let bark = Color(hex: 0x4E4136)       // tree bark — strong accent, text-safe
-    static let taupe = Color(hex: 0xA37D66)      // warm taupe — round buttons, tiles (white icons only)
-    static let taupeDark = Color(hex: 0x7A5A47)  // taupe for text on sand (4.8:1)
-    static let amber = Color(hex: 0xD9CBB4)      // soft light on sand
-    static let cocoa = Color(hex: 0x2B2824)      // ink (11.4:1 on sand)
-    static let ink = cocoa
-    /// Secondary text: 5.8:1 on sand, 6.7:1 on linen.
-    static let muted = Color(hex: 0x5B544C)
-    static let line = cocoa.opacity(0.10)
-    static let calmText = moss                   // 5.1:1 on sand
-    static let stressText = Color(hex: 0x7A3E26) // rust, used sparingly
-    static let onDarkSecondary = Color.white.opacity(0.8)
+    // The five garden colours
+    static let platinum = Color(hex: 0xEAE9ED)
+    static let pitchBlack = Color(hex: 0x18140D)
+    static let rosyGranite = Color(hex: 0x959191)
+    static let oliveLeaf = Color(hex: 0x4F5317)
+    static let olive = Color(hex: 0x7F8031)
 
-    // Roles / older names used across screens
-    static let umber = bark
-    static let clay = taupe
-    static let accent = bark
-    static let calm = moss
+    // Roles
+    static let sand = platinum                    // background
+    static let card = Color(hex: 0xF7F6F9)        // lifted platinum for cards
+    static let ink = pitchBlack                   // text: 15.2:1 on platinum
+    static let muted = Color(hex: 0x5C5858)       // darkened granite for secondary text: 5.8:1 (granite itself is 2.6:1)
+    static let stone = rosyGranite                // tracks, dividers, quiet fills — never text
+    static let accent = oliveLeaf                 // buttons, tiles, selected tab: white on it 8.1:1
+    static let calmText = oliveLeaf               // 6.7:1 on platinum
+    static let stressText = Color(hex: 0x7A3E26)  // rust, only for stress values
+    static let onDarkSecondary = platinum.opacity(0.8)
+    static let line = pitchBlack.opacity(0.10)
+
+    // Names used across screens, mapped onto the garden palette
+    static let cocoa = pitchBlack
+    static let bark = pitchBlack
+    static let umber = oliveLeaf
+    static let taupe = oliveLeaf
+    static let taupeDark = oliveLeaf
+    static let clay = olive
+    static let moss = oliveLeaf
+    static let deepMoss = pitchBlack
+    static let amber = rosyGranite
+    static let calm = oliveLeaf
     static let stress = stressText
-    static let cream = sand
-    static let plum = bark
-    static let terracotta = taupe
-    static let sage = moss
+    static let cream = platinum
+    static let plum = oliveLeaf
+    static let terracotta = olive
+    static let sage = olive
 }
 
 extension Color {
