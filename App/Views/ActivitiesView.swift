@@ -3,6 +3,7 @@ import SwiftUI
 /// Browse activity types and add the ones that calm you, or type your own.
 struct ActivitiesView: View {
     @Environment(ActivityLibrary.self) private var library
+    @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     var isSheet = false
     @State private var custom = ""
@@ -13,7 +14,7 @@ struct ActivitiesView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    Text("Find what helps you unwind. Add it, and Doula will make room for it.")
+                    Text("Tap an activity to add it to what calms you. Use the heart for the ones you simply enjoy.")
                         .font(.title3).foregroundStyle(Theme.muted)
                     HStack {
                         TextField("Something else that calms you", text: $custom)
@@ -22,14 +23,16 @@ struct ActivitiesView: View {
                         DoulaButton(title: "Add", action: addCustom).disabled(custom.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                     LazyVGrid(columns: columns, spacing: 18) {
-                        ForEach(library.added.filter(\.custom) + CalmingActivity.catalog) { a in
-                            Button { toggle(a) } label: {
-                                ActivityCard(activity: a, caption: library.contains(a) ? "In your list" : nil,
-                                             menu: AnyView(Image(systemName: library.contains(a) ? "checkmark.circle.fill" : "plus.circle")
-                                                .font(.title3).foregroundStyle(library.contains(a) ? Theme.moss : Theme.umber)))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityHint(library.contains(a) ? "Removes from your list" : "Adds to your list")
+                        let inList = Set(library.calmList(recovery: model.snapshot?.recovery ?? [], found: model.calendarCalmers).map(\.activity.id))
+                        let available = CalmingActivity.catalog.filter { !inList.contains($0.id) }
+                        ForEach(available) { a in
+                            ActivityCard(activity: a, caption: nil,
+                                         menu: AnyView(Image(systemName: "plus.circle.fill").font(.title2).foregroundStyle(.white)),
+                                         liked: library.isLiked(a), onLike: { library.toggleLike(a) })
+                                .contentShape(Rectangle())
+                                .onTapGesture { withAnimation { library.add(a) } }
+                                .accessibilityAddTraits(.isButton)
+                                .accessibilityHint("Adds to the things that calm you")
                         }
                     }
                 }
@@ -41,6 +44,5 @@ struct ActivitiesView: View {
         }
     }
 
-    private func toggle(_ a: CalmingActivity) { library.contains(a) ? library.remove(a) : library.add(a) }
     private func addCustom() { library.addCustom(custom); custom = "" }
 }

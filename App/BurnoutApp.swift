@@ -51,22 +51,23 @@ struct BurnoutApp: App {
     var body: some Scene {
         WindowGroup {
             TabView(selection: $tab) {
-                Tab("Today", systemImage: "sun.horizon", value: "today") { TodayView() }
-                Tab("Activities", systemImage: "square.grid.2x2", value: "activities") { ActivitiesView() }
+                Tab("Doula", systemImage: "sun.horizon", value: "today") { TodayView(openProfile: { tab = "profile" }) }
                 Tab("Insights", systemImage: "waveform.path.ecg", value: "insights") { InsightsView() }
                 Tab("Profile", systemImage: "person.crop.circle", value: "profile") { ProfileView() }
+                    .badge(model.openCheckIns.count)
             }
             .fullScreenCover(isPresented: Binding(get: { !onboarded }, set: { onboarded = !$0 })) {
                 OnboardingView {
                     onboarded = true
                     Task {
                         _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge, .timeSensitive])
-                        await model.requestPermissions(); await model.refresh()
+                        await model.requestPermissions()
+                        if model.demoMode { await model.loadSamples() } else { await model.refresh() }
                     }
                 }
                 .environment(library)
             }
-            .tint(Theme.cocoa)
+            .tint(Theme.bark)
             .environment(library)
             .sheet(item: Binding(get: { model.openedProposal.map(ProposalSheetItem.init) },
                                  set: { if $0 == nil { model.openedProposal = nil } })) { item in
@@ -91,7 +92,8 @@ struct BurnoutApp: App {
                     return
                 }
                 #endif
-                await model.refresh()
+                // Demo: fresh sample data on every launch.
+                if model.demoMode { await model.loadSamples() } else { await model.refresh() }
             }
             .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in
                 Task { await model.refresh() }

@@ -1,38 +1,54 @@
 import SwiftUI
 
 /// Doula's palette, taken from the reference: cocoa shadows, warm amber light, moss green, soft sand.
+/// Japanese garden palette: Platinum, Pitch Black, Rosy Granite, Olive Leaf, Olive.
 enum Theme {
-    static let sand = Color(red: 0.953, green: 0.925, blue: 0.890)       // #F3ECE3 background
-    static let card = Color(red: 0.984, green: 0.973, blue: 0.953)       // #FBF8F3
-    static let cocoa = Color(red: 0.180, green: 0.118, blue: 0.098)      // #2E1E19
-    static let umber = Color(red: 0.353, green: 0.227, blue: 0.173)      // #5A3A2C
-    static let clay = Color(red: 0.541, green: 0.353, blue: 0.267)       // #8A5A44
-    static let amber = Color(red: 0.910, green: 0.769, blue: 0.604)      // #E8C49A
-    static let moss = Color(red: 0.306, green: 0.420, blue: 0.235)       // #4E6B3C
-    static let deepMoss = Color(red: 0.176, green: 0.247, blue: 0.141)   // #2D3F24
-    static let ink = cocoa
-    /// Secondary text: 7.5:1 on sand, 6.1:1 on the grey rows (WCAG AA needs 4.5:1).
-    static let muted = Color(red: 0.353, green: 0.275, blue: 0.239)   // #5A463D
-    /// Text in green / clay: darker than the fills so it stays ≥ 5.7:1.
-    static let calmText = deepMoss
-    static let stressText = Color(red: 0.478, green: 0.243, blue: 0.149) // #7A3E26
-    /// Light text on dark cards.
-    static let onDarkSecondary = Color(red: 0.984, green: 0.973, blue: 0.953).opacity(0.78)
-    static let line = cocoa.opacity(0.10)
+    // The five garden colours
+    static let platinum = Color(hex: 0xEAE9ED)
+    static let pitchBlack = Color(hex: 0x18140D)
+    static let rosyGranite = Color(hex: 0x959191)
+    static let oliveLeaf = Color(hex: 0x4F5317)
+    static let olive = Color(hex: 0x7F8031)
 
     // Roles
-    static let accent = umber
-    static let calm = moss
-    static let stress = clay
-    // Back-compat names used by other screens
-    static let cream = sand
-    static let plum = umber
-    static let terracotta = clay
-    static let sage = moss
+    static let sand = platinum                    // background
+    static let card = Color(hex: 0xF7F6F9)        // lifted platinum for cards
+    static let ink = pitchBlack                   // text: 15.2:1 on platinum
+    static let muted = Color(hex: 0x5C5858)       // darkened granite for secondary text: 5.8:1 (granite itself is 2.6:1)
+    static let stone = rosyGranite                // tracks, dividers, quiet fills — never text
+    static let accent = oliveLeaf                 // buttons, tiles, selected tab: white on it 8.1:1
+    static let calmText = oliveLeaf               // 6.7:1 on platinum
+    static let stressText = Color(hex: 0x7A3E26)  // rust, only for stress values
+    static let onDarkSecondary = platinum.opacity(0.8)
+    static let line = pitchBlack.opacity(0.10)
+
+    // Names used across screens, mapped onto the garden palette
+    static let cocoa = pitchBlack
+    static let bark = pitchBlack
+    static let umber = oliveLeaf
+    static let taupe = oliveLeaf
+    static let taupeDark = oliveLeaf
+    static let clay = olive
+    static let moss = oliveLeaf
+    static let deepMoss = pitchBlack
+    static let amber = rosyGranite
+    static let calm = oliveLeaf
+    static let stress = stressText
+    static let cream = platinum
+    static let plum = oliveLeaf
+    static let terracotta = olive
+    static let sage = olive
+}
+
+extension Color {
+    init(hex: UInt32) {
+        self.init(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+    }
 }
 
 extension Font {
     static func doulaTitle(_ style: Font.TextStyle = .largeTitle) -> Font { .system(style, design: .serif).weight(.regular) }
+    static var brand: Font { .system(.title, design: .serif).weight(.light) }
     static var cardTitle: Font { .system(.headline, design: .default).weight(.medium) }
 }
 

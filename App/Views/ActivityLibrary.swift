@@ -1,6 +1,7 @@
 import BurnoutCore
 import Observation
 import SwiftUI
+import UIKit
 
 /// A calming activity: built-in ones map to what Doula can detect in the calendar; custom ones are the user's own.
 struct CalmingActivity: Identifiable, Hashable, Codable {
@@ -35,6 +36,8 @@ struct CalmingActivity: Identifiable, Hashable, Codable {
 @MainActor @Observable
 final class ActivityLibrary {
     private(set) var added: [CalmingActivity]
+    /// Activities the person simply enjoys (separate from whether they measurably calm them).
+    private(set) var liked: Set<String>
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
@@ -42,6 +45,13 @@ final class ActivityLibrary {
         // Demo default: a few things that calm the sample person, until onboarding replaces them.
         added = (defaults.data(forKey: "calmList")).flatMap { try? JSONDecoder().decode([CalmingActivity].self, from: $0) }
             ?? CalmingActivity.catalog.filter { Self.demoDefaults.contains($0.id) }
+        liked = Set(defaults.stringArray(forKey: "likedActivities") ?? ["walk", "movie"])
+    }
+
+    func isLiked(_ a: CalmingActivity) -> Bool { liked.contains(a.id) }
+    func toggleLike(_ a: CalmingActivity) {
+        if liked.contains(a.id) { liked.remove(a.id) } else { liked.insert(a.id) }
+        defaults.set(Array(liked), forKey: "likedActivities")
     }
 
     static let demoDefaults = ["walk", "yoga", "movie", "reading", "friend"]
@@ -57,63 +67,79 @@ final class ActivityLibrary {
     }
     private func save() { defaults.set(try? JSONEncoder().encode(added), forKey: "calmList") }
 
-    /// Home list: what Doula measured as calming (best first), then what the user added.
-    func calmList(recovery: [RecoveryScore]) -> [(activity: CalmingActivity, score: RecoveryScore?)] {
-        var out: [(CalmingActivity, RecoveryScore?)] = []
+    struct CalmItem {
+        enum Source { case measured, calendar, added }
+        var activity: CalmingActivity
+        var score: RecoveryScore?
+        var source: Source
+    }
+
+    /// Home list: what Doula measured as calming (best first), then calming activities found in the calendar
+    /// (demo: even with fewer than 3 samples), then what the person added.
+    func calmList(recovery: [RecoveryScore], found: [Activity] = []) -> [CalmItem] {
+        var out: [CalmItem] = []
+        func has(_ a: CalmingActivity) -> Bool { out.contains { $0.activity.id == a.id } }
         for r in recovery where r.drop > 0.02 {
-            if let a = CalmingActivity.catalog.first(where: { $0.detects == r.activity }) { out.append((a, r)) }
+            if let a = CalmingActivity.catalog.first(where: { $0.detects == r.activity }), !has(a) { out.append(.init(activity: a, score: r, source: .measured)) }
         }
-        for a in added where !out.contains(where: { $0.0.id == a.id }) { out.append((a, nil)) }
+        for f in found {
+            if let a = CalmingActivity.catalog.first(where: { $0.detects == f }), !has(a) { out.append(.init(activity: a, score: nil, source: .calendar)) }
+        }
+        for a in added where !has(a) { out.append(.init(activity: a, score: nil, source: .added)) }
         return out
     }
 }
 
-/// Tall rounded card in the style of the reference: a warm light spot over a deep tone, a large glyph, title below.
+/// Tall rounded card: black-and-white photo under a black overlay, white text on the card, optional heart.
 struct ActivityCard: View {
     var activity: CalmingActivity
     var caption: String?
     var menu: AnyView? = nil
-
-    private var colors: (Color, Color) {
-        switch activity.tone {
-        case .moss: (Theme.moss, Theme.deepMoss)
-        case .cocoa: (Theme.umber, Theme.cocoa)
-        case .clay: (Theme.clay, Theme.umber)
-        case .umber: (Theme.clay.opacity(0.85), Theme.cocoa)
-        }
-    }
+    var liked: Bool? = nil
+    var onLike: (() -> Void)? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ZStack {
-                LinearGradient(colors: [colors.0, colors.1], startPoint: .topLeading, endPoint: .bottomTrailing)
-                Circle().fill(Theme.amber.opacity(activity.tone == .moss ? 0.18 : 0.55))
-                    .frame(width: 150, height: 170).blur(radius: 18)
-                    .offset(x: -28, y: -40)
+        ZStack(alignment: .bottomLeading) {
+            if let photo = UIImage(named: "activity-\(activity.id)") {
+                Color.clear.overlay(Image(uiImage: photo).resizable().scaledToFill().grayscale(1))
+                Color.black.opacity(0.38)
+            } else {
+                LinearGradient(colors: [Color(white: 0.22), .black], startPoint: .top, endPoint: .bottom)
                 Image(systemName: activity.symbol)
-                    .font(.system(size: 54, weight: .light))
-                    .foregroundStyle(Theme.card.opacity(0.92))
-                    .shadow(color: Theme.cocoa.opacity(0.35), radius: 10, y: 6)
+                    .font(.system(size: 54, weight: .light)).foregroundStyle(.white.opacity(0.85))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .center, endPoint: .bottom)
+            VStack(alignment: .leading, spacing: 4) {
                 if let caption {
-                    VStack { Spacer()
-                        Text(caption).font(.caption.weight(.semibold)).foregroundStyle(Theme.card)
-                            .padding(.horizontal, 10).padding(.vertical, 5)
-                            .background(.black.opacity(0.45), in: Capsule())
-                            .padding(10)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(caption).font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.9))
+                }
+                HStack(alignment: .lastTextBaseline) {
+                    Text(activity.name.uppercased()).font(.cardTitle).tracking(0.8).foregroundStyle(.white)
+                        .lineLimit(2).minimumScaleFactor(0.8)
+                    Spacer(minLength: 4)
+                    if let menu { menu }
                 }
             }
-            .aspectRatio(0.72, contentMode: .fit)
-            .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-
-            HStack {
-                Text(activity.name.uppercased()).font(.cardTitle).tracking(0.6).foregroundStyle(Theme.ink).lineLimit(1)
-                Spacer()
-                if let menu { menu }
+            .padding(14)
+        }
+        .aspectRatio(0.72, contentMode: .fit)
+        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .overlay(alignment: .topTrailing) {
+            if let onLike, let liked {
+                Button(action: onLike) {
+                    Image(systemName: liked ? "heart.fill" : "heart")
+                        .font(.headline).foregroundStyle(.white)
+                        .frame(width: 40, height: 40)
+                        .background(.black.opacity(0.35), in: Circle())
+                        .symbolEffect(.bounce, value: liked)
+                }
+                .buttonStyle(.plain)
+                .padding(10)
+                .accessibilityLabel(liked ? "Unlike \(activity.name)" : "Like \(activity.name)")
             }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
         .accessibilityLabel(activity.name + (caption.map { ", \($0)" } ?? ""))
     }
 }
@@ -132,7 +158,6 @@ struct AddActivityCard: View {
                 .foregroundStyle(Theme.umber)
             }
             .aspectRatio(0.72, contentMode: .fit)
-            Text(" ").font(.cardTitle)
         }
         .accessibilityLabel("Add an activity that calms you")
     }
