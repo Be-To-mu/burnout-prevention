@@ -377,10 +377,19 @@ final class AppModel {
         }
     }
 
-    /// Where a flagged event could move (same rules as after a spike).
+    /// All flagged events planned together: adjacent stressful pairs move only the later one, and every move
+    /// gets its own slot and day.
+    var weekPlan: [String: WeekAction] {
+        guard let snap = snapshot else { return [:] }
+        return planWeek(flagged: flaggedUpcoming.map { ($0.event, $0.factor) }, events: snap.events, factorsOf: { snap.factorsOf($0) })
+    }
+
+    func weekAction(for f: Flagged) -> WeekAction? { weekPlan[f.event.id] }
+
+    /// Where a flagged event could move, if the week plan moves it.
     func moveProposal(for f: Flagged) -> MoveProposal? {
-        guard let snap = snapshot else { return nil }
-        return BurnoutCore.moveProposal(for: f.event, sharing: f.factor, events: snap.events, factorsOf: { snap.factorsOf($0) })
+        if case .move(let p)? = weekAction(for: f) { return p }
+        return nil
     }
 
     /// Human label for a factor; event groups are named after their most common title.

@@ -37,7 +37,7 @@ private func week() -> [CalEvent] {
     var evs = week()
     evs.append(ev("nm", "Busy", 9, 0, 11, 0, day: 7))           // next Monday 09–11 busy
     let p = proposeMove(after: evs[0], at: at(0, 11, 2), events: evs, factorsOf: fOf(evs), scores: [score(.person(jan))], calendar: testCal)!
-    #expect(p.slot == DateInterval(start: at(7, 11, 0), end: at(7, 12, 0)))
+    #expect(p.slot == DateInterval(start: at(7, 11, 15), end: at(7, 12, 15)))   // 15 min clear after the 09–11 meeting
 }
 
 @Test func skipsNextWeekDaysWithSameFactor() {
@@ -94,4 +94,28 @@ private func week() -> [CalEvent] {
             ev("fri2", "Client demo – rehearsal", 14, 0, 15, 0, day: 4, attendees: [jan])]
     let p = proposeMove(after: evs[0], at: at(0, 11, 2), events: evs, factorsOf: fOf(evs), scores: [score(.person(jan))], calendar: testCal)
     #expect(p?.eventID == "fri2")
+}
+
+// Friday (day 4) 13:00 and 14:00 back-to-back stressful demos, plus a Wednesday one.
+private func adjacentWeek() -> [CalEvent] {
+    [ev("wed", "Client demo – pilot", 15, 0, 15, 45, day: 2, attendees: [jan]),
+     ev("fri1", "Client demo – rehearsal", 13, 0, 14, 0, day: 4, attendees: [jan]),
+     ev("fri2", "Client demo – rehearsal", 14, 0, 15, 0, day: 4, attendees: [jan])]
+}
+
+@Test func adjacentPairMovesOnlyTheLaterOne() {
+    let evs = adjacentWeek()
+    let plan = planWeek(flagged: evs.map { ($0, .person(jan)) }, events: evs, factorsOf: fOf(evs), calendar: testCal)
+    #expect(plan["fri1"] == .staysBecauseNeighbourMoves("Client demo – rehearsal"))
+    guard case .move(let p2)? = plan["fri2"], case .move(let pw)? = plan["wed"] else { Issue.record("expected moves"); return }
+    #expect(p2.slot != nil && pw.slot != nil)
+    #expect(p2.slot != pw.slot)                                                  // never the same slot
+    #expect(!testCal.isDate(p2.slot!.start, inSameDayAs: pw.slot!.start))       // nor the same day (shared factor)
+}
+
+@Test func movedSlotKeepsFifteenMinutesClear() {
+    var evs = adjacentWeek()
+    evs.append(ev("nm", "Standup", 9, 0, 9, 30, day: 7))   // next Monday 09:00–09:30
+    let p = moveProposal(for: evs[2], sharing: .person(jan), events: evs, factorsOf: fOf(evs), calendar: testCal)
+    #expect(p.slot?.start == at(7, 9, 45))                  // not 09:30, which would be back-to-back again
 }

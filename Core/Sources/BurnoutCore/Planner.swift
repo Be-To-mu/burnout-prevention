@@ -30,8 +30,8 @@ public func currentEvent(at t: Date, events: [CalEvent]) -> CalEvent? {
     return meetings.filter { $0.end <= t && t.timeIntervalSince($0.end) <= 30 * 60 }.max { $0.end < $1.end }
 }
 
-func isFree(_ iv: DateInterval, _ events: [CalEvent]) -> Bool {
-    !events.contains { $0.start < iv.end && iv.start < $0.end }
+func isFree(_ iv: DateInterval, _ events: [CalEvent], buffer: TimeInterval = 0) -> Bool {
+    !events.contains { $0.start < iv.end.addingTimeInterval(buffer) && iv.start.addingTimeInterval(-buffer) < $0.end }
 }
 
 func bookedMinutes(on day: Date, _ events: [CalEvent], calendar: Calendar) -> Double {
@@ -41,7 +41,7 @@ func bookedMinutes(on day: Date, _ events: [CalEvent], calendar: Calendar) -> Do
 
 /// First free gap of `length` between `fromHour` and `toHour` on each day in `days`, stepping 15 min.
 func firstFreeSlot(length: TimeInterval, days: [Date], fromHour: Int, toHour: Int, events: [CalEvent],
-                   notBefore: Date? = nil, calendar: Calendar) -> DateInterval? {
+                   notBefore: Date? = nil, buffer: TimeInterval = 0, calendar: Calendar) -> DateInterval? {
     for day in days {
         let start = calendar.date(bySettingHour: fromHour, minute: 0, second: 0, of: day)!
         let end = calendar.date(bySettingHour: toHour, minute: 0, second: 0, of: day)!
@@ -49,7 +49,7 @@ func firstFreeSlot(length: TimeInterval, days: [Date], fromHour: Int, toHour: In
         while t.addingTimeInterval(length) <= end {
             if notBefore.map({ t >= $0 }) ?? true {
                 let iv = DateInterval(start: t, duration: length)
-                if isFree(iv, events) { return iv }
+                if isFree(iv, events, buffer: buffer) { return iv }
             }
             t = t.addingTimeInterval(15 * 60)
         }
@@ -89,9 +89,43 @@ public func moveProposal(for pick: CalEvent, sharing factor: Factor, events: [Ca
     let days = (0..<5).map { calendar.date(byAdding: .day, value: $0, to: nextMonday)! }
         .filter { d in !events.contains { calendar.isDate($0.start, inSameDayAs: d) && $0.id != pick.id && factorsOf($0).contains(factor) } }
     let slot = firstFreeSlot(length: pick.duration, days: days, fromHour: 9, toHour: 17,
-                             events: events.filter { $0.id != pick.id }, calendar: calendar)
+                             events: events.filter { $0.id != pick.id && activity(for: $0) == nil }, buffer: 15 * 60, calendar: calendar)
     return MoveProposal(eventID: pick.id, title: pick.title, mode: pick.organizerIsSelf ? .own : .ask,
                         organizerEmail: pick.organizerEmail, slot: slot, sharedFactor: factor)
+}
+
+/// What to do with each flagged (stressful) upcoming event, planned together:
+/// - of two stressful events back-to-back (≤ 10 min apart), only the later one moves; the earlier one stays
+/// - every moved event gets its own slot (next week, its own day, ≥ 15 min free around it)
+public enum WeekAction: Equatable, Sendable {
+    case move(MoveProposal)
+    case staysBecauseNeighbourMoves(String)   // title of the neighbour that moves
+}
+
+public func planWeek(flagged: [(event: CalEvent, factor: Factor)], events: [CalEvent], factorsOf: (CalEvent) -> Set<Factor>,
+                     calendar: Calendar = .current) -> [String: WeekAction] {
+    let sorted = flagged.sorted { $0.event.start < $1.event.start }
+    var out: [String: WeekAction] = [:]
+    // Adjacent stressful pairs: keep the earlier, move the later.
+    var keep: [String: String] = [:]
+    for (i, a) in sorted.enumerated() where i + 1 < sorted.count {
+        let b = sorted[i + 1]
+        if calendar.isDate(a.event.start, inSameDayAs: b.event.start),
+           b.event.start.timeIntervalSince(a.event.end) <= 10 * 60, keep[b.event.id] == nil {
+            keep[a.event.id] = b.event.title
+        }
+    }
+    // Plan moves one by one against a calendar that already contains the earlier proposals.
+    var planned = events
+    for f in sorted {
+        if let neighbour = keep[f.event.id] { out[f.event.id] = .staysBecauseNeighbourMoves(neighbour); continue }
+        let p = moveProposal(for: f.event, sharing: f.factor, events: planned, factorsOf: factorsOf, calendar: calendar)
+        out[f.event.id] = .move(p)
+        if let slot = p.slot, let i = planned.firstIndex(where: { $0.id == f.event.id }) {
+            planned[i].start = slot.start; planned[i].end = slot.end
+        }
+    }
+    return out
 }
 
 /// Only after "Can't move this" or a timeout: 15 min prep before, 20 min recovery after, where free.

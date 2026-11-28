@@ -106,7 +106,8 @@ struct FlaggedRow: View {
     var flagged: AppModel.Flagged
 
     var body: some View {
-        let p = model.moveProposal(for: flagged)
+        let action = model.weekAction(for: flagged)
+        let p: MoveProposal? = { if case .move(let p)? = action { p } else { nil } }()
         Card {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
@@ -116,9 +117,13 @@ struct FlaggedRow: View {
                 }
                 Spacer()
             }
+            if case .staysBecauseNeighbourMoves(let next)? = action {
+                Label("Stays: moving “\(next)” right after it gives you a break.", systemImage: "checkmark.circle")
+                    .font(.subheadline).foregroundStyle(Theme.calmText)
+            }
             if let p {
                 HStack {
-                    Text(p.slot.map { "→ \($0.start.short)" } ?? "→ next week").font(.subheadline).foregroundStyle(Theme.umber)
+                    Text(p.slot.map { "→ \($0.start.short)" } ?? "→ next week").font(.subheadline).foregroundStyle(Theme.muted)
                     Spacer()
                     DoulaButton(title: p.mode == .own ? "Move" : "Ask to move") {
                         var info = ["eventID": p.eventID, "title": p.title]
