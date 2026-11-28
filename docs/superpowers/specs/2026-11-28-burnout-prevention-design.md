@@ -9,7 +9,8 @@ People in meeting-heavy jobs burn out because the same kinds of events keep drai
 **Demo success:** in about 2 minutes the judges see a spike triggered from the laptop, a notification on the phone that names the event and proposes moving a similar event later in the week, one tap that moves it in the real calendar, and a downtime suggestion that differs between two people's profiles.
 
 ## Goals
-- Spike → event type → similar upcoming events → move or nudge, delivered as a **notification** while the app is in the background.
+- Spike → event type → similar upcoming events → **always try to move first**, delivered as a **notification** while the app is in the background. Prep + recovery blocks are only the fallback.
+- Learn what *unusual* stress is for this person (no fixed threshold), and combine the numbers with the person's own confirmation ("that was very stressful"), so the app has both quantitative and qualitative evidence. The aim is to prevent those levels in future, not only detect them.
 - Learn which event types stress the person and which downtime activities bring them back down, and show the evidence (sample counts).
 - Put concrete downtime events, using the person's best activity, into empty gaps in the calendar.
 
@@ -20,12 +21,13 @@ People in meeting-heavy jobs burn out because the same kinds of events keep drai
 
 ## Anti-goals
 - A demo that only works because the laptop scripted the answer (approach A). The phone must make the decision.
-- Moving an event the user doesn't own, or one with many attendees, without asking.
+- Moving any event without the user's tap. Editing an event the user doesn't own (the app asks the organiser instead).
 - Presenting simulated data as real. The app labels it as sample data.
 
 ## Constraints
 - 5 hours, 2 people (Tom, Alexei). Paid Apple developer account available.
 - **The sample calendar already exists in a Gmail account's Google Calendar, covering more than a week.** The iPhone gets it by adding that Google account in iOS Settings, after which EventKit sees it like any other calendar. Moves made through EventKit sync back to Google.
+- **Demo account:** `burnouttest53@gmail.com`. The password is shared within the team only and **never goes in the repo**.
 - The phone and laptop are connected during the demo (iPhone Personal Hotspot). The laptop needs internet to reach Apple's push service, and the hotspot provides it.
 - iOS suspends background apps, so delivery is a **visible push notification** from the laptop through APNs.
 
@@ -58,23 +60,27 @@ Laptop (Python)                         iPhone
 
 ### Phone app
 - **CalendarStore (EventKit, full access).** Reads the chosen demo calendar (picked in Settings, defaulting to the Google account's calendar). For each event it keeps title, start, end, whether the user is the organiser, and attendee count.
-- **Event type.** Each title is normalised into a type key: lowercase, numbers, dates and text after " – " / ":" / "with" stripped, leaving keywords like `demo`, `standup`, `1:1`, `budget review`. A small keyword table maps synonyms (`pitch`/`demo`). Downtime types (walk, gym, yoga, movie, run, lunch break...) are tagged as recovery activities.
+- **Event similarity (title + description + people).** Each event gets a text profile: title, the calendar description (Google copies the invite body into it), organiser and attendee domains. Similarity uses on-device sentence embeddings (Apple `NaturalLanguage`, `NLEmbedding.sentenceEmbedding`) on title + description, plus a bonus for the same organiser or attendees. Events above a threshold join the same **event group**, so "Client demo – Acme" and "Pitch walkthrough for Globex" can match even with different titles. Groups are computed in the app and stored in the snapshot. The extension only looks them up, because it has too little memory to run embeddings. Downtime activities (walk, gym, yoga, movie, run...) are tagged by keyword.
+- **Invite emails (stretch).** Reading the invite emails themselves needs Gmail sign-in (OAuth) and about 45+ min. Google already puts the invite text in the event description, so the MVP uses that. Reading Gmail directly is a stretch goal.
 - **Heart rate simulator (deterministic, seeded).** Generates minute-level heart rate for the calendar's past weeks: a baseline of about 66 bpm with noise, a per-event-type stress lift (demos and reviews high, standups low), and per-activity recovery effects from the active **profile** (walker: walks lower heart rate strongly, movies barely; movie person: the reverse). The data is labeled "sample data" in the UI.
-- **Stress detection.** Baseline = the person's resting median. A spike is heart rate ≥ 125% of baseline for ≥ 5 min while the simulated step count is low. Live state comes from the laptop: a spike push, or `/state` while the app is open.
-- **Trigger learner.** For each event type, the average heart rate lift during past events versus baseline, with a sample count. A type counts as a known stressor at lift ≥ 15% with ≥ 3 samples.
+- **Personal stress model (learned, not fixed).** From the history the app learns this person's normal range: baseline and spread of heart rate at rest, by time of day. "Unusual stress" = heart rate beyond their own usual range (starting at ≥ 2 standard deviations above their time-of-day baseline for ≥ 5 min while still), and the threshold adapts with their confirmations: a confirmed "very stressful" at a lower lift lowers their threshold, and repeated "not stressful" raises it. Live state comes from the laptop: a spike push, or `/state` while the app is open.
+- **Qualitative confirmation.** Every spike notification asks **"Was this very stressful?"** (Very / A bit / Not really). It's also asked in the app after events in a known stressor group. Answers are stored per event and per group. The sample history includes some past answers, so the demo starts with evidence.
+- **Trigger learner (quantity + quality).** For each event group: average heart rate lift versus the personal baseline, the share of past events confirmed as stressful, and sample counts. A group is a **known stressor** when the lift is unusual for this person **or** confirmations say so, with ≥ 3 samples. Insights shows both ("+24% heart rate, you called 4 of 5 very stressful").
 - **Recovery learner.** For each downtime activity, the heart rate drop during the block and 60 min after, versus the hour before, with a sample count. Ranked best first, needing ≥ 3 samples. Wording describes an association, not a cause: "after walks your heart rate settled 18% faster (9 walks)".
 - **Planner (shared source, used by both the app and the extension).** On a spike at time *t*:
   1. Current event = the calendar event covering *t*. If none, the most recent event that ended within 30 min.
   2. Similar events = events of the same type in the next 7 days.
-  3. For each similar event: **movable** if the user is the organiser and attendees ≤ 3. Otherwise **nudge**.
-  4. Move proposal: from the movable similar events, the one on the busiest day (most booked minutes). New slot = the first free gap of the same length next week, 09:00–17:00, avoiding days that already hold one of these events.
-  5. Nudge proposal: a 15-min "Prep" block before and a 20-min "Recover" block after, where free.
+  3. **Always aim to move.** Pick the similar event on the busiest day (most booked minutes). Proposed slot = the first free gap of the same length next week, 09:00–17:00, avoiding days that already hold an event from this group.
+     - **The user is the organiser:** the notification offers **Move it** (moves through EventKit), **Can't move this**, and **Keep it**.
+     - **Someone else organises it:** the notification offers **Ask to move** (opens a pre-written email to the organiser proposing the new slot), **Can't move this**, and **Keep it**.
+  4. **Fallback only:** if the user taps **Can't move this**, or ignores the notification (no response within a timeout: 30 min in real use, about 1 min in demo mode), the app sends a follow-up proposing a 15-min "Prep" block before and a 20-min "Recover" block after, where free.
+  5. A stressor event that stays in the calendar gets a heads-up the evening before with that recovery plan.
   6. Downtime proposal: the top recovery activity in the next free gap of ≥ 30 min today or tomorrow.
 - **Snapshot (App Group JSON).** Upcoming 14 days of events, the type table, the recovery ranking, the baseline and the active profile. Rewritten on launch, on `EKEventStoreChanged`, and on background refresh. The extension reads only this file and never touches EventKit.
-- **Notification actions.** Category `RESCHEDULE` offers Move it / Keep it. Category `NUDGE` offers Add prep + recovery / Dismiss. Both categories also offer Book [activity]. The handlers run in the app (launched in the background) and write the change through EventKit, then post a short confirmation.
+- **Notification actions.** Category `MOVE_OWN` offers Move it / Can't move this / Keep it. Category `MOVE_ASK` offers Ask to move / Can't move this / Keep it. Category `FALLBACK` offers Add prep + recovery / Dismiss. A separate confirmation question asks: Very stressful / A bit / Not really. Unanswered move proposals are tracked so the fallback fires on timeout. The handlers run in the app (launched in the background) and write the change through EventKit, then post a short confirmation.
 - **Screens (minimal).**
   - **Today:** current status (calm/spike) and the week ahead with flagged stressor events and proposed downtime.
-  - **Insights:** what stresses you and what helps you recover, with counts.
+  - **Insights:** what stresses you (heart rate lift + your own confirmations) and what helps you recover, with counts.
   - **Settings:** laptop address, calendar, profile and a "sample data" note.
   - Opening from a notification shows the proposal sheet.
 
@@ -87,11 +93,11 @@ Laptop (Python)                         iPhone
 
 ## What's needed from the team
 - The demo Google account added on the demo iPhone (Settings → Apps → Calendar → Calendar Accounts) and the calendar name.
-- In the sample data: the "Client demo"-style events (one current at demo time plus two later in the week, one movable with you as organiser and few attendees, one with many attendees), plus past events and downtime blocks over several weeks.
+- In the sample data (`burnouttest53@gmail.com`): one demo-type event at demo time plus two similar ones later in the week (one organised by the test account, one organised by someone else, ideally with a different title but a similar description), plus several weeks of past events and downtime blocks, with descriptions. **Use dummy attendee addresses.**
 - An APNs auth key (`.p8`), Key ID, Team ID and the bundle ID registered with Push and App Groups.
 
 ## Left to the builder
-- Exact thresholds and the keyword table (tune against the real sample calendar).
+- Exact thresholds: the similarity cut-off, the starting deviation and how fast it adapts (tune against the real sample calendar).
 - Visual design. No direction has been agreed; keep it clean and simple.
 - Python framework and the APNs client library.
 - How the laptop address is entered (text field is fine).
