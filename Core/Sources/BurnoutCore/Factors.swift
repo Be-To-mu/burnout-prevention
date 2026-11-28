@@ -10,7 +10,7 @@ private let stopWords: Set<String> = [
 /// Up to `limit` topic words (≥ 4 letters, not stop words or activity keywords) from title, then notes.
 func topics(of e: CalEvent, limit: Int = 5) -> [String] {
     var out: [String] = []
-    let text = e.title + " " + e.notes
+    let text = e.title + " " + meaningfulNotes(e.notes, boilerplate: [])
     for raw in text.lowercased().split(whereSeparator: { !$0.isLetter }) {
         let w = String(raw)
         guard w.count >= 4, !stopWords.contains(w), !out.contains(w) else { continue }
