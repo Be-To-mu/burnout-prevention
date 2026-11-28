@@ -16,12 +16,10 @@ struct CheckInsSection: View {
             Card { Label("You're all caught up.", systemImage: "checkmark.circle").foregroundStyle(Theme.calmText) }
         }
         if !stress.isEmpty {
-            Text("We noticed these moments stressed you. How stressful were they for you?")
-                .font(.subheadline).foregroundStyle(Theme.muted)
             ForEach(Array((showAllStress ? stress : Array(stress.prefix(4))))) { m in
-                CheckInCard(kicker: m.event.start.short, title: m.event.title,
+                CheckInCard(kicker: m.event.start.short, title: "\(m.event.title) looked stressful. Was it?",
                             detail: m.lift.map { "Heart rate +\(Int($0 * 100))% above your normal" },
-                            choices: [("Very", Theme.pitchBlack, Theme.platinum), ("A bit", Theme.oliveLeaf, Theme.onAccent),
+                            choices: [("Very stressful", Theme.pitchBlack, Theme.platinum), ("A bit", Theme.oliveLeaf, Theme.onAccent),
                                       ("Not really", Theme.rosyGranite.opacity(0.25), Theme.pitchBlack)]) { i in
                     Task { await model.answer(m, [Answer.very, .aBit, .notReally][i]) }
                 }
@@ -29,9 +27,8 @@ struct CheckInsSection: View {
             if stress.count > 4 && !showAllStress { ShowMore(count: stress.count - 4) { showAllStress = true } }
         }
         if !calm.isEmpty {
-            Text("Did these help you unwind?").font(.headline).foregroundStyle(Theme.ink).padding(.top, 4)
             ForEach(Array((showAllCalm ? calm : Array(calm.prefix(4))))) { m in
-                CheckInCard(kicker: m.event.start.short, title: m.event.title,
+                CheckInCard(kicker: m.event.start.short, title: "Did \(m.event.title.lowercased()) help you unwind?",
                             detail: m.drop.flatMap { $0 > 0.01 ? "Heart rate settled \(Int($0 * 100))% afterwards" : nil },
                             choices: [("Yes", Theme.oliveLeaf, Theme.onAccent), ("Not really", Theme.rosyGranite.opacity(0.25), Theme.pitchBlack)]) { i in
                     withAnimation { model.rate(m, helped: i == 0) }
