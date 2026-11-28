@@ -35,6 +35,8 @@ final class AppModel {
         var id: String { event.id }
     }
     private(set) var stressMoments: [StressMoment] = []
+    /// Every past meeting (last 4 weeks) with its measured heart-rate lift and the person's own rating.
+    private(set) var pastMeetings: [StressMoment] = []
 
     /// Past downtime that measurably settled heart rate, newest first.
     struct CalmMoment: Identifiable, Equatable {
@@ -225,12 +227,10 @@ final class AppModel {
             return CalmMoment(event: e, activity: a, drop: drop)
         }.sorted { $0.event.start > $1.event.start }
         let answers = Dictionary(confirmations.map { ($0.eventID, $0.answer) }, uniquingKeysWith: { _, b in b })
-        stressMoments = past.filter { activity(for: $0) == nil }.compactMap { e in
-            let lift = meanHeartRate(hr, in: e.interval).map { $0 / baseline.mean(at: e.start) - 1 }
-            let a = answers[e.id]
-            guard (lift ?? 0) >= 0.15 || a == .very || a == .aBit else { return nil }
-            return StressMoment(event: e, lift: lift, answer: a)
+        pastMeetings = past.filter { activity(for: $0) == nil }.map { e in
+            StressMoment(event: e, lift: meanHeartRate(hr, in: e.interval).map { $0 / baseline.mean(at: e.start) - 1 }, answer: answers[e.id])
         }.sorted { $0.event.start > $1.event.start }
+        stressMoments = pastMeetings.filter { ($0.lift ?? 0) >= 0.15 || $0.answer == .very || $0.answer == .aBit }
 
         trend.restingHR = (try? await health.restingTrend(days: Self.historyDays)) ?? []
         trend.hrv = (try? await health.hrv(from: from, to: t)) ?? []
