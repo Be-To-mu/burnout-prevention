@@ -55,3 +55,24 @@ func realEmbedderRanksDemoCloser() {
     let a = e.vector("Client demo for Acme")!, b = e.vector("Product demo for investors")!, c = e.vector("Dentist appointment")!
     #expect(cosine(a, b) > cosine(a, c))
 }
+
+/// Mirrors the real demo calendar: most events share one template description, which must not glue them together.
+@Test func sharedTemplateDescriptionIgnored() {
+    let tmpl = "Synthetic sample for the Margin demo."
+    let demoNotes = "Synthetic Burnout Prevention demo. Walk through the product prototype, present the customer rollout.\n\nJoin with Google Meet: https://meet.google.com/abc-defg-hij\n\nLearn more about Meet at: https://support.google.com/a/users/answer/9282720"
+    var evs = (0..<8).map { ev("t\($0)", ["Vendor sync", "Finance sync", "QA review", "Sprint retro", "Support triage", "Roadmap kickoff", "Design handoff", "Budget check-in"][$0], 9, 0, 10, 0, day: $0, notes: tmpl) }
+    evs += [ev("d1", "Client demo – rehearsal", 14, 0, 15, 0, day: 5, notes: demoNotes),
+            ev("d2", "Integration preview – pilot", 15, 0, 15, 45, day: 9, notes: demoNotes)]
+    // Embedder: identical text → identical vector; otherwise orthogonal-ish by hash.
+    final class OneHot: TextEmbedder, @unchecked Sendable {
+        var seen: [String] = []
+        func vector(_ text: String) -> [Double]? {
+            let i = seen.firstIndex(of: text) ?? { seen.append(text); return seen.count - 1 }()
+            return (0..<32).map { $0 == i ? 1 : 0 }
+        }
+    }
+    struct HashEmbedder: TextEmbedder { let o = OneHot(); func vector(_ t: String) -> [Double]? { o.vector(t) } }
+    let g = groupEvents(evs, embedder: HashEmbedder())
+    #expect(Set((0..<8).map { g["t\($0)"]! }).count == 8)
+    #expect(meaningfulNotes(demoNotes, boilerplate: []) == "synthetic burnout prevention demo. walk through the product prototype, present the customer rollout.")
+}
