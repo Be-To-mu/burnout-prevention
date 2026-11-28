@@ -77,6 +77,16 @@ final class CalendarStore {
         return granted
     }
 
+    var authorizationStatus: EKAuthorizationStatus { EKEventStore.authorizationStatus(for: .event) }
+
+    var permissionProblem: Failure? {
+        switch authorizationStatus {
+        case .notDetermined: nil
+        case .fullAccess: demoCalendarID == nil ? .noDemoCalendar : nil
+        default: .accessDenied
+        }
+    }
+
     func calendars() -> [EKCalendar] {
         guard hasAccess else { return [] }
         return store.calendars(for: .event)
@@ -209,7 +219,7 @@ final class CalendarStore {
         try GroupFile.write(logs, to: moveLogURL)
     }
 
-    private var hasAccess: Bool { EKEventStore.authorizationStatus(for: .event) == .fullAccess }
+    private var hasAccess: Bool { authorizationStatus == .fullAccess }
 
     private var demoCalendar: EKCalendar? {
         guard let id = demoCalendarID else { return nil }

@@ -18,7 +18,7 @@ func commonLines(_ notes: [String]) -> Set<String> {
     guard notes.count >= 5 else { return [] }
     var count: [String: Int] = [:]
     for n in notes { for l in Set(lines(n)) { count[l, default: 0] += 1 } }
-    return Set(count.filter { Double($0.value) >= 0.25 * Double(notes.count) }.keys)
+    return Set(count.filter { $0.value >= 5 && Double($0.value) >= 0.25 * Double(notes.count) }.keys)
 }
 
 func lines(_ s: String) -> [String] {
@@ -38,6 +38,10 @@ func cosine(_ a: [Double], _ b: [Double]) -> Double {
     var dot = 0.0, na = 0.0, nb = 0.0
     for i in a.indices { dot += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i] }
     return na == 0 || nb == 0 ? 0 : dot / (na.squareRoot() * nb.squareRoot())
+}
+
+private func words(_ s: String) -> Set<String> {
+    Set(s.lowercased().split(whereSeparator: { !$0.isLetter }).map(String.init).filter { $0.count >= 4 })
 }
 
 private func titleWords(_ e: CalEvent) -> Set<String> {
@@ -62,7 +66,12 @@ public func groupEvents(_ events: [CalEvent], embedder: TextEmbedder, threshold:
     func score(_ a: CalEvent, _ b: CalEvent) -> Double {
         var s: Double
         if let va = vec(a), let vb = vec(b) { s = cosine(va, vb) }
-        else { s = titleWords(a).isDisjoint(with: titleWords(b)) ? 0 : threshold }
+        else {
+            // No embeddings (model not downloaded): shared title word, or mostly the same meaningful description.
+            let da = words(meaningfulNotes(a.notes, boilerplate: boilerplate)), db = words(meaningfulNotes(b.notes, boilerplate: boilerplate))
+            let sameDescription = da.count >= 4 && db.count >= 4 && Double(da.intersection(db).count) / Double(da.union(db).count) >= 0.6
+            s = (sameDescription || !titleWords(a).isDisjoint(with: titleWords(b))) ? threshold : 0
+        }
         if let oa = a.organizerEmail?.lowercased(), oa == b.organizerEmail?.lowercased(), oa != selfEmail { s += 0.1 }
         let pa = people(a), pb = people(b)
         if !pa.isEmpty, !pb.isEmpty, Double(pa.intersection(pb).count) / Double(min(pa.count, pb.count)) >= 0.5 { s += 0.05 }

@@ -76,3 +76,11 @@ func realEmbedderRanksDemoCloser() {
     #expect(Set((0..<8).map { g["t\($0)"]! }).count == 8)
     #expect(meaningfulNotes(demoNotes, boilerplate: []) == "synthetic burnout prevention demo. walk through the product prototype, present the customer rollout.")
 }
+
+@Test func nilEmbeddingGroupsSameDescriptionDifferentTitles() {
+    let d = "Synthetic Burnout Prevention demo. Walk through the product prototype, present the customer rollout."
+    var evs = (0..<6).map { ev("t\($0)", ["Vendor sync", "Finance check", "QA review", "Sprint retro", "Support triage", "Roadmap kickoff"][$0], 9, 0, 10, 0, day: $0, notes: "Synthetic sample for the Margin demo.") }
+    evs += [ev("d1", "Client demo – rehearsal", 14, 0, 15, 0, day: 5, notes: d), ev("d2", "Integration preview – pilot", 15, 0, 16, 0, day: 9, notes: d)]
+    let g = groupEvents(evs, embedder: FakeEmbedder(table: [:]))
+    #expect(g["d1"] == g["d2"]); #expect(g["t0"] != g["d1"]); #expect(g["t0"] != g["t1"])
+}

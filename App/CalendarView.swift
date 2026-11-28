@@ -6,8 +6,9 @@ import UIKit
 struct CalendarView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
-    @State private var store = CalendarStore()
-    @State private var access = EKEventStore.authorizationStatus(for: .event)
+    let store: CalendarStore
+    let calendarDidChange: () -> Void
+    @State private var access: EKAuthorizationStatus = .notDetermined
     @State private var requestingAccess = false
     @State private var calendars: [EKCalendar] = []
     @State private var calendarID: String?
@@ -81,6 +82,7 @@ struct CalendarView: View {
             Picker("Calendar", selection: Binding(get: { calendarID }, set: {
                 store.demoCalendarID = $0
                 reload()
+                calendarDidChange()
             })) {
                 if calendarID == nil { Text("Choose Calendar").tag(nil as String?) }
                 ForEach(calendars, id: \.calendarIdentifier) { calendar in
@@ -125,10 +127,11 @@ struct CalendarView: View {
             showError(error)
         }
         reload()
+        calendarDidChange()
     }
 
     private func reload() {
-        access = EKEventStore.authorizationStatus(for: .event)
+        access = store.authorizationStatus
         calendars = store.calendars().filter(\.allowsContentModifications)
         let selection = store.demoCalendarID
         calendarID = calendars.first { $0.calendarIdentifier == selection }?.calendarIdentifier

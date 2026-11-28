@@ -135,7 +135,7 @@ public struct SleepSegment: Codable, Sendable, Hashable {
 }
 
 /// Minutes asleep per night, keyed by the start of the day the night *follows* (sleep starting after 18:00 or before 12:00 next day).
-func sleepMinutesByNight(_ segs: [SleepSegment], calendar: Calendar = .current) -> [Date: Double] {
+public func sleepMinutesByNight(_ segs: [SleepSegment], calendar: Calendar = .current) -> [Date: Double] {
     var out: [Date: Double] = [:]
     for s in segs where s.stage != .awake {
         let shifted = s.start.addingTimeInterval(-12 * 3600) // 02:00 → previous day
