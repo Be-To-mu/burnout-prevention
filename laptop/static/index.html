@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Burnout controller</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font: 100%/1.5 system-ui, sans-serif;
+      color: #19322b;
+      background: #f7f5ed;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { width: min(40rem, calc(100% - 2.5rem)); margin: 4rem auto; }
+    h1 { margin: 0; font-size: clamp(2rem, 7vw, 3.25rem); line-height: 1.08; letter-spacing: -.04em; }
+    #reading { margin: .75rem 0 2rem; font-size: 1.125rem; font-variant-numeric: tabular-nums; }
+    fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+    .buttons { display: flex; gap: .625rem; flex-wrap: wrap; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: .625rem; margin-top: 1.5rem; }
+    .row label { margin-right: .25rem; }
+    button, select {
+      min-height: 2.75rem;
+      padding: .5rem 1rem;
+      font: inherit;
+      font-weight: 600;
+      border-radius: .45rem;
+      border: 1px solid #b0bbb2;
+      color: inherit;
+      background: #fffef7;
+    }
+    button { cursor: pointer; }
+    button:hover { border-color: #19322b; }
+    button[data-action="spike"] { color: #fffef7; border-color: #19322b; background: #19322b; }
+    button:disabled, select:disabled { opacity: .62; cursor: wait; }
+    :focus-visible { outline: 3px solid #457365; outline-offset: 3px; }
+    output { display: block; min-height: 1.5rem; margin-top: 1.5rem; }
+    @media (max-width: 30rem) { main { margin-top: 2rem; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Burnout controller</h1>
+    <p id="reading" aria-live="polite"></p>
+    <fieldset id="controls" aria-label="Demo controls">
+      <div class="buttons">
+        <button type="button" data-action="spike">Stress spike</button>
+        <button type="button" data-action="end_event">End event</button>
+        <button type="button" data-action="calm">Calm down</button>
+      </div>
+      <div class="row">
+        <label for="profile">Profile</label>
+        <select id="profile">
+          <option value="walker">Walker</option>
+          <option value="moviePerson">Movie person</option>
+        </select>
+        <button type="button" data-action="load_samples">Load sample data</button>
+        <button type="button" data-action="reset">Reset</button>
+      </div>
+    </fieldset>
+    <output id="result" role="status"></output>
+    <output id="last-push" role="status" hidden></output>
+  </main>
+  <script>
+    const controls = document.querySelector("#controls");
+    const reading = document.querySelector("#reading");
+    const profile = document.querySelector("#profile");
+    const result = document.querySelector("#result");
+    const lastPush = document.querySelector("#last-push");
+
+    async function request(path, options) {
+      const response = await fetch(path, options);
+      if (!response.ok) throw new Error(`Controller request failed (HTTP ${response.status}).`);
+      return response.json();
+    }
+
+    async function refresh() {
+      const state = await request("/state", { cache: "no-store" });
+      reading.textContent = `${state.stress === "spike" ? "Spike" : "Calm"} · ${state.hr} bpm`;
+      profile.value = state.profile;
+    }
+
+    async function send(action) {
+      controls.disabled = true;
+      result.textContent = "";
+      try {
+        const response = await request(`/control/${action}`, { method: "POST" });
+        if ("apnsStatus" in response) {
+          lastPush.hidden = false;
+          lastPush.textContent = response.apnsStatus == null
+            ? response.message
+            : `Last push · HTTP ${response.apnsStatus}`;
+        } else {
+          result.textContent = "Command queued.";
+        }
+        await refresh();
+      } catch (error) {
+        result.textContent = error.message;
+      } finally {
+        controls.disabled = false;
+      }
+    }
+
+    controls.addEventListener("click", event => {
+      const button = event.target.closest("button[data-action]");
+      if (button) send(button.dataset.action);
+    });
+    profile.addEventListener("change", () => send(`profile/${encodeURIComponent(profile.value)}`));
+    refresh().catch(error => { result.textContent = error.message; });
+  </script>
+</body>
+</html>
