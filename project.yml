@@ -12,6 +12,10 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "6.0"
+    # Overridable for personal (free-team) builds: see AGENTS.md
+    DOULA_BUNDLE_ID: com.health.doula
+    DOULA_APP_ENTITLEMENTS: App/App.entitlements
+    DOULA_NOTIFY_ENTITLEMENTS: Notify/Notify.entitlements
     CODE_SIGN_STYLE: Automatic
 targets:
   Burnout:
@@ -21,13 +25,6 @@ targets:
     dependencies:
       - package: BurnoutCore
       - target: BurnoutNotify
-    entitlements:
-      path: App/App.entitlements
-      properties:
-        com.apple.developer.healthkit: true
-        com.apple.developer.healthkit.access: []
-        com.apple.security.application-groups: [group.com.betomu.burnout]
-        aps-environment: development
     info:
       path: App/Info.plist
       properties:
@@ -44,7 +41,8 @@ targets:
           NSAllowsArbitraryLoads: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.health.doula
+        PRODUCT_BUNDLE_IDENTIFIER: $(DOULA_BUNDLE_ID)
+        CODE_SIGN_ENTITLEMENTS: $(DOULA_APP_ENTITLEMENTS)
         GENERATE_INFOPLIST_FILE: NO
   BurnoutNotify:
     type: app-extension
@@ -52,10 +50,6 @@ targets:
     sources: [Notify]
     dependencies:
       - package: BurnoutCore
-    entitlements:
-      path: Notify/Notify.entitlements
-      properties:
-        com.apple.security.application-groups: [group.com.betomu.burnout]
     info:
       path: Notify/Info.plist
       properties:
@@ -65,7 +59,8 @@ targets:
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.health.doula.notify
+        PRODUCT_BUNDLE_IDENTIFIER: $(DOULA_BUNDLE_ID).notify
+        CODE_SIGN_ENTITLEMENTS: $(DOULA_NOTIFY_ENTITLEMENTS)
   AppTests:
     type: bundle.unit-test
     platform: iOS

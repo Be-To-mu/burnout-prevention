@@ -27,6 +27,19 @@
 - Build with `xcodebuild -scheme Burnout -destination 'platform=iOS Simulator,name=iPhone 18 Pro' build`.
 - In `laptop/`, run `uv run uvicorn server:app --host 0.0.0.0 --port 8787`. Configure push credentials using `laptop/.env.example`.
 
+## Personal (free team) device build
+
+A free Personal Team can't sign push notifications or App Groups, so use the personal entitlements and your own bundle ID.
+Laptop pushes won't arrive in the background; everything else works.
+
+```sh
+xcodebuild -scheme Burnout -destination 'id=<device UDID>' -allowProvisioningUpdates \
+  DEVELOPMENT_TEAM=<personal team ID> DOULA_BUNDLE_ID=com.<you>.doula \
+  DOULA_APP_ENTITLEMENTS=App/App.personal.entitlements DOULA_NOTIFY_ENTITLEMENTS=Notify/Notify.personal.entitlements build
+xcrun devicectl device install app --device <UDID> <DerivedData>/Build/Products/Debug-iphoneos/Burnout.app
+```
+Never pass `--remove-existing-content` to devicectl: it wipes the app's data. Trust the developer profile once in iOS Settings → General → VPN & Device Management.
+
 ## Verification
 
 - Start with a narrow test. Use `swift test --package-path Core --filter <test>` or `xcodebuild test -scheme Burnout -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -only-testing:AppTests/<test>`.
