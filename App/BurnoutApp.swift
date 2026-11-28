@@ -53,8 +53,8 @@ struct BurnoutApp: App {
             TabView(selection: $tab) {
                 Tab("Doula", systemImage: "sun.horizon", value: "today") { TodayView(openProfile: { tab = "profile" }) }
                 Tab("Insights", systemImage: "waveform.path.ecg", value: "insights") { InsightsView() }
-                Tab("Profile", systemImage: "person.crop.circle", value: "profile") { ProfileView() }
                     .badge(model.openCheckIns.count)
+                Tab("Profile", systemImage: "person.crop.circle", value: "profile") { ProfileView() }
             }
             .fullScreenCover(isPresented: Binding(get: { !onboarded }, set: { onboarded = !$0 })) {
                 OnboardingView {

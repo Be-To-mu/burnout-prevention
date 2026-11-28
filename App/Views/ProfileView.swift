@@ -5,11 +5,11 @@ import SwiftUI
 struct ProfileView: View {
     @Environment(AppModel.self) private var model
     @Environment(ActivityLibrary.self) private var library
-    @State private var tab = Tab.checkIns
+    @State private var tab = Tab.calming
     @State private var showingCatalog = false
     @State private var showingSettings = false
 
-    enum Tab: String, CaseIterable { case checkIns = "Check-ins", calming = "Calming", stressful = "Stressful" }
+    enum Tab: String, CaseIterable { case calming = "Calming", stressful = "Stressful" }
 
     var body: some View {
         let calm = library.calmList(recovery: model.snapshot?.recovery ?? [], found: model.calendarCalmers)
@@ -17,11 +17,8 @@ struct ProfileView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     summary(calmCount: calm.count)
-                    GardenTabs(selection: $tab, titles: Tab.allCases.map { t in
-                        (t, t == .checkIns && !model.openCheckIns.isEmpty ? "Check-ins (\(model.openCheckIns.count))" : t.rawValue)
-                    })
+                    GardenTabs(selection: $tab, titles: Tab.allCases.map { ($0, $0.rawValue) })
                     switch tab {
-                    case .checkIns: checkIns
                     case .calming: calmingList(calm)
                     case .stressful: stressList
                     }
@@ -46,7 +43,7 @@ struct ProfileView: View {
                 Spacer()
                 ZStack {
                     Circle().fill(LinearGradient(colors: [Theme.olive, Theme.oliveLeaf], startPoint: .top, endPoint: .bottom))
-                    Text(initials).font(.system(size: 40, weight: .light, design: .serif)).foregroundStyle(Theme.platinum)
+                    Text(initials).font(.system(size: 40, weight: .light, design: .serif)).foregroundStyle(Theme.pitchBlack)
                 }
                 .frame(width: 118, height: 118)
                 .overlay(Circle().strokeBorder(Theme.platinum.opacity(0.9), lineWidth: 3).padding(-6))
@@ -81,29 +78,6 @@ struct ProfileView: View {
                       title: item.activity.name,
                       detail: item.score.map { "Heart rate settles \(Int($0.drop * 100))% faster" } ?? "Doula will learn how well this works",
                       tone: Theme.oliveLeaf, accent: Theme.calmText)
-        }
-    }
-
-    @ViewBuilder private var checkIns: some View {
-        let open = model.openCheckIns
-        if open.isEmpty {
-            Card { Label("You're all caught up.", systemImage: "checkmark.circle").foregroundStyle(Theme.calmText) }
-        }
-        ForEach(open) { item in
-            switch item {
-            case .stress(let m):
-                CheckInCard(kicker: m.event.start.short, title: "\(m.event.title) looked stressful. Was it?",
-                            detail: m.lift.map { "Heart rate +\(Int($0 * 100))% above your normal" },
-                            choices: [("Very", Theme.pitchBlack), ("A bit", Theme.oliveLeaf), ("Not really", Theme.rosyGranite.opacity(0.25))]) { i in
-                    Task { await model.answer(m, [Answer.very, .aBit, .notReally][i]) }
-                }
-            case .calm(let m):
-                CheckInCard(kicker: m.event.start.short, title: "Did \(m.event.title.lowercased()) help you unwind?",
-                            detail: m.drop.flatMap { $0 > 0.01 ? "Heart rate settled \(Int($0 * 100))% afterwards" : nil },
-                            choices: [("Yes", Theme.oliveLeaf), ("Not really", Theme.rosyGranite.opacity(0.25))]) { i in
-                    model.rate(m, helped: i == 0)
-                }
-            }
         }
     }
 
@@ -178,32 +152,6 @@ extension String {
     func ifEmpty(_ fallback: String) -> String { isEmpty ? fallback : self }
 }
 
-/// An open question from a recent event or activity, answered in one tap.
-private struct CheckInCard: View {
-    var kicker: String; var title: String; var detail: String?
-    var choices: [(String, Color)]
-    var choose: (Int) -> Void
-    var body: some View {
-        Card {
-            Text(kicker).font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
-            Text(title).font(.headline).foregroundStyle(Theme.ink)
-            if let detail { Text(detail).font(.subheadline).foregroundStyle(Theme.muted) }
-            HStack(spacing: 8) {
-                ForEach(Array(choices.enumerated()), id: \.offset) { i, c in
-                    let light = c.1 == Theme.rosyGranite.opacity(0.25)
-                    Button { choose(i) } label: {
-                        Text(c.0).font(.subheadline.weight(.semibold))
-                            .foregroundStyle(light ? Theme.pitchBlack : Theme.platinum)
-                            .frame(maxWidth: .infinity).padding(.vertical, 10)
-                            .background(c.1, in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
-    }
-}
-
 /// Segmented tabs in the garden palette: Olive Leaf pill for the selected tab on a Rosy Granite track.
 struct GardenTabs<T: Hashable>: View {
     @Binding var selection: T
@@ -215,7 +163,7 @@ struct GardenTabs<T: Hashable>: View {
                 let on = value == selection
                 Button { withAnimation(.snappy) { selection = value } } label: {
                     Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
-                        .foregroundStyle(on ? Theme.platinum : Theme.pitchBlack)
+                        .foregroundStyle(Theme.pitchBlack)
                         .frame(maxWidth: .infinity).padding(.vertical, 10)
                         .background {
                             if on { Capsule().fill(Theme.oliveLeaf).matchedGeometryEffect(id: "pill", in: pill) }

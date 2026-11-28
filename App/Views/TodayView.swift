@@ -7,7 +7,6 @@ struct TodayView: View {
     @Environment(ActivityLibrary.self) private var library
     var openProfile: () -> Void = {}
     @State private var showingCatalog = false
-    @State private var showingSettings = false
     @State private var scheduling: CalmingActivity?
 
     var body: some View {
@@ -60,18 +59,15 @@ struct TodayView: View {
             .doulaBackground()
             .refreshable { await model.refresh() }
             .sheet(isPresented: $showingCatalog) { ActivitiesView(isSheet: true) }
-            .sheet(isPresented: $showingSettings) { SettingsView() }
-            .sheet(item: $scheduling) { a in ScheduleSheet(activity: a).presentationDetents([.medium]) }
+            .sheet(item: $scheduling) { a in ScheduleSheet(activity: a) }
         }
     }
 
     private var header: some View {
         HStack {
-            RoundIcon(symbol: "person.fill", label: "Profile", action: openProfile)
-            Spacer()
             Text("Doula").font(.brand).foregroundStyle(Theme.ink)
             Spacer()
-            RoundIcon(symbol: "line.3.horizontal", label: "Settings") { showingSettings = true }
+            RoundIcon(symbol: "person.fill", label: "Profile", action: openProfile)
         }
     }
 
@@ -87,7 +83,7 @@ struct TodayView: View {
                 if i > 0 { Divider().overlay(Theme.line) }
                 HStack(spacing: 12) {
                     Image(systemName: CalmingActivity.catalog.first { $0.detects == m.activity }?.symbol ?? "leaf")
-                        .font(.headline).foregroundStyle(.white)
+                        .font(.headline).foregroundStyle(Theme.onAccent)
                         .frame(width: 36, height: 36).background(Theme.taupe, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(m.event.title).font(.headline).foregroundStyle(Theme.ink)
@@ -110,7 +106,7 @@ private struct RoundIcon: View {
     var symbol: String; var label: String; var action: () -> Void
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.title3.weight(.medium)).foregroundStyle(.white)
+            Image(systemName: symbol).font(.title3.weight(.medium)).foregroundStyle(Theme.onAccent)
                 .frame(width: 56, height: 56).background(Theme.taupe, in: Circle())
         }
         .buttonStyle(.plain)
@@ -138,7 +134,7 @@ private struct FavouriteCard: View {
                     Text(subtitle).font(.subheadline).foregroundStyle(.white.opacity(0.85))
                 }
                 Spacer()
-                Image(systemName: "arrow.right").font(.headline).foregroundStyle(.white)
+                Image(systemName: "arrow.right").font(.headline).foregroundStyle(Theme.onAccent)
                     .frame(width: 44, height: 44).background(Theme.taupe, in: Circle())
                     .accessibilityHidden(true)
             }
@@ -166,10 +162,10 @@ private struct CalmTile: View {
     var body: some View {
         VStack(spacing: 8) {
             RoundedRectangle(cornerRadius: 18, style: .continuous).fill(liked ? Theme.bark : Theme.taupe)
-                .overlay(Image(systemName: activity.symbol).font(.system(size: 34, weight: .regular)).foregroundStyle(.white))
+                .overlay(Image(systemName: activity.symbol).font(.system(size: 34, weight: .regular)).foregroundStyle(liked ? Theme.platinum : Theme.onAccent))
                 .overlay(alignment: .topTrailing) {
                     Button(action: like) {
-                        Image(systemName: liked ? "heart.fill" : "heart").font(.caption.weight(.bold)).foregroundStyle(.white)
+                        Image(systemName: liked ? "heart.fill" : "heart").font(.caption.weight(.bold)).foregroundStyle(liked ? Theme.platinum : Theme.onAccent)
                             .padding(7)
                     }
                     .buttonStyle(.plain)
@@ -183,47 +179,112 @@ private struct CalmTile: View {
     }
 }
 
-/// One tap to put an activity in the calendar: the next free slots that fit it.
+/// One tap to put an activity in the calendar, then the day around it so you see what's next to it.
 struct ScheduleSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     var activity: CalmingActivity
     @State private var done: DateInterval?
+    @State private var detent: PresentationDetent = .medium
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
-                Image(systemName: activity.symbol).font(.title).foregroundStyle(Theme.calmText)
+                Image(systemName: activity.symbol).font(.title2).foregroundStyle(Theme.onAccent)
+                    .frame(width: 48, height: 48).background(Theme.oliveLeaf, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 VStack(alignment: .leading) {
                     Text(activity.name).font(.doulaTitle(.title2)).foregroundStyle(Theme.ink)
                     Text("\(activity.minutes) min").foregroundStyle(Theme.muted)
                 }
             }
             if let done {
-                Label("Added to your calendar for \(done.start.short)", systemImage: "checkmark.circle.fill")
+                Label("Added for \(done.start.short)", systemImage: "checkmark.circle.fill")
                     .font(.headline).foregroundStyle(Theme.calmText)
-                DoulaButton(title: "Done") { dismiss() }
+                DayTimeline(day: done.start, highlight: done, events: dayEvents(done.start))
+                HStack {
+                    Button("Open in Calendar") {
+                        if let u = URL(string: "calshow:\(done.start.timeIntervalSinceReferenceDate)") { openURL(u) }
+                    }
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.pitchBlack)
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .background(Theme.rosyGranite.opacity(0.25), in: Capsule())
+                    Spacer()
+                    DoulaButton(title: "Done") { dismiss() }
+                }
             } else {
                 Text("Free moments that fit").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.muted)
                 let slots = model.freeSlots(minutes: activity.minutes)
                 if slots.isEmpty { Text("No free time in the next few days.").foregroundStyle(Theme.muted) }
                 ForEach(slots, id: \.start) { slot in
                     Button {
-                        Task { if await model.book(activity.name, at: slot) { done = slot } }
+                        Task {
+                            if await model.book(activity.name, at: slot) {
+                                withAnimation { done = slot; detent = .large }
+                            }
+                        }
                     } label: {
                         HStack {
                             Text("\(slot.start.short) – \(slot.end.time)").font(.headline).foregroundStyle(Theme.ink)
                             Spacer()
-                            Image(systemName: "plus.circle.fill").font(.title2).foregroundStyle(Theme.cocoa)
+                            Image(systemName: "plus.circle.fill").font(.title2).foregroundStyle(Theme.oliveLeaf)
                         }
                         .padding(14).background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
                     .buttonStyle(.plain)
                 }
             }
-            Spacer()
+            Spacer(minLength: 0)
         }
         .padding(24)
         .background(Theme.sand.ignoresSafeArea())
+        .presentationDetents([.medium, .large], selection: $detent)
+    }
+
+    private func dayEvents(_ d: Date) -> [CalEvent] {
+        let start = Calendar.current.startOfDay(for: d)
+        return model.calendar.events(from: start, to: start.addingTimeInterval(86400))
+    }
+}
+
+/// The day's calendar as a simple timeline, with the newly booked slot highlighted.
+struct DayTimeline: View {
+    var day: Date
+    var highlight: DateInterval
+    var events: [CalEvent]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(day.formatted(.dateTime.weekday(.wide).day().month(.wide))).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.muted)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: 6) {
+                        if events.isEmpty { Text("Nothing else that day.").foregroundStyle(Theme.muted) }
+                        ForEach(events) { e in
+                            let isNew = e.start == highlight.start && e.end == highlight.end
+                            HStack(alignment: .top, spacing: 12) {
+                                VStack(alignment: .trailing, spacing: 0) {
+                                    Text(e.start.time).font(.subheadline.monospacedDigit().weight(.semibold))
+                                    Text(e.end.time).font(.caption.monospacedDigit())
+                                }
+                                .foregroundStyle(Theme.muted).frame(width: 52, alignment: .trailing)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(e.title).font(.headline).foregroundStyle(isNew ? Theme.onAccent : Theme.ink)
+                                    if isNew { Text("Just added").font(.caption.weight(.semibold)).foregroundStyle(Theme.onAccent) }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(12)
+                                .background(isNew ? Theme.oliveLeaf : Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            }
+                            .id(e.id)
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                }
+                .onAppear {
+                    if let e = events.first(where: { $0.start == highlight.start }) { proxy.scrollTo(e.id, anchor: .center) }
+                }
+            }
+        }
     }
 }

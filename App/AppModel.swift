@@ -74,9 +74,9 @@ final class AppModel {
         var date: Date { switch self { case .stress(let m): m.event.start; case .calm(let m): m.event.start } }
     }
 
-    /// Questions still open from the last 7 days: stressful moments without an answer, downtime without a rating.
+    /// Questions still open from the last 5 days: stressful moments without an answer, downtime without a rating.
     var openCheckIns: [CheckIn] {
-        let since = now().addingTimeInterval(-7 * 86400)
+        let since = now().addingTimeInterval(-5 * 86400)
         let ratings = activityRatings
         let s = stressMoments.filter { $0.answer == nil && $0.event.start >= since }.map(CheckIn.stress)
         let c = calmHistory.filter { ratings[$0.id] == nil && $0.event.start >= since }.map(CheckIn.calm)
@@ -115,6 +115,8 @@ final class AppModel {
     private let embedder: TextEmbedder
     private let now: () -> Date
     private var pollTask: Task<Void, Never>?
+    /// The last generated sample bundle, used for demo graphs if Apple Health returns nothing.
+    private var lastSamples: SampleBundle?
 
     static let historyDays = 28
 
@@ -168,9 +170,12 @@ final class AppModel {
         let events = calendar.events(from: from, to: t.addingTimeInterval(14 * 86400))
         let groups = groupEvents(events, embedder: embedder)
 
-        let hr = (try? await health.heartRate(from: from, to: t)) ?? []
-        let steps = (try? await health.steps(from: from, to: t)) ?? []
-        let sleep = (try? await health.sleep(from: from, to: t)) ?? []
+        var hr = (try? await health.heartRate(from: from, to: t)) ?? []
+        var steps = (try? await health.steps(from: from, to: t)) ?? []
+        var sleep = (try? await health.sleep(from: from, to: t)) ?? []
+        // Demo: if Health returned nothing (access off or not yet written), use the generated sample data directly.
+        let usingSampleFallback = demoMode && hr.isEmpty && lastSamples != nil
+        if usingSampleFallback, let b = lastSamples { hr = b.heartRate; steps = b.steps; sleep = b.sleep }
 
         guard calendarID == calendar.demoCalendarID else { return }
         let past = events.filter { $0.start < t }
@@ -212,8 +217,10 @@ final class AppModel {
 
         trend.restingHR = (try? await health.restingTrend(days: Self.historyDays)) ?? []
         trend.hrv = (try? await health.hrv(from: from, to: t)) ?? []
+        if usingSampleFallback, let b = lastSamples { trend.restingHR = b.restingHR; trend.hrv = b.hrv }
         trend.sleepHours = sleepMinutesByNight(sleep).map { ($0.key, $0.value / 60) }.sorted { $0.0 < $1.0 }
         trend.latestSpO2 = try? await health.latestSpO2()
+        if usingSampleFallback, let b = lastSamples { trend.latestSpO2 = b.spo2.last?.1 }
 
         await absorbPendingSpikes()
     }
@@ -240,6 +247,7 @@ final class AppModel {
         let groups = groupEvents(events, embedder: embedder)
         let p = makeProfile(profile, events: events, groupOf: { groups[$0] })
         let bundle = generateSamples(events: events, profile: p, from: from, to: t, seed: 42)
+        lastSamples = bundle
         do {
             try await health.write(bundle, profile: profile, replacingHistory: true)
             confirmations = bundle.confirmations

@@ -7,7 +7,9 @@ enum Theme {
     static let platinum = Color(hex: 0xEAE9ED)
     static let pitchBlack = Color(hex: 0x18140D)
     static let rosyGranite = Color(hex: 0x959191)
-    static let oliveLeaf = Color(hex: 0x4F5317)
+    /// Accent green #8F9648: a fill only — content on it is Pitch Black (5.8:1); white would be 3.2:1.
+    static let oliveLeaf = Color(hex: 0x8F9648)
+    static let onAccent = pitchBlack
     static let olive = Color(hex: 0x7F8031)
 
     // Roles
@@ -16,8 +18,8 @@ enum Theme {
     static let ink = pitchBlack                   // text: 15.2:1 on platinum
     static let muted = Color(hex: 0x5C5858)       // darkened granite for secondary text: 5.8:1 (granite itself is 2.6:1)
     static let stone = rosyGranite                // tracks, dividers, quiet fills — never text
-    static let accent = oliveLeaf                 // buttons, tiles, selected tab: white on it 8.1:1
-    static let calmText = oliveLeaf               // 6.7:1 on platinum
+    static let accent = oliveLeaf                 // buttons, tiles, selected tab (Pitch Black content)
+    static let calmText = Color(hex: 0x5F6430)    // darker shade of the accent for text: 5.2:1 on platinum
     static let stressText = Color(hex: 0x7A3E26)  // rust, only for stress values
     static let onDarkSecondary = platinum.opacity(0.8)
     static let line = pitchBlack.opacity(0.10)

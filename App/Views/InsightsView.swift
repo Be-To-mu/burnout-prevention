@@ -16,6 +16,8 @@ struct InsightsView: View {
                     Text("Patterns from your last 4 weeks. These are associations, not diagnoses.")
                         .font(.subheadline).foregroundStyle(Theme.muted)
 
+                    CheckInsSection()
+
                     SectionTitle(text: "Health data")
                     Card {
                         Spark(title: "Resting heart rate", unit: "bpm", points: model.trend.restingHR, color: Theme.terracotta)
