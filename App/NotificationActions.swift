@@ -22,8 +22,8 @@ final class NotificationActions: NSObject, UNUserNotificationCenterDelegate {
         }
         center.setNotificationCategories([
             UNNotificationCategory(identifier: Category.checkIn, actions: [a("very", "Very stressful"), a("abit", "A bit"), a("notreally", "Not really")], intentIdentifiers: []),
-            UNNotificationCategory(identifier: Category.moveOwn, actions: [a("move", "Move it"), a("cant", "Can't move this"), a("keep", "Keep it")], intentIdentifiers: []),
-            UNNotificationCategory(identifier: Category.moveAsk, actions: [a("ask", "Ask to move", .foreground), a("cant", "Can't move this"), a("keep", "Keep it")], intentIdentifiers: []),
+            UNNotificationCategory(identifier: Category.moveOwn, actions: [a("review", "Review calendar move", .foreground), a("move", "Move it"), a("cant", "Can't move this"), a("keep", "Keep it")], intentIdentifiers: []),
+            UNNotificationCategory(identifier: Category.moveAsk, actions: [a("review", "Review calendar move", .foreground), a("ask", "Ask to move", .foreground), a("cant", "Can't move this"), a("keep", "Keep it")], intentIdentifiers: []),
             UNNotificationCategory(identifier: Category.fallback, actions: [a("addblocks", "Add prep + recovery"), a("dismiss", "Dismiss", .destructive)], intentIdentifiers: []),
             UNNotificationCategory(identifier: Category.downtime, actions: [a("book", "Book it"), a("dismiss", "Not now")], intentIdentifiers: []),
         ])
@@ -70,6 +70,10 @@ final class NotificationActions: NSObject, UNUserNotificationCenterDelegate {
             } catch {
                 await post(id: "error-\(id)", title: "Couldn't move it", body: error.localizedDescription)
             }
+        case "review":
+            // Open the app on the proposed move, with the day it would land on.
+            let plan = model.plan(afterEventID: info["source"] ?? info["eventID"])
+            if plan.move != nil { model.notificationSheet = .init(content: .proposal(plan)) }
         case "ask":
             guard let id = info["eventID"] else { return }
             cancelFallback(for: id)
@@ -104,7 +108,7 @@ final class NotificationActions: NSObject, UNUserNotificationCenterDelegate {
 
             switch category {
             case Category.moveOwn, Category.moveAsk, Category.fallback, Category.downtime:
-                let plan = model.plan(afterEventID: eventID, at: info.date("at"))
+                let plan = model.plan(afterEventID: info["source"] ?? eventID, at: info.date("at"))
                 if plan.move != nil || plan.downtime != nil {
                     model.notificationSheet = .init(content: .proposal(plan))
                 }
@@ -121,10 +125,12 @@ final class NotificationActions: NSObject, UNUserNotificationCenterDelegate {
         model.record(answer: answer, eventID: info["eventID"], observedHR: info["hr"].flatMap(Double.init))
         await model.refresh()
         guard answer != .notReally else { return }
-        let plan = model.plan(afterEventID: info["eventID"], at: info.date("at"))
+        // Proposals look forward from now (the answer may come days after the event).
+        let plan = model.plan(afterEventID: info["eventID"])
         guard let move = plan.move else { return await offerDowntime(model: model, prefix: nil) }
 
         var u: [String: String] = ["eventID": move.eventID, "title": move.title]
+        if let source = info["eventID"] { u["source"] = source }
         if let slot = move.slot { u["start"] = slot.start.iso; u["end"] = slot.end.iso }
         if let o = move.organizerEmail { u["organizer"] = o }
         let why = plan.explanation.map { $0 + " " } ?? ""

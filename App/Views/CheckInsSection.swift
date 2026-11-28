@@ -21,7 +21,7 @@ struct CheckInsSection: View {
                             detail: m.lift.map { "Heart rate +\(Int($0 * 100))% above your normal" },
                             choices: [("Very stressful", Theme.pitchBlack, Theme.platinum), ("A bit", Theme.oliveLeaf, Theme.onAccent),
                                       ("Not really", Theme.rosyGranite.opacity(0.25), Theme.pitchBlack)]) { i in
-                    Task { await model.answer(m, [Answer.very, .aBit, .notReally][i]) }
+                    Task { await NotificationActions.shared.handle(action: ["very", "abit", "notreally"][i], info: ["eventID": m.id]) }
                 }
             }
             if stress.count > 4 && !showAllStress { ShowMore(count: stress.count - 4) { showAllStress = true } }

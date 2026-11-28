@@ -69,9 +69,13 @@ struct NotificationCheckInView: View {
         Button {
             guard !answered else { return }
             answered = true
-            model.record(answer: answer, eventID: eventID, observedHR: observedHR)
             dismiss()
-            Task { await model.refresh() }
+            var info: [String: String] = [:]
+            if let eventID { info["eventID"] = eventID }
+            if let observedHR { info["hr"] = String(Int(observedHR)) }
+            let action = answer == .very ? "very" : answer == .aBit ? "abit" : "notreally"
+            // Records the answer, then pushes the "Protect your week" notification to reschedule the next one.
+            Task { await NotificationActions.shared.handle(action: action, info: info) }
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: "circle")

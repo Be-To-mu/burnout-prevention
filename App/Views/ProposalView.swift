@@ -24,6 +24,11 @@ struct ProposalView: View {
                             if let from = model.snapshot?.events.first(where: { $0.id == m.eventID })?.start {
                                 Text("\(from.short) → \(m.slot?.start.short ?? "next week")").foregroundStyle(Theme.plum)
                             }
+                            if let slot = m.slot {
+                                DayTimeline(day: slot.start, highlight: slot,
+                                            events: landingDay(slot, moving: m), highlightLabel: "Proposed")
+                                    .frame(maxHeight: 280)
+                            }
                             HStack {
                                 DoulaButton(title: m.mode == .own ? "Move it" : "Ask to move") { act(m.mode == .own ? "move" : "ask", info(m)) }
                                 DoulaButton(title: "Can't move this", prominent: false) { act("cant", info(m)) }
@@ -49,6 +54,15 @@ struct ProposalView: View {
             .doulaBackground()
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
         }
+    }
+
+    /// The day the event would land on, with the event shown in its proposed slot.
+    private func landingDay(_ slot: DateInterval, moving m: MoveProposal) -> [CalEvent] {
+        let start = Calendar.current.startOfDay(for: slot.start)
+        var day = model.calendar.events(from: start, to: start.addingTimeInterval(86400)).filter { $0.id != m.eventID }
+        day.append(CalEvent(id: "proposed-" + m.eventID, title: m.title, notes: "", start: slot.start, end: slot.end,
+                            organizerEmail: nil, organizerIsSelf: true, attendeeEmails: [], isOnline: false, calendarID: ""))
+        return day.sorted { $0.start < $1.start }
     }
 
     private func info(_ m: MoveProposal) -> [String: String] {

@@ -39,6 +39,28 @@ struct NotificationFlowTests {
         try model.calendar.resetDemo()
     }
 
+    /// Answer the multiple-choice question → a reschedule notification → "Review calendar move" opens the proposal.
+    @Test func answerPushesRescheduleAndReviewOpensProposal() async throws {
+        let (model, store, cal, ids, _) = try await makeWorld()
+        defer { try? store.removeCalendar(cal, commit: true) }
+        let actions = NotificationActions()
+        var sent: [UNNotificationRequest] = []
+        actions.model = model; actions.send = { sent.append($0) }; actions.cancel = { _ in }
+
+        await actions.handle(action: "abit", info: ["eventID": ids.demo])     // no "at": as if answered later in Insights
+        let move = try #require(sent.first { $0.identifier.hasPrefix("move-") })
+        #expect(move.content.categoryIdentifier == Category.moveOwn)
+        let info = move.content.userInfo as! [String: String]
+        #expect(info["source"] == ids.demo)
+        #expect(info["eventID"] == ids.walkthrough)
+
+        await actions.handle(action: "review", info: info)
+        guard case .proposal(let plan)? = model.notificationSheet?.content else { Issue.record("no proposal sheet"); return }
+        #expect(plan.move?.eventID == ids.walkthrough)
+        #expect(plan.move?.slot != nil)
+        try model.calendar.resetDemo()
+    }
+
     @Test func cantMoveGivesFallbackNowAndNotReallyStops() async throws {
         let (model, store, cal, ids, now) = try await makeWorld()
         defer { try? store.removeCalendar(cal, commit: true) }

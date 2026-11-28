@@ -364,7 +364,9 @@ final class AppModel {
         guard let snap = snapshot else { return Plan() }
         let recovery = recoveryForProposals
         let t = t ?? now()
-        let current = id.flatMap { id in snap.events.first { $0.id == id } } ?? currentEvent(at: t, events: snap.events)
+        // The event may be older than the snapshot window (or a demo event): look in the history too.
+        let current = id.flatMap { id in snap.events.first { $0.id == id } ?? pastMeetings.first { $0.id == id }?.event }
+            ?? currentEvent(at: t, events: snap.events)
         guard let current else {
             return Plan(downtime: proposeDowntime(at: t, events: snap.events, recovery: recovery))
         }

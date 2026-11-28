@@ -253,6 +253,7 @@ struct DayTimeline: View {
     var day: Date
     var highlight: DateInterval
     var events: [CalEvent]
+    var highlightLabel = "Just added"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -271,7 +272,7 @@ struct DayTimeline: View {
                                 .foregroundStyle(Theme.muted).frame(width: 52, alignment: .trailing)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(e.title).font(.headline).foregroundStyle(isNew ? Theme.onAccent : Theme.ink)
-                                    if isNew { Text("Just added").font(.caption.weight(.semibold)).foregroundStyle(Theme.onAccent) }
+                                    if isNew { Text(highlightLabel).font(.caption.weight(.semibold)).foregroundStyle(Theme.onAccent) }
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(12)
