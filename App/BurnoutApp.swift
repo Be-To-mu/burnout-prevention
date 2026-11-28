@@ -61,16 +61,23 @@ struct BurnoutApp: App {
                     Task {
                         _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge, .timeSensitive])
                         await model.requestPermissions()
-                        if model.demoMode { await model.loadSamples() } else { await model.refresh() }
+                        if model.demoMode { await model.loadSamples(preservingResponses: true) } else { await model.refresh() }
                     }
                 }
                 .environment(library)
             }
             .tint(Theme.bark)
             .environment(library)
-            .sheet(item: Binding(get: { model.openedProposal.map(ProposalSheetItem.init) },
-                                 set: { if $0 == nil { model.openedProposal = nil } })) { item in
-                ProposalView(plan: item.plan).environment(model)
+            .sheet(item: $model.notificationSheet) { item in
+                Group {
+                    switch item.content {
+                    case .checkIn(let eventID, let title, let observedHR):
+                        NotificationCheckInView(eventID: eventID, eventTitle: title, observedHR: observedHR)
+                    case .proposal(let plan):
+                        ProposalView(plan: plan)
+                    }
+                }
+                .environment(model)
             }
             .environment(model)
             .task {
@@ -92,7 +99,7 @@ struct BurnoutApp: App {
                 }
                 #endif
                 // Demo: fresh sample data on every launch.
-                if model.demoMode { await model.loadSamples() } else { await model.refresh() }
+                if model.demoMode { await model.loadSamples(preservingResponses: true) } else { await model.refresh() }
             }
             .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in
                 Task { await model.refresh() }
@@ -102,9 +109,4 @@ struct BurnoutApp: App {
             if phase == .active { model.startPolling(); Task { await model.refresh() } } else { model.stopPolling() }
         }
     }
-}
-
-struct ProposalSheetItem: Identifiable {
-    var plan: AppModel.Plan
-    var id: String { plan.move?.eventID ?? plan.current?.id ?? "proposal" }
 }
