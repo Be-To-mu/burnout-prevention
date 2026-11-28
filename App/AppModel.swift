@@ -94,6 +94,25 @@ final class AppModel {
         return (s + c).sorted { $0.date > $1.date }
     }
 
+    /// Demo only: two recent stressful events that always appear in Recent events and All past events.
+    private func demoMoments(answers: [String: Answer]) -> [StressMoment] {
+        let c = Calendar.current, today = c.startOfDay(for: now())
+        func at(_ days: Int, _ h: Int, minutes: Int) -> (Date, Date) {
+            let s = c.date(byAdding: DateComponents(day: -days, hour: h), to: today)!
+            return (s, s.addingTimeInterval(Double(minutes) * 60))
+        }
+        let samples: [(String, String, (Date, Date), Double)] = [
+            ("demo-quarterly-review", "Quarterly review with Jordan", at(1, 10, minutes: 60), 0.32),
+            ("demo-escalation-call", "Client escalation call", at(2, 16, minutes: 45), 0.27),
+        ]
+        return samples.map { id, title, time, lift in
+            StressMoment(event: CalEvent(id: id, title: title, notes: "Sample event for the demo.", start: time.0, end: time.1,
+                                         organizerEmail: "jordan@example.test", organizerIsSelf: false,
+                                         attendeeEmails: ["jordan@example.test"], isOnline: true, calendarID: "demo"),
+                         lift: lift, answer: answers[id])
+        }
+    }
+
     func rate(_ m: CalmMoment, helped: Bool) {
         var r = activityRatings; r[m.id] = helped; activityRatings = r
     }
@@ -230,6 +249,7 @@ final class AppModel {
         pastMeetings = past.filter { activity(for: $0) == nil }.map { e in
             StressMoment(event: e, lift: meanHeartRate(hr, in: e.interval).map { $0 / baseline.mean(at: e.start) - 1 }, answer: answers[e.id])
         }.sorted { $0.event.start > $1.event.start }
+        if demoMode { pastMeetings = (pastMeetings + demoMoments(answers: answers)).sorted { $0.event.start > $1.event.start } }
         stressMoments = pastMeetings.filter { ($0.lift ?? 0) >= 0.15 || $0.answer == .very || $0.answer == .aBit }
 
         trend.restingHR = (try? await health.restingTrend(days: Self.historyDays)) ?? []
