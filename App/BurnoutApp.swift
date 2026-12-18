@@ -1,4 +1,5 @@
 import BurnoutCore
+import BackgroundTasks
 import EventKit
 import SwiftUI
 import UIKit
@@ -32,6 +33,15 @@ struct BurnoutApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @State private var model: AppModel
 
+    private static let refreshID = (Bundle.main.bundleIdentifier ?? "com.health.doula") + ".refresh"
+
+    private func scheduleRefresh() {
+        guard onboarded else { return }
+        let request = BGAppRefreshTaskRequest(identifier: Self.refreshID)
+        request.earliestBeginDate = Date(timeIntervalSinceNow: 6 * 3600)
+        try? BGTaskScheduler.shared.submit(request)
+    }
+
     @State private var tab = "today"
     @State private var library = ActivityLibrary()
     @AppStorage("onboarded") private var onboarded = false
@@ -59,9 +69,9 @@ struct BurnoutApp: App {
                 OnboardingView {
                     onboarded = true
                     Task {
-                        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge, .timeSensitive])
-                        await model.requestPermissions()
-                        if model.demoMode { await model.loadSamples(preservingResponses: true) } else { await model.refresh() }
+                        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+                        model.startPolling()
+                        await model.refresh()
                     }
                 }
                 .environment(library)
@@ -71,8 +81,8 @@ struct BurnoutApp: App {
             .sheet(item: $model.notificationSheet) { item in
                 Group {
                     switch item.content {
-                    case .checkIn(let eventID, let title, let observedHR):
-                        NotificationCheckInView(eventID: eventID, eventTitle: title, observedHR: observedHR)
+                    case .checkIn(let eventID, let title, let observedHR, let at):
+                        NotificationCheckInView(eventID: eventID, eventTitle: title, observedHR: observedHR, observedAt: at)
                     case .proposal(let plan):
                         ProposalView(plan: plan)
                     }
@@ -88,9 +98,8 @@ struct BurnoutApp: App {
                 #endif
                 guard onboarded else { return }   // first run: onboarding asks once it's done
                 if !skipNotificationPrompt {
-                    _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge, .timeSensitive])
+                    _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
                 }
-                await model.requestPermissions()
                 #if DEBUG && targetEnvironment(simulator)
                 if let path = SimulatorDemo.tsvPath {
                     await SimulatorDemo.seed(model.calendar, path: path)
@@ -98,15 +107,25 @@ struct BurnoutApp: App {
                     return
                 }
                 #endif
-                // Demo: fresh sample data on every launch.
-                if model.demoMode { await model.loadSamples(preservingResponses: true) } else { await model.refresh() }
+                await model.refresh()
             }
             .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in
                 Task { await model.refresh() }
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { model.startPolling(); Task { await model.refresh() } } else { model.stopPolling() }
+            if phase == .active && onboarded {
+                model.startPolling()
+                Task { await model.refresh() }
+            } else {
+                model.stopPolling()
+                if phase == .background { scheduleRefresh() }
+            }
+        }
+        .backgroundTask(.appRefresh(Self.refreshID)) {
+            await scheduleRefresh()
+            guard await UIApplication.shared.isProtectedDataAvailable else { return }
+            await model.refresh()
         }
     }
 }

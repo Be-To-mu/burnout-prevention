@@ -11,6 +11,7 @@ import Foundation
 
 @Test func heavyDayAt240Minutes() {
     let evs = [ev("a", "Workshop", 9, 0, 12, 0), ev("b", "Review", 13, 0, 14, 0)]
+    #expect(!factors(for: evs[0], in: evs, groupOf: { _ in nil }, calendar: testCal).contains(.heavyDay))
     #expect(factors(for: evs[1], in: evs, groupOf: { _ in nil }, calendar: testCal).contains(.heavyDay))
 }
 

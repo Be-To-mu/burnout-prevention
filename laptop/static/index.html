@@ -19,8 +19,9 @@
     fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
     .buttons { display: flex; gap: .625rem; flex-wrap: wrap; }
     .row { display: flex; flex-wrap: wrap; align-items: center; gap: .625rem; margin-top: 1.5rem; }
+    .row[hidden] { display: none; }
     .row label { margin-right: .25rem; }
-    button, select {
+    button, select, .button {
       min-height: 2.75rem;
       padding: .5rem 1rem;
       font: inherit;
@@ -32,10 +33,25 @@
     }
     button { cursor: pointer; }
     button:hover { border-color: #19322b; }
-    button[data-action="spike"] { color: #fffef7; border-color: #19322b; background: #19322b; }
+    button[data-action="spike"], #confirm-move, #ask-organiser { color: #fffef7; border-color: #19322b; background: #19322b; }
+    .button { display: inline-flex; align-items: center; text-decoration: none; }
+    .button[hidden] { display: none; }
     button:disabled, select:disabled { opacity: .62; cursor: wait; }
     :focus-visible { outline: 3px solid #457365; outline-offset: 3px; }
     output { display: block; min-height: 1.5rem; margin-top: 1.5rem; }
+    dialog {
+      width: min(32rem, calc(100% - 2.5rem));
+      padding: 1.5rem;
+      border: 1px solid #b0bbb2;
+      border-radius: .65rem;
+      color: inherit;
+      background: #fffef7;
+    }
+    dialog::backdrop { background: rgb(25 50 43 / .28); }
+    dialog h2 { margin: 0; }
+    #move-event { margin: .5rem 0 0; font-weight: 600; overflow-wrap: anywhere; }
+    .move-details { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .5rem 1rem; margin: 1rem 0 1.5rem; }
+    .move-details dd { margin: 0; overflow-wrap: anywhere; }
     @media (max-width: 30rem) { main { margin-top: 2rem; } }
   </style>
 </head>
@@ -58,39 +74,106 @@
         <button type="button" data-action="load_samples">Load sample data</button>
         <button type="button" data-action="reset">Reset</button>
       </div>
+      <div class="row" id="calendar-controls" hidden>
+        <button type="button" data-action="review_calendar_move" aria-haspopup="dialog">Review calendar move</button>
+      </div>
     </fieldset>
     <output id="result" role="status"></output>
     <output id="last-push" role="status" hidden></output>
+    <p id="command-error" role="alert" hidden>Command failed. Check Doula settings on your iPhone and retry.</p>
   </main>
+  <dialog id="calendar-move" aria-labelledby="move-title">
+    <h2 id="move-title">Review calendar move</h2>
+    <p id="move-event"></p>
+    <dl class="move-details">
+      <dt>Calendar</dt><dd id="move-calendar"></dd>
+      <dt>Back-to-back with</dt><dd id="move-neighbour"></dd>
+      <dt>Current time</dt><dd id="move-current"></dd>
+      <dt>Proposed time</dt><dd id="move-proposed"></dd>
+    </dl>
+    <form method="dialog" class="buttons">
+      <button type="submit" autofocus>Cancel</button>
+      <button id="confirm-move" type="button">Move event</button>
+      <a id="ask-organiser" class="button" hidden>Ask organiser</a>
+    </form>
+  </dialog>
   <script>
     const controls = document.querySelector("#controls");
     const reading = document.querySelector("#reading");
     const profile = document.querySelector("#profile");
     const result = document.querySelector("#result");
     const lastPush = document.querySelector("#last-push");
+    const calendarControls = document.querySelector("#calendar-controls");
+    const moveDialog = document.querySelector("#calendar-move");
+    const confirmMove = document.querySelector("#confirm-move");
+    const askOrganiser = document.querySelector("#ask-organiser");
+    const query = new URLSearchParams(window.location.search);
+    const target = query.has("event") || query.has("start")
+      ? { title: query.get("event"), start: query.get("start") }
+      : null;
+    let proposalId;
 
     async function request(path, options) {
       const response = await fetch(path, options);
-      if (!response.ok) throw new Error(`Controller request failed (HTTP ${response.status}).`);
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw new Error(typeof error.detail === "string" ? error.detail : `Controller request failed (HTTP ${response.status}).`);
+      }
       return response.json();
     }
 
     async function refresh() {
-      const state = await request("/state", { cache: "no-store" });
+      const state = await request("/state?browser=true", { cache: "no-store" });
       reading.textContent = `${state.stress === "spike" ? "Spike" : "Calm"} · ${state.hr} bpm`;
       profile.value = state.profile;
+      calendarControls.hidden = !state.canReviewCalendarMove;
+      document.querySelector("#command-error").hidden = !state.failedCommand;
+    }
+
+    function reviewMove(proposal) {
+      const title = proposal.title || "Untitled event";
+      const formatter = new Intl.DateTimeFormat(undefined, {
+        weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+        timeZone: proposal.timeZone, timeZoneName: "short"
+      });
+      const proposedTime = formatter.formatRange(new Date(proposal.proposedStart), new Date(proposal.proposedEnd));
+      document.querySelector("#move-event").textContent = title;
+      document.querySelector("#move-calendar").textContent = proposal.calendarName || "Check on iPhone";
+      document.querySelector("#move-neighbour").textContent = proposal.neighbour || "Untitled event";
+      document.querySelector("#move-current").textContent = formatter.formatRange(new Date(proposal.start), new Date(proposal.end));
+      document.querySelector("#move-proposed").textContent = proposedTime;
+      proposalId = proposal.id;
+      const organiser = proposal.organiserEmail;
+      confirmMove.hidden = Boolean(organiser);
+      askOrganiser.hidden = !organiser;
+      if (organiser) {
+        const address = encodeURIComponent(organiser).replace("%40", "@");
+        const body = encodeURIComponent(`Could we move ${title} to ${proposedTime}?`);
+        askOrganiser.href = `mailto:${address}?subject=Reschedule%20meeting&body=${body}`;
+      }
+      moveDialog.showModal();
     }
 
     async function send(action) {
       controls.disabled = true;
-      result.textContent = "";
+      result.textContent = action === "review_calendar_move" ? "Checking your iPhone…"
+        : action.startsWith("confirm_calendar_move/") ? "Moving event…" : "";
       try {
-        const response = await request(`/control/${action}`, { method: "POST" });
+        const options = { method: "POST" };
+        if (action === "review_calendar_move" && target) {
+          options.headers = { "Content-Type": "application/json" };
+          options.body = JSON.stringify(target);
+        }
+        const response = await request(`/control/${action}`, options);
         if ("apnsStatus" in response) {
           lastPush.hidden = false;
+          if (response.fallback) result.textContent = "Open Doula to check in.";
           lastPush.textContent = response.apnsStatus == null
             ? response.message
             : `Last push · HTTP ${response.apnsStatus}`;
+        } else if ("proposal" in response) {
+          result.textContent = response.moved ? "Event moved in Calendar." : response.message ?? "";
+          if (response.proposal) reviewMove(response.proposal);
         } else {
           result.textContent = "Command queued.";
         }
@@ -106,8 +189,15 @@
       const button = event.target.closest("button[data-action]");
       if (button) send(button.dataset.action);
     });
+    confirmMove.addEventListener("click", () => {
+      moveDialog.close();
+      send(`confirm_calendar_move/${encodeURIComponent(proposalId)}`);
+    });
     profile.addEventListener("change", () => send(`profile/${encodeURIComponent(profile.value)}`));
     refresh().catch(error => { result.textContent = error.message; });
+    setInterval(() => {
+      if (!controls.disabled && !document.hidden && document.activeElement !== profile) refresh().catch(() => {});
+    }, 3000);
   </script>
 </body>
 </html>

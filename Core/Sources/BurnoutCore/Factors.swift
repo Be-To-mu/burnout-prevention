@@ -1,5 +1,7 @@
 import Foundation
 
+let backToBackGap: TimeInterval = 10 * 60
+
 private let stopWords: Set<String> = [
     "with", "from", "this", "that", "your", "about", "will", "have", "please", "join", "meeting", "call",
     "zoom", "teams", "google", "meet", "link", "agenda", "invite", "invitation", "calendar", "event",
@@ -33,7 +35,7 @@ func hourBand(_ d: Date, calendar: Calendar) -> String {
 /// Every stress factor that describes `e`. Downtime activities have none.
 public func factors(for e: CalEvent, in all: [CalEvent], groupOf: (String) -> Int?,
                     calendar: Calendar = .current) -> Set<Factor> {
-    guard activity(for: e) == nil else { return [] }
+    guard e.isAllDay != true, e.duration > 0, activity(for: e) == nil else { return [] }
     var f = Set<Factor>()
     if let g = groupOf(e.id) { f.insert(.group(g)) }
 
@@ -49,11 +51,11 @@ public func factors(for e: CalEvent, in all: [CalEvent], groupOf: (String) -> In
     if e.duration > 3600 { f.insert(.longMeeting) }
     if e.isOnline { f.insert(.online) }
 
-    let meetings = all.filter { $0.id != e.id && activity(for: $0) == nil }
-    if meetings.contains(where: { $0.end <= e.start && e.start.timeIntervalSince($0.end) <= 600 }) {
+    let meetings = all.filter { $0.id != e.id && $0.isAllDay != true && $0.duration > 0 && activity(for: $0) == nil }
+    if meetings.contains(where: { $0.end <= e.start && e.start.timeIntervalSince($0.end) <= backToBackGap }) {
         f.insert(.backToBack)
     }
-    let sameDay = (meetings + [e]).filter { calendar.isDate($0.start, inSameDayAs: e.start) }
+    let sameDay = (meetings + [e]).filter { $0.start <= e.start && calendar.isDate($0.start, inSameDayAs: e.start) }
     if sameDay.reduce(0, { $0 + $1.duration }) >= 240 * 60 { f.insert(.heavyDay) }
     return f
 }

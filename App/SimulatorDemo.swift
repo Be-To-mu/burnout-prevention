@@ -35,8 +35,8 @@ enum SimulatorDemo {
 
     /// Recreates the "Doula demo (Simulator)" calendar from the TSV and selects it.
     @MainActor static func seed(_ calendarStore: CalendarStore, path: String) async {
-        let store = EKEventStore()
-        guard (try? await store.requestFullAccessToEvents()) == true,
+        let store = calendarStore.simulatorStore
+        guard (try? await calendarStore.requestAccess()) == true,
               let text = try? String(contentsOfFile: path, encoding: .utf8),
               let source = store.sources.first(where: { $0.sourceType == .local }) else { return }
         for c in store.calendars(for: .event) where c.title == "Doula demo (Simulator)" { try? store.removeCalendar(c, commit: true) }
@@ -49,9 +49,9 @@ enum SimulatorDemo {
             guard c.count >= 7, let s = f.date(from: c[2]), let e = f.date(from: c[3]) else { continue }
             let ev = EKEvent(eventStore: store); ev.calendar = cal; ev.title = c[1]; ev.startDate = s; ev.endDate = e
             ev.notes = c[6].replacingOccurrences(of: "\\n", with: "\n")
-            try? store.save(ev, span: .thisEvent, commit: false)
+            do { try store.save(ev, span: .thisEvent, commit: false) } catch { store.reset(); return }
         }
-        try? store.commit()
+        do { try store.commit() } catch { store.reset(); return }
         calendarStore.demoCalendarID = cal.calendarIdentifier
     }
 }

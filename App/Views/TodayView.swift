@@ -7,6 +7,8 @@ struct TodayView: View {
     @Environment(ActivityLibrary.self) private var library
     @State private var showingCatalog = false
     @State private var showingProfile = false
+    @State private var showingCalendar = false
+    @State private var showingSettings = false
     @State private var scheduling: CalmingActivity?
 
     var body: some View {
@@ -16,21 +18,14 @@ struct TodayView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     header
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Your favourites").font(.title2.weight(.semibold)).foregroundStyle(Theme.ink)
-                        Text(favourites.isEmpty ? "Tap ♥ on anything below to keep it here." : "Things you love that calm you. Tap to make room for one.")
-                            .font(.subheadline).foregroundStyle(Theme.muted)
-                    }
-                    ForEach(favourites, id: \.activity.id) { item in
-                        FavouriteCard(item: item) { scheduling = item.activity }
-                    }
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("What calms you").font(.title2.weight(.semibold)).foregroundStyle(Theme.ink)
-                        if let best = list.first(where: { $0.source == .measured }) {
-                            Text("\(best.activity.name) brings you back fastest.").font(.subheadline).foregroundStyle(Theme.muted)
+                    today
+                    if !favourites.isEmpty {
+                        SectionTitle(text: "Your favourites")
+                        ForEach(favourites, id: \.activity.id) { item in
+                            FavouriteCard(item: item) { scheduling = item.activity }
                         }
                     }
+                    SectionTitle(text: "What calms you")
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(alignment: .top, spacing: 14) {
                             ForEach(list, id: \.activity.id) { item in
@@ -52,12 +47,19 @@ struct TodayView: View {
                     }
                     .padding(.horizontal, -20)
 
+                    let flagged = model.flaggedUpcoming
+                    if !flagged.isEmpty {
+                        SectionTitle(text: "This week")
+                        ForEach(flagged) { f in FlaggedRow(flagged: f) }
+                    }
                     history
                 }
                 .padding(20)
             }
             .doulaBackground()
             .refreshable { await model.refresh() }
+            .sheet(isPresented: $showingCalendar) { CalendarView(store: model.calendar) { Task { await model.refresh() } } }
+            .sheet(isPresented: $showingSettings) { SettingsView() }
             .sheet(isPresented: $showingCatalog) { ActivitiesView(isSheet: true) }
             .sheet(isPresented: $showingProfile) { ProfileView().presentationDragIndicator(.visible) }
             .sheet(item: $scheduling) { a in ScheduleSheet(activity: a) }
@@ -68,7 +70,47 @@ struct TodayView: View {
         HStack {
             Text("Doula").font(.brand).foregroundStyle(Theme.ink)
             Spacer()
+            RoundIcon(symbol: "calendar", label: "Calendar") { showingCalendar = true }
             RoundIcon(symbol: "person.fill", label: "Profile") { showingProfile = true }
+        }
+    }
+
+    @ViewBuilder private var today: some View {
+        Card {
+            HStack {
+                Text("Today").font(.headline).accessibilityAddTraits(.isHeader)
+                Spacer()
+                SampleDataBadge()
+            }
+            if let hr = model.currentHR {
+                let elevated = model.status != .calm
+                let state = model.hasRecentReading ? (elevated ? "Spike" : "Calm") : "Last reading"
+                Label("\(state) · \(Int(hr.rounded())) bpm", systemImage: "waveform.path.ecg")
+                    .font(.title3.weight(.semibold)).foregroundStyle(elevated ? Theme.stressText : Theme.calmText)
+                DisclosureGroup("Four-week trends") {
+                    Spark(title: "Resting heart rate", unit: "bpm", points: model.trend.restingHR, color: Theme.bark)
+                    Spark(title: "Heart rate variability", unit: "ms", points: model.trend.hrv, color: Theme.sage)
+                    Spark(title: "Sleep", unit: "h", points: model.trend.sleepHours, color: Theme.plum)
+                    if let oxygen = model.trend.latestSpO2 {
+                        Text("Blood oxygen \(Int(oxygen.rounded()))%").frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                if let d = model.proposedDowntime {
+                    DoulaButton(title: "Review \(d.activity.label.lowercased()) · \(d.slot.start.short)") {
+                        model.notificationSheet = .init(content: .proposal(.init(downtime: d,
+                            calendarID: model.calendar.demoCalendarID, calendarName: model.calendar.demoCalendarName)))
+                    }
+                }
+            } else if model.isWorking {
+                ProgressView()
+            } else if model.calendar.demoCalendarName == nil {
+                DoulaButton(title: "Choose demo calendar") { showingCalendar = true }
+            } else {
+                DoulaButton(title: "Load sample data") { Task { await model.loadSamples() } }
+            }
+            if let issue = model.permissionProblems.first(where: { $0 != CalendarStore.Failure.noDemoCalendar.localizedDescription }) ?? model.lastError {
+                Button(issue) { showingSettings = true }.foregroundStyle(Theme.stressText)
+            }
         }
     }
 
@@ -76,7 +118,6 @@ struct TodayView: View {
         let recent = model.calmHistory.prefix(6)
         VStack(alignment: .leading, spacing: 4) {
             Text("Calm over time").font(.title2.weight(.semibold)).foregroundStyle(Theme.ink)
-            Text("Recent downtime and how much it settled you.").font(.subheadline).foregroundStyle(Theme.muted)
         }
         Card {
             if recent.isEmpty { Text("Nothing yet — book something you love.").foregroundStyle(Theme.muted) }
@@ -151,7 +192,7 @@ private struct FavouriteCard: View {
     }
     private var subtitle: String {
         let length = "\(item.activity.minutes) min"
-        if let s = item.score { return "\(length) · settles you \(Int(s.drop * 100))%" }
+        if let s = item.score { return "\(length) · \(Int(s.drop * 100))% lower heart rate" }
         return item.source == .calendar ? "\(length) · found in your calendar" : length
     }
 }
@@ -190,54 +231,58 @@ struct ScheduleSheet: View {
     @State private var detent: PresentationDetent = .medium
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 12) {
-                Image(systemName: activity.symbol).font(.title2).foregroundStyle(Theme.onAccent)
-                    .frame(width: 48, height: 48).background(Theme.oliveLeaf, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                VStack(alignment: .leading) {
-                    Text(activity.name).font(.doulaTitle(.title2)).foregroundStyle(Theme.ink)
-                    Text("\(activity.minutes) min").foregroundStyle(Theme.muted)
-                }
-            }
-            if let done {
-                Label("Added for \(done.start.short)", systemImage: "checkmark.circle.fill")
-                    .font(.headline).foregroundStyle(Theme.calmText)
-                DayTimeline(day: done.start, highlight: done, events: dayEvents(done.start))
-                HStack {
-                    Button("Open in Calendar") {
-                        if let u = URL(string: "calshow:\(done.start.timeIntervalSinceReferenceDate)") { openURL(u) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(spacing: 12) {
+                    Image(systemName: activity.symbol).font(.title2).foregroundStyle(Theme.onAccent)
+                        .frame(width: 48, height: 48).background(Theme.oliveLeaf, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    VStack(alignment: .leading) {
+                        Text(activity.name).font(.doulaTitle(.title2)).foregroundStyle(Theme.ink)
+                        Text("\(activity.minutes) min").foregroundStyle(Theme.muted)
                     }
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.pitchBlack)
-                    .padding(.horizontal, 16).padding(.vertical, 10)
-                    .background(Theme.rosyGranite.opacity(0.25), in: Capsule())
-                    Spacer()
-                    DoulaButton(title: "Done") { dismiss() }
                 }
-            } else {
-                Text("Free moments that fit").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.muted)
-                let slots = model.freeSlots(minutes: activity.minutes)
-                if slots.isEmpty { Text("No free time in the next few days.").foregroundStyle(Theme.muted) }
-                ForEach(slots, id: \.start) { slot in
-                    Button {
-                        Task {
-                            if await model.book(activity.name, at: slot) {
-                                withAnimation { done = slot; detent = .large }
+                if let done {
+                    Label("Added for \(done.start.short)", systemImage: "checkmark.circle.fill")
+                        .font(.headline).foregroundStyle(Theme.calmText)
+                    DayTimeline(day: done.start, highlight: done, events: dayEvents(done.start))
+                    HStack {
+                        Button("Open in Calendar") {
+                            if let u = URL(string: "calshow:\(done.start.timeIntervalSinceReferenceDate)") { openURL(u) }
+                        }
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.pitchBlack)
+                        .padding(.horizontal, 16).padding(.vertical, 10)
+                        .background(Theme.rosyGranite.opacity(0.25), in: Capsule())
+                        Spacer()
+                        DoulaButton(title: "Done") { dismiss() }
+                    }
+                } else {
+                    let calendarID = model.calendar.demoCalendarID
+                    let name = model.calendar.demoCalendarName
+                    Label(name ?? "Choose a demo calendar", systemImage: "calendar").foregroundStyle(Theme.muted)
+                    let slots = name == nil ? [] : model.freeSlots(minutes: activity.minutes)
+                    if let error = model.lastError { Text(error).foregroundStyle(Theme.stressText) }
+                    if name != nil && slots.isEmpty { Text("No free time in the next few days.").foregroundStyle(Theme.muted) }
+                    ForEach(slots, id: \.start) { slot in
+                        Button {
+                            Task {
+                                if let calendarID, await model.book(activity.name, at: slot, calendarID: calendarID) {
+                                    withAnimation { done = slot; detent = .large }
+                                }
                             }
+                        } label: {
+                            HStack {
+                                Text("\(slot.start.short) – \(slot.end.time)").font(.headline).foregroundStyle(Theme.ink)
+                                Spacer()
+                                Image(systemName: "plus.circle.fill").font(.title2).foregroundStyle(Theme.oliveLeaf)
+                            }
+                            .padding(14).background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                         }
-                    } label: {
-                        HStack {
-                            Text("\(slot.start.short) – \(slot.end.time)").font(.headline).foregroundStyle(Theme.ink)
-                            Spacer()
-                            Image(systemName: "plus.circle.fill").font(.title2).foregroundStyle(Theme.oliveLeaf)
-                        }
-                        .padding(14).background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
             }
-            Spacer(minLength: 0)
+            .padding(24)
         }
-        .padding(24)
         .background(Theme.sand.ignoresSafeArea())
         .presentationDetents([.medium, .large], selection: $detent)
     }

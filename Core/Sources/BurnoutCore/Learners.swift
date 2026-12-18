@@ -15,7 +15,7 @@ public struct FactorScore: Codable, Sendable, Hashable {
 public func meanHeartRate(_ hr: [HRPoint], in iv: DateInterval) -> Double? { meanHR(hr, in: iv) }
 
 func meanHR(_ hr: [HRPoint], in iv: DateInterval) -> Double? {
-    let xs = hr.filter { iv.contains($0.date) }.map(\.bpm)
+    let xs = hr.filter { iv.start <= $0.date && $0.date < iv.end && $0.bpm.isFinite && $0.bpm > 0 }.map(\.bpm)
     return xs.isEmpty ? nil : xs.reduce(0, +) / Double(xs.count)
 }
 
@@ -44,13 +44,22 @@ func ridge(_ X: [[Double]], _ y: [Double], lambda: Double) -> [Double] {
 
 /// Which factors go with stress: heart rate (ridge regression over all factors) plus the person's answers.
 public func learnFactors(events: [CalEvent], factorsOf: (CalEvent) -> Set<Factor>, hr: [HRPoint],
-                         baseline: Baseline, confirmations: [Confirmation], calendar: Calendar = .current) -> [FactorScore] {
+                         baseline: Baseline, confirmations: [Confirmation], hrv: [(Date, Double)] = [],
+                         calendar: Calendar = .current) -> [FactorScore] {
+    // Lower-than-usual daily HRV can support an elevated reading, never create one on its own.
+    let days = Dictionary(grouping: hrv.filter { $0.1 > 0 && $0.1.isFinite }) { calendar.startOfDay(for: $0.0) }
+        .mapValues { $0.map(\.1).reduce(0, +) / Double($0.count) }
+    let typical = days.count >= 3 ? days.values.sorted()[days.count / 2] : 0
+    var supported: [Factor: Int] = [:]
     let answers = Dictionary(confirmations.map { ($0.eventID, $0.answer) }, uniquingKeysWith: { _, b in b })
     var rows: [(Set<Factor>, Double?, Answer?)] = []
     for e in events where activity(for: e) == nil {
         let fs = factorsOf(e); guard !fs.isEmpty else { continue }
         let lift = meanHR(hr, in: e.interval).map { $0 / baseline.mean(at: e.start, calendar: calendar) - 1 }
         if lift == nil && answers[e.id] == nil { continue }
+        if let value = days[calendar.startOfDay(for: e.start)], value < typical * 0.9, (lift ?? 0) > 0 {
+            for f in fs { supported[f, default: 0] += 1 }
+        }
         rows.append((fs, lift, answers[e.id]))
     }
     var counts: [Factor: Int] = [:]
@@ -79,7 +88,8 @@ public func learnFactors(events: [CalEvent], factorsOf: (CalEvent) -> Set<Factor
         let coef = beta.isEmpty ? 0 : beta[columnOf[f]!]
         let samples = rs.count
         let isStressor = samples >= 3 && (coef >= 0.10 || (share ?? 0) >= 0.6)
-        let strength = 0.6 * max(0, coef) / maxBeta + 0.4 * (share ?? 0)
+        let support = Double(supported[f, default: 0]) / Double(samples)
+        let strength = 0.6 * max(0, coef) / maxBeta * (1 + 0.1 * support) + 0.4 * (share ?? 0)
         return FactorScore(factor: f, lift: lifts.isEmpty ? 0 : lifts.reduce(0, +) / Double(lifts.count),
                            coefficient: coef, confirmedShare: share, confirmedCount: very,
                            answeredCount: answered.count, samples: samples, isStressor: isStressor, strength: strength)
@@ -105,6 +115,9 @@ public struct RecoveryScore: Codable, Sendable, Hashable {
     public var drop: Double              // relative HR drop vs the hour before
     public var samples: Int
     public var sleepBonusMinutes: Double // that night's sleep vs average
+
+    /// One extra hour of sleep adds one percentage point, bounded to keep HR the primary signal.
+    public var rank: Double { drop + min(120, max(-120, sleepBonusMinutes)) / 6000 }
 }
 
 /// Ranks downtime activities by how much they bring heart rate down, best first; needs ≥ 3 samples.
@@ -124,7 +137,7 @@ public func learnRecovery(events: [CalEvent], hr: [HRPoint], sleep: [SleepSegmen
         let b = bonus[a] ?? []
         return RecoveryScore(activity: a, drop: xs.reduce(0, +) / Double(xs.count), samples: xs.count,
                              sleepBonusMinutes: b.isEmpty ? 0 : b.reduce(0, +) / Double(b.count))
-    }.sorted { $0.drop > $1.drop }
+    }.sorted { $0.rank != $1.rank ? $0.rank > $1.rank : $0.activity.rawValue < $1.activity.rawValue }
 }
 
 public enum SleepStage: String, Codable, Sendable { case core, deep, rem, awake }

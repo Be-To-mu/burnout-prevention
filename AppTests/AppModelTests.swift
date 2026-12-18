@@ -24,6 +24,37 @@ actor FakeHealth: HealthSource {
 @MainActor
 @Suite(.serialized)
 struct AppModelTests {
+    @Test func liveReadingsDeduplicatePushAndPollingAndPreserveCalm() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let health = FakeHealth()
+        let model = AppModel(health: health, defaults: UserDefaults(suiteName: UUID().uuidString)!,
+                             groupFileURL: { directory.appendingPathComponent($0) }, now: { now })
+        let pending = directory.appendingPathComponent("pending.json")
+        let spike = LaptopState(stress: "spike", hr: 104, profile: .walker, at: now - 1200, reading: true, commands: [])
+        PendingStore.appendSpike(eventID: "a", at: spike.at, hr: 104, profile: .walker, url: pending)
+        await model.receive(spike)
+        await model.receive(spike)
+        let initial = await health.bundle.heartRate
+        #expect(initial.count == 10)
+        #expect(initial.last?.date == spike.at)
+        var next = spike
+        next.at = now - 300
+        await model.receive(next)
+        #expect(await health.bundle.heartRate.count == 20)
+        let calm = LaptopState(stress: "calm", hr: 68, profile: .walker, at: now - 60, reading: true, commands: [])
+        await model.receive(calm)
+        #expect(model.status == .calm)
+        #expect(model.currentHR == 68)
+        #expect(await health.bundle.heartRate.last == HRPoint(date: calm.at, bpm: 68))
+        #expect(PendingStore.read(url: pending).isEmpty)
+        await model.reset()
+        await model.receive(calm)
+        #expect(await health.bundle.heartRate.isEmpty)
+    }
+
     /// Four weeks shaped like the demo calendar: back-to-back prep → demo pairs, other meetings, movies and walks.
     /// Attendees can't be set through EventKit, so this uses the movie-person profile (hidden cause: back-to-back).
     @Test func loadSamplesLearnsAndPlansMove() async throws {
@@ -86,8 +117,15 @@ struct AppModelTests {
                              snapshot: SnapshotStore.read(from: groupFile, now: now))
         #expect(pushed?.title == "Client demo – rehearsal looked stressful. Was it?")
 
+        model.rate(try #require(model.calmHistory.first), helped: true)
         await model.reset()
         #expect(model.confirmations.isEmpty)
+        #expect(model.activityRatings.isEmpty)
+        #expect(model.trend == AppModel.Trend())
+        #expect(model.stressSeries.isEmpty)
+        #expect(model.snapshot?.recovery.isEmpty == true)
+        #expect(model.openCheckIns.isEmpty)
+        #expect(model.currentHR == nil)
     }
 }
 #endif

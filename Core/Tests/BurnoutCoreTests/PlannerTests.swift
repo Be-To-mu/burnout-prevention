@@ -86,7 +86,7 @@ private func week() -> [CalEvent] {
 @Test func explanationNamesFactorNotTitle() {
     let evs = week()
     let s = explanation(for: evs[0], factorsOf: fOf(evs), scores: [score(.person(jan))])!
-    #expect(s == "It's not Client demo itself, it's meetings with jan@acme.com: +28% heart rate across 6 meetings. You called 4 of 5 very stressful.")
+    #expect(s == "A pattern in meetings with jan@acme.com: +28% heart rate across 6 meetings. You called 4 of 5 very stressful.")
 }
 
 @Test func sameDayPrefersTheBackToBackOne() {
@@ -118,4 +118,22 @@ private func adjacentWeek() -> [CalEvent] {
     evs.append(ev("nm", "Standup", 9, 0, 9, 30, day: 7))   // next Monday 09:00–09:30
     let p = moveProposal(for: evs[2], sharing: .person(jan), events: evs, factorsOf: fOf(evs), calendar: testCal)
     #expect(p.slot?.start == at(7, 9, 45))                  // not 09:30, which would be back-to-back again
+}
+
+@Test func moveProtectsExistingDowntime() {
+    let events = week() + [ev("walk", "Walk", 9, 0, 9, 30, day: 7)]
+    let p = moveProposal(for: events[1], sharing: .person(jan), events: events, factorsOf: fOf(events), calendar: testCal)
+    #expect(p.slot?.start == at(7, 9, 45))
+}
+
+@Test func neighboursOnlyStayForAnActualMove() {
+    let flagged = Array(adjacentWeek().suffix(2)) + [ev("fri3", "Third", 15, 0, 16, 0, day: 4, attendees: [jan])]
+    let plan = planWeek(flagged: flagged.map { ($0, .person(jan)) }, events: flagged, factorsOf: fOf(flagged), calendar: testCal)
+    guard case .move(let p)? = plan["fri2"] else { Issue.record("middle meeting must move"); return }
+    #expect(p.slot != nil)
+    let full = flagged + (7...11).map { ev("full\($0)", "Offsite", 9, 0, 17, 0, day: $0) }
+    let noRoom = planWeek(flagged: flagged.map { ($0, .person(jan)) }, events: full, factorsOf: fOf(full), calendar: testCal)
+    for f in flagged {
+        if case .staysBecauseNeighbourMoves = noRoom[f.id] { Issue.record("no meetings can move") }
+    }
 }

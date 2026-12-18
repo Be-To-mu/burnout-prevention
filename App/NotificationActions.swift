@@ -23,6 +23,7 @@ final class NotificationActions: NSObject, UNUserNotificationCenterDelegate {
         center.setNotificationCategories([
             UNNotificationCategory(identifier: Category.checkIn, actions: [a("very", "Very stressful"), a("abit", "A bit"), a("notreally", "Not really")], intentIdentifiers: []),
             UNNotificationCategory(identifier: Category.moveOwn, actions: [a("review", "Review calendar move", .foreground), a("move", "Move it"), a("cant", "Can't move this"), a("keep", "Keep it")], intentIdentifiers: []),
+            UNNotificationCategory(identifier: Category.noSlot, actions: [a("cant", "Can't move this"), a("keep", "Keep it")], intentIdentifiers: []),
             UNNotificationCategory(identifier: Category.moveAsk, actions: [a("review", "Review calendar move", .foreground), a("ask", "Ask to move", .foreground), a("cant", "Can't move this"), a("keep", "Keep it")], intentIdentifiers: []),
             UNNotificationCategory(identifier: Category.fallback, actions: [a("addblocks", "Add prep + recovery"), a("dismiss", "Dismiss", .destructive)], intentIdentifiers: []),
             UNNotificationCategory(identifier: Category.downtime, actions: [a("book", "Book it"), a("dismiss", "Not now")], intentIdentifiers: []),
@@ -32,7 +33,9 @@ final class NotificationActions: NSObject, UNUserNotificationCenterDelegate {
 
     // Show banners while the app is open too (the demo often has it on screen).
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async
-        -> UNNotificationPresentationOptions { [.banner, .list, .sound] }
+        -> UNNotificationPresentationOptions {
+        notification.request.content.interruptionLevel == .passive ? [.list] : [.banner, .list, .sound]
+    }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
                                             didReceive response: UNNotificationResponse,
@@ -57,27 +60,38 @@ final class NotificationActions: NSObject, UNUserNotificationCenterDelegate {
         guard let model else { return }
         if action == UNNotificationDefaultActionIdentifier && passive { return }
         if model.snapshot == nil { await model.refresh() }
+        if let profile = info["profile"], profile != model.profile.rawValue {
+            await post(id: "profile-changed", title: "Sample profile changed", body: "Open Doula to review the active profile.")
+            return
+        }
+        if let calendarID = info["calendarID"], calendarID != model.calendar.demoCalendarID {
+            await post(id: "calendar-changed", title: "Calendar changed", body: "Open Doula to review the selected calendar.")
+            return
+        }
         switch action {
         case "very", "abit", "notreally":
             await answered(Answer(action: action), info: info, model: model)
         case "move":
-            guard let id = info["eventID"], let slot = info.slot else { return }
-            cancelFallback(for: id)
+            guard let id = info["eventID"], let original = info.original, let slot = info.slot,
+                  let calendarID = info["calendarID"] else { return }
             do {
-                try model.calendar.move(eventID: id, to: slot)
+                try model.calendar.moveConfirmed(eventID: id, original: original, to: slot,
+                                                 calendarID: calendarID, at: model.currentTime)
+                cancelFallback(for: id)
                 await model.refresh()
-                await offerDowntime(model: model, prefix: "Moved \(info["title"] ?? "it") to \(slot.start.short).")
+                await offerDowntime(model: model, prefix: "Moved \(original.title) to \(slot.start.short).")
             } catch {
                 await post(id: "error-\(id)", title: "Couldn't move it", body: error.localizedDescription)
             }
         case "review":
-            // Open the app on the proposed move, with the day it would land on.
-            let plan = model.plan(afterEventID: info["source"] ?? info["eventID"])
-            if plan.move != nil { model.notificationSheet = .init(content: .proposal(plan)) }
+            await review(category: category.isEmpty ? Category.moveOwn : category, info: info, model: model)
         case "ask":
             guard let id = info["eventID"] else { return }
-            cancelFallback(for: id)
-            if let url = mailURL(info) { await UIApplication.shared.open(url) }
+            if let url = mailURL(info), await UIApplication.shared.open(url) {
+                cancelFallback(for: id)
+            } else {
+                await post(id: "mail-error", title: "Couldn't open email", body: "Contact the organiser to request a change.")
+            }
         case "cant":
             guard let id = info["eventID"] else { return }
             cancelFallback(for: id)
@@ -86,58 +100,114 @@ final class NotificationActions: NSObject, UNUserNotificationCenterDelegate {
             guard let id = info["eventID"] else { return }
             cancelFallback(for: id)
             await scheduleHeadsUp(eventID: id, model: model)
-        case "addblocks":
-            if let p = info.interval("prep") { _ = try? model.calendar.create(title: "Prep: \(info["title"] ?? "")", slot: p) }
-            if let r = info.interval("recover") { _ = try? model.calendar.create(title: "Recover after \(info["title"] ?? "")", slot: r) }
-            await model.refresh()
-        case "book":
-            if let slot = info.slot, let a = info["activity"].flatMap(Activity.init(rawValue:)) {
-                _ = try? model.calendar.create(title: a.label, slot: slot)
+        case "addblocks", "book":
+            guard let calendarID = info["calendarID"] else { return }
+            do {
+                var blocks: [(String, DateInterval)] = []
+                var event: CalEvent?
+                if action == "addblocks" {
+                    guard let e = matchingEvent(info, model: model), let f = matchingFallback(info, event: e, model: model) else {
+                        throw CalendarStore.Failure.eventChanged
+                    }
+                    event = e
+                    if let p = f.prep { blocks.append(("Prep: \(e.title)", p)) }
+                    if let r = f.recover { blocks.append(("Recover after \(e.title)", r)) }
+                } else if let slot = info.slot, let a = info["activity"].flatMap(Activity.init(rawValue:)) {
+                    blocks = [(a.label, slot)]
+                }
+                try model.calendar.bookConfirmed(blocks, calendarID: calendarID, at: model.currentTime, around: event)
+                if let event { cancelFallback(for: event.id) }
                 await model.refresh()
+                await post(id: "booked", title: "Added to Calendar", body: blocks.map { $0.0 }.joined(separator: ", "))
+            } catch {
+                await post(id: "booking-error", title: "Couldn't book this time", body: error.localizedDescription)
             }
         case UNNotificationDefaultActionIdentifier:
-            let eventID = info["eventID"]
+            var eventID = info["eventID"]
+            if category.isEmpty, eventID == nil, let observedAt = info.date("at") {
+                eventID = currentEvent(at: observedAt, events: model.snapshot?.events ?? [])?.id
+            }
             let kind = info["kind"].flatMap(PushPayload.Kind.init(rawValue:))
             if category == Category.checkIn || (category.isEmpty && (kind == .spike || kind == .endEvent)) {
                 let title = model.snapshot?.events.first { $0.id == eventID }?.title
                 model.notificationSheet = .init(content: .checkIn(
-                    eventID: eventID, title: title, observedHR: info["hr"].flatMap(Double.init)
+                    eventID: eventID, title: title, observedHR: info["hr"].flatMap(Double.init), at: info.date("at")
                 ))
                 return
             }
 
-            switch category {
-            case Category.moveOwn, Category.moveAsk, Category.fallback, Category.downtime:
-                let plan = model.plan(afterEventID: info["source"] ?? eventID, at: info.date("at"))
-                if plan.move != nil || plan.downtime != nil {
-                    model.notificationSheet = .init(content: .proposal(plan))
-                }
-            default:
-                break
-            }
+            await review(category: category, info: info, model: model)
         default:
             break
         }
     }
 
+    private func matchingEvent(_ info: [String: String], model: AppModel) -> CalEvent? {
+        guard let original = info.original, let event = model.snapshot?.events.first(where: { $0.id == info["eventID"] }),
+              event.title == original.title, event.start == original.start, event.end == original.end,
+              event.calendarID == info["calendarID"] else { return nil }
+        return event
+    }
+
+    private func matchingFallback(_ info: [String: String], event: CalEvent, model: AppModel) -> FallbackProposal? {
+        let f = proposeFallback(for: event, events: model.snapshot?.events ?? [])
+        guard f.prep == info.interval("prep"), f.recover == info.interval("recover") else { return nil }
+        return f
+    }
+
+    private func review(category: String, info: [String: String], model: AppModel) async {
+        guard let calendarID = info["calendarID"] else { return }
+        var plan = AppModel.Plan(calendarID: calendarID, calendarName: model.calendar.demoCalendarName)
+        switch category {
+        case Category.fallback:
+            if let event = matchingEvent(info, model: model) {
+                plan.target = event
+                plan.fallback = matchingFallback(info, event: event, model: model)
+            }
+        case Category.downtime:
+            if let activity = info["activity"].flatMap(Activity.init(rawValue:)), let slot = info.slot {
+                plan.downtime = DowntimeProposal(activity: activity, slot: slot)
+            }
+        case Category.moveOwn, Category.moveAsk, Category.noSlot:
+            let source = model.plan(afterEventID: info["source"])
+            if let event = matchingEvent(info, model: model), source.move?.eventID == event.id, source.move?.slot == info.slot {
+                plan = source
+            }
+        default:
+            return
+        }
+        if plan.move == nil && plan.fallback == nil && plan.downtime == nil {
+            await post(id: "stale", title: "Calendar changed", body: "Review the latest options in Doula.")
+        } else {
+            model.notificationSheet = .init(content: .proposal(plan))
+        }
+    }
+
     /// After the check-in: learn from the answer, then (unless "not really") always try to move first.
     private func answered(_ answer: Answer, info: [String: String], model: AppModel) async {
-        model.record(answer: answer, eventID: info["eventID"], observedHR: info["hr"].flatMap(Double.init))
+        let eventID = info["eventID"]
+        if let eventID { cancel("checkin-\(eventID)") }
+        model.record(answer: answer, eventID: eventID, observedHR: info["hr"].flatMap(Double.init), at: info.date("at"))
         await model.refresh()
         guard answer != .notReally else { return }
-        // Proposals look forward from now (the answer may come days after the event).
-        let plan = model.plan(afterEventID: info["eventID"])
-        guard let move = plan.move else { return await offerDowntime(model: model, prefix: nil) }
-
-        var u: [String: String] = ["eventID": move.eventID, "title": move.title]
-        if let source = info["eventID"] { u["source"] = source }
+        // Never attach a context-free or deleted meeting to an unrelated event at answer time.
+        guard let eventID else { return await offerDowntime(model: model, prefix: nil) }
+        let plan = model.plan(afterEventID: eventID)
+        guard let move = plan.move, let event = plan.target, let calendar = plan.calendarName else {
+            return await offerDowntime(model: model, prefix: nil)
+        }
+        var u = event.actionInfo
+        u["source"] = eventID
         if let slot = move.slot { u["start"] = slot.start.iso; u["end"] = slot.end.iso }
         if let o = move.organizerEmail { u["organizer"] = o }
-        let why = plan.explanation.map { $0 + " " } ?? ""
-        let ask = move.slot.map { "Move \"\(move.title)\" (\(eventStart(move.eventID, model)?.short ?? "")) to \($0.start.short)?" }
-            ?? "Can \"\(move.title)\" move to next week?"
-        await post(id: "move-\(move.eventID)", title: "Protect your week", body: why + ask,
-                   category: move.mode == .own ? Category.moveOwn : Category.moveAsk, info: u)
+        let why = plan.explanation ?? ""
+        let ask = move.slot.map { "Move “\(move.title)” from \(event.start.short)–\(event.end.time) to \($0.start.short)–\($0.end.time)?" }
+            ?? "No free time next week for “\(move.title)”."
+        let category = move.mode == .ask
+            ? (move.organizerEmail == nil ? Category.noSlot : Category.moveAsk)
+            : (move.slot == nil ? Category.noSlot : Category.moveOwn)
+        await post(id: "move-\(move.eventID)", title: "Protect your week", body: "\(ask) · \(calendar)\n\(why)",
+                   category: category, info: u)
         await scheduleFallbackTimeout(eventID: move.eventID, model: model)
     }
 
@@ -147,11 +217,13 @@ final class NotificationActions: NSObject, UNUserNotificationCenterDelegate {
         guard let snap = model.snapshot, let e = snap.events.first(where: { $0.id == eventID }) else { return nil }
         let f = proposeFallback(for: e, events: snap.events)
         guard f.prep != nil || f.recover != nil else { return nil }
-        var u = ["eventID": e.id, "title": e.title]
+        guard let calendar = model.calendar.demoCalendarName, e.calendarID == model.calendar.demoCalendarID else { return nil }
+        var u = e.actionInfo
         if let p = f.prep { u["prepStart"] = p.start.iso; u["prepEnd"] = p.end.iso }
         if let r = f.recover { u["recoverStart"] = r.start.iso; u["recoverEnd"] = r.end.iso }
-        let parts = [f.prep.map { "15 min to prepare at \($0.start.time)" }, f.recover.map { "20 min to recover at \($0.start.time)" }].compactMap { $0 }
-        return ("Keep \(e.title), protect around it", "Block \(parts.joined(separator: " and "))?", u)
+        let parts = [f.prep.map { "15 min to prepare at \($0.start.short)–\($0.end.time)" },
+                     f.recover.map { "20 min to recover at \($0.start.short)–\($0.end.time)" }].compactMap { $0 }
+        return ("Keep \(e.title), protect around it", "Block \(parts.joined(separator: " and "))? · \(calendar)", u)
     }
 
     private func postFallback(eventID: String, model: AppModel) async {
@@ -168,6 +240,7 @@ final class NotificationActions: NSObject, UNUserNotificationCenterDelegate {
 
     private func cancelFallback(for eventID: String) {
         cancel("fallback-\(eventID)")
+        cancel("headsup-\(eventID)")
     }
 
     /// A kept stressor gets a heads-up at 19:00 the evening before, offering prep + recovery.
@@ -176,19 +249,20 @@ final class NotificationActions: NSObject, UNUserNotificationCenterDelegate {
               let (_, body, u) = fallbackContent(eventID: eventID, model: model) else { return }
         let c = Calendar.current
         guard let eve = c.date(byAdding: .day, value: -1, to: c.date(bySettingHour: 19, minute: 0, second: 0, of: e.start)!),
-              eve > Date() else { return }
+              eve > model.currentTime else { return }
         let trigger = UNCalendarNotificationTrigger(dateMatching: c.dateComponents([.year, .month, .day, .hour, .minute], from: eve), repeats: false)
         await post(id: "headsup-\(eventID)", title: "Tomorrow: \(e.title)", body: body, category: Category.fallback, info: u, trigger: trigger)
     }
 
     private func offerDowntime(model: AppModel, prefix: String?) async {
-        guard let d = model.plan(afterEventID: nil).downtime else {
+        guard let d = model.proposedDowntime, let calendarID = model.calendar.demoCalendarID,
+              let calendar = model.calendar.demoCalendarName else {
             if let prefix { await post(id: "done", title: prefix, body: "") }
             return
         }
-        let body = "\(d.activity.label) helps you recover most. Book \(d.activity.label.lowercased()) \(d.slot.start.short)–\(d.slot.end.time)?"
+        let body = "Book \(d.activity.label) \(d.slot.start.short)–\(d.slot.end.time)? · \(calendar)"
         await post(id: "downtime", title: prefix ?? "Time to recover", body: body, category: Category.downtime,
-                   info: ["activity": d.activity.rawValue, "start": d.slot.start.iso, "end": d.slot.end.iso])
+                   info: ["calendarID": calendarID, "activity": d.activity.rawValue, "start": d.slot.start.iso, "end": d.slot.end.iso])
     }
 
     // MARK: Helpers
@@ -200,8 +274,6 @@ final class NotificationActions: NSObject, UNUserNotificationCenterDelegate {
         c.sound = .default; c.interruptionLevel = .timeSensitive
         send(UNNotificationRequest(identifier: id, content: c, trigger: trigger))
     }
-
-    private func eventStart(_ id: String, _ model: AppModel) -> Date? { model.snapshot?.events.first { $0.id == id }?.start }
 
     private func mailURL(_ info: [String: String]) -> URL? {
         guard let to = info["organizer"] else { return nil }
@@ -225,7 +297,17 @@ extension Date {
     var time: String { formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)) }
 }
 
+extension CalEvent {
+    var actionInfo: [String: String] {
+        ["eventID": id, "title": title, "calendarID": calendarID, "originalStart": start.iso, "originalEnd": end.iso]
+    }
+}
+
 extension Dictionary where Key == String, Value == String {
+    var original: CalendarStore.Draft.Details? {
+        guard let title = self["title"], let interval = interval("original") else { return nil }
+        return .init(title: title, start: interval.start, end: interval.end)
+    }
     func date(_ key: String) -> Date? { self[key].flatMap { ISO8601DateFormatter().date(from: $0) } }
     var slot: DateInterval? { interval("") }
     /// "start"/"end", or "<prefix>Start"/"<prefix>End".

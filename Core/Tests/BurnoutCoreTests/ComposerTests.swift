@@ -55,3 +55,35 @@ private let demo = ev("d", "Client demo", 10, 0, 11, 0)
     #expect(p?.kind == .endEvent); #expect(p?.hr == 104); #expect(p?.profile == .moviePerson)
     #expect(PushPayload(userInfo: ["aps": [:]]) == nil)
 }
+
+@Test func normalModeChecksInTwoMinutesAfterMeeting() throws {
+    let p = PushPayload(kind: .spike, hr: 104, at: at(0, 10, 20), profile: .moviePerson)
+    var s = snap([demo])
+    #expect(scheduledCheckIn(for: p, snapshot: s, now: p.at) == nil)
+    s.demoMode = false
+    let (date, note) = try #require(scheduledCheckIn(for: p, snapshot: s, now: p.at))
+    #expect(date == at(0, 11, 2))
+    #expect(note.category == Category.checkIn)
+    #expect(note.userInfo["eventID"] == demo.id)
+    #expect(note.userInfo["profile"] == "moviePerson")
+    #expect(scheduledCheckIn(for: p, snapshot: s, now: date + 1) == nil)
+}
+
+@Test func malformedReadingsDoNotCreateASpike() {
+    #expect(PushPayload(userInfo: ["kind": "spike", "hr": 104, "at": "unknown"]) == nil)
+    #expect(PushPayload(userInfo: ["kind": "spike", "hr": Double.nan, "at": "2026-11-23T10:02:00Z"]) == nil)
+}
+
+@Test func contextFreeNormalModeWaitsForCalmAndKeepsOriginalReading() throws {
+    var s = snap([])
+    s.demoMode = false
+    let spike = PushPayload(kind: .spike, hr: 104, at: at(0, 10, 0), profile: .walker)
+    #expect(compose(spike, snapshot: s)?.passive == true)
+    let calm = try #require(PushPayload(userInfo: ["kind": "calm", "hr": 68, "at": "2026-11-23T09:30:00Z",
+                                                   "spikeAt": "2026-11-23T09:00:00Z", "spikeHR": 104, "profile": "walker"]))
+    let note = try #require(compose(calm, snapshot: s))
+    #expect(note.category == Category.checkIn)
+    #expect(note.userInfo["at"] == "2026-11-23T09:00:00Z")
+    #expect(note.userInfo["eventID"] == nil)
+    #expect(compose(calm, snapshot: snap([]))?.passive == true)
+}

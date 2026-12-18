@@ -1,6 +1,7 @@
 import BurnoutCore
 import Foundation
 import Observation
+import UserNotifications
 
 /// The app's pipeline: Health + Calendar → learners → snapshot for the notification extension.
 @MainActor @Observable
@@ -27,7 +28,7 @@ final class AppModel {
     private(set) var lastError: String?
     private(set) var laptopConnected = false
 
-    /// Past events that were measurably stressful (heart rate ≥ 15% above normal) or that the person called stressful.
+    /// Past meetings with a sustained spike or a positive check-in.
     struct StressMoment: Identifiable, Equatable {
         var event: CalEvent
         var lift: Double?
@@ -90,27 +91,8 @@ final class AppModel {
         let since = now().addingTimeInterval(-5 * 86400)
         let ratings = activityRatings
         let s = stressMoments.filter { $0.answer == nil && $0.event.start >= since }.map(CheckIn.stress)
-        let c = calmHistory.filter { ratings[$0.id] == nil && $0.event.start >= since }.map(CheckIn.calm)
+        let c = calmHistory.filter { $0.drop != nil && ratings[$0.id] == nil && $0.event.start >= since }.map(CheckIn.calm)
         return (s + c).sorted { $0.date > $1.date }
-    }
-
-    /// Demo only: two recent stressful events that always appear in Recent events and All past events.
-    private func demoMoments(answers: [String: Answer]) -> [StressMoment] {
-        let c = Calendar.current, today = c.startOfDay(for: now())
-        func at(_ days: Int, _ h: Int, minutes: Int) -> (Date, Date) {
-            let s = c.date(byAdding: DateComponents(day: -days, hour: h), to: today)!
-            return (s, s.addingTimeInterval(Double(minutes) * 60))
-        }
-        let samples: [(String, String, (Date, Date), Double)] = [
-            ("demo-quarterly-review", "Quarterly review with Jordan", at(1, 10, minutes: 60), 0.32),
-            ("demo-escalation-call", "Client escalation call", at(2, 16, minutes: 45), 0.27),
-        ]
-        return samples.map { id, title, time, lift in
-            StressMoment(event: CalEvent(id: id, title: title, notes: "Sample event for the demo.", start: time.0, end: time.1,
-                                         organizerEmail: "jordan@example.test", organizerIsSelf: false,
-                                         attendeeEmails: ["jordan@example.test"], isOnline: true, calendarID: "demo"),
-                         lift: lift, answer: answers[id])
-        }
     }
 
     func rate(_ m: CalmMoment, helped: Bool) {
@@ -126,7 +108,7 @@ final class AppModel {
     }
     struct NotificationSheet: Identifiable {
         enum Content {
-            case checkIn(eventID: String?, title: String?, observedHR: Double?)
+            case checkIn(eventID: String?, title: String?, observedHR: Double?, at: Date?)
             case proposal(Plan)
         }
 
@@ -143,7 +125,14 @@ final class AppModel {
         didSet { defaults.set(demoMode, forKey: "demoMode") }
     }
     var laptopURLString: String {
-        didSet { defaults.set(laptopURLString, forKey: "laptopURL") }
+        didSet {
+            guard laptopURLString != oldValue else { return }
+            defaults.set(laptopURLString, forKey: "laptopURL")
+            laptopConnected = false
+            pendingCalendarMove = nil
+            lastCalendarReply = nil
+            unacknowledged = nil
+        }
     }
 
     let health: any HealthSource
@@ -154,8 +143,16 @@ final class AppModel {
     private let embedder: TextEmbedder
     private let now: () -> Date
     private var pollTask: Task<Void, Never>?
-    /// The last generated sample bundle, used for demo graphs if Apple Health returns nothing.
-    private var lastSamples: SampleBundle?
+    private var pendingCalendarMove: (id: String, move: BackToBackMove, expires: Date)?
+    private var lastCalendarReply: (command: LaptopCommand, reply: LaptopCalendarReply)?
+    private var refreshVersion = 0
+    private var savingReading = false
+    private var unacknowledged: (command: LaptopCommand, reply: LaptopCalendarReply?, failed: Bool)?
+    private var liveHR: Double?
+    private var lastLiveAt: Date?
+    private var latestHR: Double?
+    private var latestSampleTime: Date?
+    var currentTime: Date { now() }
 
     static let historyDays = 28
 
@@ -186,12 +183,6 @@ final class AppModel {
 
     // MARK: Pipeline
 
-    /// Asked on first launch: calendar first (nothing works without it), then Health.
-    func requestPermissions() async {
-        _ = try? await calendar.requestAccess()
-        await requestHealthAccess()
-    }
-
     func requestHealthAccess() async {
         do {
             try await health.requestAuthorization()
@@ -203,26 +194,35 @@ final class AppModel {
 
     /// Re-reads Health and Calendar, re-learns, and rewrites the snapshot. Writes a snapshot even with missing data.
     func refresh() async {
+        refreshVersion += 1
+        let version = refreshVersion
+        if !isWorking { await absorbPendingSpikes() }
         permissionProblems = [calendar.permissionProblem?.localizedDescription, healthPermissionProblem].compactMap { $0 }
         let calendarID = calendar.demoCalendarID
         let t = now()
         let from = t.addingTimeInterval(-Double(Self.historyDays) * 86400)
-        let events = calendar.events(from: from, to: t.addingTimeInterval(14 * 86400))
+        // A meeting seven days away may move to Friday of the following week.
+        let events = calendar.events(from: from, to: Calendar.current.date(byAdding: .day, value: 21, to: t)!)
         let groups = groupEvents(events, embedder: embedder)
-
-        var hr = (try? await health.heartRate(from: from, to: t)) ?? []
-        var steps = (try? await health.steps(from: from, to: t)) ?? []
-        var sleep = (try? await health.sleep(from: from, to: t)) ?? []
-        // Demo: if Health returned nothing (access off or not yet written), use the generated sample data directly.
-        let usingSampleFallback = demoMode && hr.isEmpty && lastSamples != nil
-        if usingSampleFallback, let b = lastSamples { hr = b.heartRate; steps = b.steps; sleep = b.sleep }
-
-        guard calendarID == calendar.demoCalendarID else { return }
-        let past = events.filter { $0.start < t }
+        let hr = (try? await health.heartRate(from: from, to: t)) ?? []
+        let steps = (try? await health.steps(from: from, to: t)) ?? []
+        let sleep = (try? await health.sleep(from: from, to: t)) ?? []
+        let resting = (try? await health.restingTrend(days: Self.historyDays)) ?? []
+        let hrv = (try? await health.hrv(from: from, to: t)) ?? []
+        let oxygen = try? await health.latestSpO2()
+        guard version == refreshVersion, calendarID == calendar.demoCalendarID, !Task.isCancelled else { return }
+        let latest = hr.max(by: { $0.date < $1.date })
+        latestHR = latest?.bpm
+        latestSampleTime = latest?.date
+        if let lastLiveAt, t.timeIntervalSince(lastLiveAt) >= 1800 {
+            liveHR = nil
+            status = .calm
+        }
+        let past = events.filter { $0.start < t && $0.isAllDay != true && $0.duration > 0 }
         let baseline = learnBaseline(hr: hr, steps: steps, busy: past)
         let fOf: (CalEvent) -> Set<Factor> = { factors(for: $0, in: events, groupOf: { groups[$0] }) }
-        let scores = learnFactors(events: past, factorsOf: fOf, hr: hr, baseline: baseline, confirmations: confirmations)
-        let recovery = learnRecovery(events: past, hr: hr, sleep: sleep)
+        let scores = learnFactors(events: past, factorsOf: fOf, hr: hr, baseline: baseline, confirmations: confirmations, hrv: hrv)
+        let recovery = learnRecovery(events: past.filter { $0.end <= t }, hr: hr, sleep: sleep)
 
         let snap = Snapshot(written: t, events: events.filter { $0.end >= t.addingTimeInterval(-86400) }, groups: groups,
                             factorScores: scores, recovery: recovery, baseline: baseline, threshold: threshold,
@@ -231,13 +231,29 @@ final class AppModel {
         catch { lastError = "Couldn't save the snapshot: \(error.localizedDescription)" }
         snapshot = snap
         let cal = Calendar.current
-        var byDay: [Date: (Double, Double)] = [:]
-        for p in hr {
-            let z = baseline.z(p)
-            let d = cal.startOfDay(for: p.date)
-            var v = byDay[d] ?? (0, 0)
-            if z >= 1.5 { v.0 += 5 } else if z <= -0.5 { v.1 += 5 }   // samples are ~5 min apart
-            byDay[d] = v
+        let nights = sleepMinutesByNight(sleep)
+        let awakeByNight = Dictionary(grouping: sleep.filter { $0.stage == .awake }) {
+            cal.startOfDay(for: $0.start - 12 * 3600)
+        }.mapValues { $0.reduce(0) { $0 + $1.end.timeIntervalSince($1.start) } }
+        let readingsByDay = Dictionary(grouping: hr) { cal.startOfDay(for: $0.date) }
+        var spikes: [DateInterval] = []
+        dailyBalance = readingsByDay.map { day, readings in
+            let previous = cal.date(byAdding: .day, value: -1, to: day)!
+            let cutoff = snap.threshold.effective(sleptHours: nights[previous].map { $0 / 60 },
+                                                  interrupted: awakeByNight[previous, default: 0] >= 30 * 60)
+            let runs = spikeIntervals(hr: readings, baseline: baseline, threshold: cutoff, steps: steps)
+            spikes += runs
+            return DayBalance(day: day, stressMinutes: runs.reduce(0) { $0 + $1.duration / 60 },
+                              calmMinutes: Double(readings.filter { baseline.z($0) <= -0.5 }.count) * 5)
+        }.sorted { $0.day < $1.day }
+        // Explicit controller readings drive the demo. Otherwise only infer a current spike from recent samples.
+        if liveHR == nil {
+            if let latest, t.timeIntervalSince(latest.date) <= 300,
+               !baseline.mean.isEmpty, spikes.contains(where: { $0.contains(latest.date) }) {
+                status = .spike(hr: latest.bpm)
+            } else {
+                status = .calm
+            }
         }
         var buckets: [Date: (Double, Int)] = [:]
         for p in hr where p.date <= t {
@@ -247,8 +263,8 @@ final class AppModel {
         }
         stressSeries = buckets.map { StressPoint(time: $0.key, level: max(-3, min(3, $0.value.0 / Double($0.value.1)))) }
             .sorted { $0.time < $1.time }
-        dailyBalance = byDay.map { DayBalance(day: $0.key, stressMinutes: $0.value.0, calmMinutes: $0.value.1) }.sorted { $0.day < $1.day }
-        calmHistory = past.compactMap { e -> CalmMoment? in
+        let completed = past.filter { $0.end <= t }
+        calmHistory = completed.compactMap { e -> CalmMoment? in
             guard let a = activity(for: e) else { return nil }
             let before = meanHeartRate(hr, in: DateInterval(start: e.start.addingTimeInterval(-3600), end: e.start))
             let after = meanHeartRate(hr, in: DateInterval(start: e.start, end: e.end.addingTimeInterval(3600)))
@@ -256,47 +272,76 @@ final class AppModel {
             return CalmMoment(event: e, activity: a, drop: drop)
         }.sorted { $0.event.start > $1.event.start }
         let answers = Dictionary(confirmations.map { ($0.eventID, $0.answer) }, uniquingKeysWith: { _, b in b })
-        pastMeetings = past.filter { activity(for: $0) == nil }.map { e in
+        pastMeetings = completed.filter { activity(for: $0) == nil }.map { e in
             StressMoment(event: e, lift: meanHeartRate(hr, in: e.interval).map { $0 / baseline.mean(at: e.start) - 1 }, answer: answers[e.id])
         }.sorted { $0.event.start > $1.event.start }
-        if demoMode { pastMeetings = (pastMeetings + demoMoments(answers: answers)).sorted { $0.event.start > $1.event.start } }
-        stressMoments = pastMeetings.filter { ($0.lift ?? 0) >= 0.15 || $0.answer == .very || $0.answer == .aBit }
-
-        trend.restingHR = (try? await health.restingTrend(days: Self.historyDays)) ?? []
-        trend.hrv = (try? await health.hrv(from: from, to: t)) ?? []
-        if usingSampleFallback, let b = lastSamples { trend.restingHR = b.restingHR; trend.hrv = b.hrv }
-        trend.sleepHours = sleepMinutesByNight(sleep).map { ($0.key, $0.value / 60) }.sorted { $0.0 < $1.0 }
-        trend.latestSpO2 = try? await health.latestSpO2()
-        if usingSampleFallback, let b = lastSamples { trend.latestSpO2 = b.spo2.last?.1 }
-
-        await absorbPendingSpikes()
+        stressMoments = pastMeetings.filter { m in
+            m.answer == .very || m.answer == .aBit ||
+                (m.answer == nil && spikes.contains { $0.start < m.event.end && m.event.start < $0.end })
+        }
+        trend = Trend(restingHR: resting, hrv: hrv,
+                      sleepHours: nights.map { ($0.key, $0.value / 60) }.sorted { $0.0 < $1.0 }, latestSpO2: oxygen)
     }
 
-    /// Spikes the extension saw while the app was suspended: show them and log them in Health as live readings.
+    /// Keep failed writes queued until HealthKit is available. APNs and polling can deliver the same reading.
     private func absorbPendingSpikes() async {
-        let pending = PendingStore.takeAll(url: groupFileURL("pending.json"))
-        guard let last = pending.max(by: { $0.at < $1.at }) else { return }
-        if now().timeIntervalSince(last.at) < 30 * 60 { status = .spike(hr: last.hr) }
-        for p in pending { await writeLiveSpike(at: p.at, hr: p.hr) }
+        guard !savingReading else { return }
+        savingReading = true
+        defer { savingReading = false }
+        let url = groupFileURL("pending.json")
+        for p in PendingStore.read(url: url).sorted(by: { $0.at < $1.at }) {
+            if let resetAt = defaults.object(forKey: "resetAt") as? Date, p.at <= resetAt {
+                PendingStore.remove(p, url: url)
+                continue
+            }
+            guard p.profile == nil || p.profile == profile else { continue }
+            let key = "lastReading.\(profile.rawValue).\(p.kind?.rawValue ?? "spike")"
+            if let last = defaults.object(forKey: key) as? Date, p.at <= last {
+                PendingStore.remove(p, url: url)
+                continue
+            }
+            let points = p.kind == .calm ? [HRPoint(date: p.at, bpm: p.hr)] :
+                (0..<10).map { HRPoint(date: p.at + Double($0 - 9) * 60, bpm: p.hr + Double($0 % 3)) }
+            if now().timeIntervalSince(p.at) < 1800, p.at >= (lastLiveAt ?? .distantPast) {
+                lastLiveAt = p.at
+                liveHR = p.hr
+                status = p.kind == .calm ? .calm : .spike(hr: p.hr)
+            }
+            do {
+                try await health.write(SampleBundle(heartRate: points), profile: profile, replacingHistory: false)
+                defaults.set(p.at, forKey: key)
+                PendingStore.remove(p, url: url)
+            } catch {
+                lastError = "Couldn't save the live reading. \(error.localizedDescription)"
+                break
+            }
+        }
     }
 
-    /// Ten minutes of elevated heart rate ending at `at`, appended to the demo history.
-    func writeLiveSpike(at: Date, hr: Double) async {
-        let points = (0..<10).map { HRPoint(date: at.addingTimeInterval(Double($0 - 9) * 60), bpm: hr + Double($0 % 3)) }
-        try? await health.write(SampleBundle(heartRate: points), profile: profile, replacingHistory: false)
-    }
-
-    func loadSamples(preservingResponses: Bool = false) async {
+    func loadSamples(preservingResponses: Bool = false, for newProfile: ProfileID? = nil) async {
+        guard !isWorking else { return }
+        lastError = nil
         isWorking = true; defer { isWorking = false }
+        refreshVersion += 1
+        await requestHealthAccess()
+        guard healthPermissionProblem == nil else { await refresh(); return }
+        let target = newProfile ?? profile
         let t = now()
         let from = t.addingTimeInterval(-Double(Self.historyDays) * 86400)
-        let events = calendar.events(from: from, to: t)
+        let events = calendar.events(from: from, to: t).filter { $0.isAllDay != true }
         let groups = groupEvents(events, embedder: embedder)
-        let p = makeProfile(profile, events: events, groupOf: { groups[$0] })
+        let p = makeProfile(target, events: events, groupOf: { groups[$0] })
         let bundle = generateSamples(events: events, profile: p, from: from, to: t, seed: 42)
-        lastSamples = bundle
         do {
-            try await health.write(bundle, profile: profile, replacingHistory: true)
+            try await health.write(bundle, profile: target, replacingHistory: true)
+            if target != profile {
+                profile = target
+                lastLiveAt = nil
+                liveHR = nil
+                status = .calm
+                activityRatings = [:]
+                notificationSheet = nil
+            }
             if preservingResponses {
                 let existing = confirmations
                 let answeredIDs = Set(existing.map(\.eventID))
@@ -306,35 +351,129 @@ final class AppModel {
                 threshold = StressThreshold()
             }
             lastError = nil
-        } catch { lastError = "Couldn't write sample health data: \(error.localizedDescription)" }
+        } catch {
+            lastError = "Couldn't write sample health data: \(error.localizedDescription)"
+        }
+        await absorbPendingSpikes()
         await refresh()
     }
 
     func reset() async {
+        guard !isWorking else { return }
+        pendingCalendarMove = nil
+        lastCalendarReply = nil
         isWorking = true; defer { isWorking = false }
-        do { try calendar.resetDemo() } catch { lastError = error.localizedDescription }
-        try? await health.deleteDemoSamples()
-        confirmations = []; threshold = StressThreshold(); status = .calm
+        refreshVersion += 1
+        var failures: [String] = []
+        if calendar.demoCalendarID != nil {
+            do { try calendar.resetDemo() } catch { failures.append(error.localizedDescription) }
+        }
+        do { try await health.deleteDemoSamples() }
+        catch { failures.append("Couldn’t clear sample health data. \(error.localizedDescription)") }
+        lastError = failures.isEmpty ? nil : failures.joined(separator: " ")
+        confirmations = []
+        activityRatings = [:]
+        threshold = StressThreshold()
+        status = .calm
+        notificationSheet = nil
+        liveHR = nil
+        lastLiveAt = nil
+        defaults.set(now(), forKey: "resetAt")
         _ = PendingStore.takeAll(url: groupFileURL("pending.json"))
+        UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+        UNUserNotificationCenter.current().removeAllDeliveredNotifications()
         await refresh()
     }
 
-    func handle(_ c: LaptopCommand) async {
+    @discardableResult
+    func handle(_ c: LaptopCommand) async -> LaptopCalendarReply? {
         switch c.name {
         case .loadSamples: await loadSamples()
         case .reset: await reset()
         case .setProfile:
-            if let p = c.arg.flatMap(ProfileID.init(rawValue:)), p != profile { profile = p; await loadSamples() }
+            if let p = c.arg.flatMap(ProfileID.init(rawValue:)), p != profile { await loadSamples(for: p) }
+        case .reviewCalendarMove, .confirmCalendarMove:
+            if let lastCalendarReply, lastCalendarReply.command == c { return lastCalendarReply.reply }
+            let reply = c.name == .reviewCalendarMove ? await reviewCalendarMove(c) : confirmCalendarMove(id: c.arg)
+            lastCalendarReply = (c, reply)
+            return reply
+        }
+        return nil
+    }
+
+    private func reviewCalendarMove(_ command: LaptopCommand) async -> LaptopCalendarReply {
+        pendingCalendarMove = nil
+        guard calendar.authorizationStatus == .fullAccess, calendar.demoCalendarID != nil else {
+            return LaptopCalendarReply(message: "Choose a demo calendar in Doula on your iPhone.")
+        }
+        if command.target == nil { await refresh() }
+        guard !Task.isCancelled, let id = command.arg else {
+            return LaptopCalendarReply(message: "Review the calendar move again.")
+        }
+
+        let t = now()
+        let scheduleEnd = t + 14 * 86400
+        let schedule = calendar.events(from: t, to: scheduleEnd)
+        let candidates: [CalEvent]
+        let targetID: String?
+        if let target = command.target {
+            let title = target.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            let matches = schedule.filter { $0.start == target.start && $0.title.trimmingCharacters(in: .whitespacesAndNewlines) == title }
+            guard matches.count == 1, let match = matches.first else {
+                return LaptopCalendarReply(message: "Doula couldn't identify that event on the selected demo calendar.")
+            }
+            targetID = match.id
+            candidates = schedule
+        } else {
+            targetID = nil
+            let flaggedIDs = Set(flaggedUpcoming.map(\.id))
+            candidates = schedule.filter { flaggedIDs.contains($0.id) }
+        }
+
+        guard let move = proposeBackToBackMove(for: candidates, in: schedule, at: t,
+                                               through: scheduleEnd, targetEventID: targetID) else {
+            return LaptopCalendarReply(message: command.target == nil
+                ? "No calendar move is available for upcoming flagged meetings."
+                : "No move with a 20-minute break is available for that event.")
+        }
+        do { try calendar.validate(move, at: t) }
+        catch { return LaptopCalendarReply(message: error.localizedDescription) }
+
+        pendingCalendarMove = (id, move, t + 5 * 60)
+        return LaptopCalendarReply(proposal: .init(
+            id: id, title: move.event.title, neighbour: move.neighbour.title,
+            calendarName: calendar.demoCalendarName ?? "",
+            start: move.event.start, end: move.event.end,
+            proposedStart: move.slot.start, proposedEnd: move.slot.end, timeZone: TimeZone.current.identifier,
+            organiserEmail: move.event.organizerIsSelf ? nil : move.event.organizerEmail
+        ))
+    }
+
+    private func confirmCalendarMove(id: String?) -> LaptopCalendarReply {
+        let t = now()
+        guard let pendingCalendarMove, pendingCalendarMove.id == id, pendingCalendarMove.expires > t else {
+            return LaptopCalendarReply(message: "Review the calendar move again.")
+        }
+        self.pendingCalendarMove = nil
+        do {
+            try calendar.move(pendingCalendarMove.move, at: t)
+            Task { await refresh() }
+            return LaptopCalendarReply(moved: true)
+        } catch {
+            return LaptopCalendarReply(message: error.localizedDescription)
         }
     }
 
     // MARK: Answers and proposals (used by notification actions and the proposal screen)
 
-    func record(answer: Answer, eventID: String?, observedHR: Double?) {
+    func record(answer: Answer, eventID: String?, observedHR: Double?, at observedAt: Date? = nil) {
         if let id = eventID { confirmations = confirmations.filter { $0.eventID != id } + [Confirmation(eventID: id, answer: answer)] }
-        if let hr = observedHR, let snap = snapshot {
+        let moment = pastMeetings.first { $0.id == eventID }
+        let at = observedAt ?? moment?.event.start ?? now()
+        let measured = moment?.lift.map { (1 + $0) * (snapshot?.baseline.mean(at: at) ?? 0) }
+        if let hr = observedHR ?? measured, let snap = snapshot, !snap.baseline.mean.isEmpty {
             var t = threshold
-            t.apply(answer, observedZ: snap.baseline.z(HRPoint(date: now(), bpm: hr)))
+            t.apply(answer, observedZ: snap.baseline.z(HRPoint(date: at, bpm: hr)))
             threshold = t
         }
     }
@@ -344,37 +483,34 @@ final class AppModel {
         var explanation: String?
         var move: MoveProposal?
         var downtime: DowntimeProposal?
+        var fallback: FallbackProposal?
+        var calendarID: String?
+        var calendarName: String?
+        var target: CalEvent?
     }
 
-    /// Recovery ranking with a boost for activities the person likes, so those get proposed more often.
-    var recoveryForProposals: [RecoveryScore] {
-        let likedIDs = Set(defaults.stringArray(forKey: "likedActivities") ?? ["walk", "movie"])
-        let catalogIDs: [Activity: String] = [.walk: "walk", .yoga: "yoga", .movie: "movie", .gym: "gym", .run: "run",
-                                              .reading: "reading", .lunchBreak: "lunch"]
-        let likedActivities = Set(catalogIDs.filter { likedIDs.contains($0.value) }.map(\.key))
-        return (snapshot?.recovery ?? []).sorted {
-            ($0.drop + (likedActivities.contains($0.activity) ? Self.likeBoost : 0)) >
-            ($1.drop + (likedActivities.contains($1.activity) ? Self.likeBoost : 0))
-        }
+    var proposedDowntime: DowntimeProposal? {
+        guard let snap = snapshot else { return nil }
+        return proposeDowntime(at: now(), events: snap.events, recovery: snap.recovery)
     }
-    /// How much "liked" counts, in heart-rate-drop terms (8 percentage points).
-    static let likeBoost = 0.08
 
     func plan(afterEventID id: String?, at t: Date? = nil) -> Plan {
         guard let snap = snapshot else { return Plan() }
-        let recovery = recoveryForProposals
+        let recovery = snap.recovery
         let t = t ?? now()
         // The event may be older than the snapshot window (or a demo event): look in the history too.
-        let current = id.flatMap { id in snap.events.first { $0.id == id } ?? pastMeetings.first { $0.id == id }?.event }
-            ?? currentEvent(at: t, events: snap.events)
-        guard let current else {
-            return Plan(downtime: proposeDowntime(at: t, events: snap.events, recovery: recovery))
+        let current = id.map { sourceID in
+            snap.events.first { $0.id == sourceID } ?? pastMeetings.first { $0.id == sourceID }?.event
+        } ?? currentEvent(at: t, events: snap.events)
+        var plan = Plan(current: current, downtime: proposeDowntime(at: t, events: snap.events, recovery: recovery),
+                        calendarID: calendar.demoCalendarID, calendarName: calendar.demoCalendarName)
+        if let current {
+            let fOf: (CalEvent) -> Set<Factor> = { snap.factorsOf($0) }
+            plan.explanation = explanation(for: current, factorsOf: fOf, scores: snap.factorScores)
+            plan.move = proposeMove(after: current, at: t, events: snap.events, factorsOf: fOf, scores: snap.factorScores)
+            plan.target = snap.events.first { $0.id == plan.move?.eventID }
         }
-        let fOf: (CalEvent) -> Set<Factor> = { snap.factorsOf($0) }
-        return Plan(current: current,
-                    explanation: explanation(for: current, factorsOf: fOf, scores: snap.factorScores),
-                    move: proposeMove(after: current, at: t, events: snap.events, factorsOf: fOf, scores: snap.factorScores),
-                    downtime: proposeDowntime(at: t, events: snap.events, recovery: recovery))
+        return plan
     }
 
     struct Flagged: Identifiable, Equatable {
@@ -389,7 +525,7 @@ final class AppModel {
         guard let snap = snapshot else { return [] }
         let t = now()
         let stressors = snap.factorScores.filter(\.isStressor)
-        return snap.events.filter { $0.start > t && $0.start < t.addingTimeInterval(7 * 86400) && activity(for: $0) == nil }.compactMap { e in
+        return snap.events.filter { $0.isAllDay != true && $0.duration > 0 && $0.start > t && $0.start <= t.addingTimeInterval(7 * 86400) && activity(for: $0) == nil }.compactMap { e in
             let fs = snap.factorsOf(e)
             return stressors.first { fs.contains($0.factor) }.map { Flagged(event: e, factor: $0.factor) }
         }
@@ -418,15 +554,6 @@ final class AppModel {
         return common.map { "events like “\($0)”" } ?? "similar events"
     }
 
-    /// Books `title` in the next free slot of `minutes`; returns the slot.
-    @discardableResult
-    func bookNext(_ title: String, minutes: Int) async -> DateInterval? {
-        guard let snap = snapshot, let slot = nextFreeSlot(length: Double(minutes) * 60, after: now(), events: snap.events) else { return nil }
-        do { _ = try calendar.create(title: title, slot: slot) } catch { lastError = error.localizedDescription; return nil }
-        await refresh()
-        return slot
-    }
-
     /// The next few free slots of `minutes` (today and the next two days), spaced at least two hours apart.
     func freeSlots(minutes: Int, count: Int = 3) -> [DateInterval] {
         guard let snap = snapshot else { return [] }
@@ -437,19 +564,22 @@ final class AppModel {
         return out
     }
 
-    func book(_ title: String, at slot: DateInterval) async -> Bool {
-        do { _ = try calendar.create(title: title, slot: slot) } catch { lastError = error.localizedDescription; return false }
+    func book(_ title: String, at slot: DateInterval, calendarID: String) async -> Bool {
+        do {
+            try calendar.bookConfirmed([(title, slot)], calendarID: calendarID, at: now())
+            lastError = nil
+        } catch {
+            lastError = error.localizedDescription
+            await refresh()
+            return false
+        }
         await refresh()
         return true
     }
 
-    func nextFree(minutes: Int) -> DateInterval? {
-        snapshot.flatMap { nextFreeSlot(length: Double(minutes) * 60, after: now(), events: $0.events) }
-    }
-
-    var currentHR: Double? {
-        if case .spike(let hr) = status { return hr }
-        return snapshot.map { $0.baseline.mean(at: now()) }
+    var currentHR: Double? { liveHR ?? latestHR }
+    var hasRecentReading: Bool {
+        liveHR != nil || latestSampleTime.map { now().timeIntervalSince($0) < 1800 } == true
     }
 
     // MARK: Laptop
@@ -474,16 +604,57 @@ final class AppModel {
     func stopPolling() { pollTask?.cancel(); pollTask = nil }
 
     private func pollOnce() async {
-        guard let laptop, let s = await laptop.pollState() else { laptopConnected = false; return }
+        let peer = laptop
+        let state = await peer?.pollState()
+        guard !Task.isCancelled, peer?.baseURL == laptop?.baseURL else { return }
+        guard let peer, let s = state else { laptopConnected = false; return }
         laptopConnected = true
-        let newStatus: Status = s.stress == "spike" ? .spike(hr: s.hr) : .calm
-        if newStatus != status {
-            if case .spike(let hr) = newStatus { await writeLiveSpike(at: now(), hr: hr) }
-            status = newStatus
-        }
+        guard !isWorking, !savingReading else { return }
         for c in s.commands {
-            await laptop.ack(c.id)
-            await handle(c)
+            guard !Task.isCancelled, peer.baseURL == laptop?.baseURL else { return }
+            if unacknowledged?.command != c {
+                let reply = await handle(c)
+                let failed = !c.name.isCalendarMove && (lastError != nil || (c.name != .reset && healthPermissionProblem != nil))
+                unacknowledged = (c, reply, failed)
+            }
+            guard let result = unacknowledged, peer.baseURL == laptop?.baseURL,
+                  await peer.ack(c.id, calendar: result.reply, failed: result.failed) else { return }
+            unacknowledged = nil
+        }
+        await receive(s)
+        await showMissedCheckIn(s.checkIn)
+    }
+
+    /// The controller only includes this when APNs could not deliver End event.
+    func showMissedCheckIn(_ question: LaptopState.CheckIn?) async {
+        guard let question, question.profile == profile, (1...300).contains(question.hr),
+              now().timeIntervalSince(question.at) < 86400, notificationSheet == nil,
+              question.at > (defaults.object(forKey: "resetAt") as? Date ?? .distantPast),
+              defaults.string(forKey: "lastCheckIn") != question.id.uuidString else { return }
+        if snapshot == nil { await refresh() }
+        let event = currentEvent(at: question.at, events: snapshot?.events ?? [])
+        if let event {
+            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["checkin-\(event.id)"])
+        }
+        notificationSheet = .init(content: .checkIn(eventID: event?.id, title: event?.title,
+                                                   observedHR: question.hr, at: question.at))
+        defaults.set(question.id.uuidString, forKey: "lastCheckIn")
+    }
+
+    func receive(_ state: LaptopState) async {
+        guard state.profile == profile, state.hr.isFinite, (1...300).contains(state.hr),
+              state.stress == "spike" || state.stress == "calm" else { return }
+        let kind: PushPayload.Kind = state.stress == "spike" ? .spike : .calm
+        guard state.reading == true || kind == .spike else { return }
+        let key = "lastReading.\(profile.rawValue).\(kind.rawValue)"
+        guard state.at > (defaults.object(forKey: "resetAt") as? Date ?? .distantPast),
+              state.at > (defaults.object(forKey: key) as? Date ?? .distantPast) else { return }
+        PendingStore.appendSpike(eventID: nil, at: state.at, hr: state.hr, profile: profile, kind: kind,
+                                 url: groupFileURL("pending.json"))
+        await refresh()
+        if let snapshot, kind == .spike {
+            updateCheckIn(for: PushPayload(kind: kind, hr: state.hr, at: state.at, profile: profile),
+                          snapshot: snapshot, now: now())
         }
     }
 }

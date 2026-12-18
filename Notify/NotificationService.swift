@@ -13,9 +13,10 @@ final class NotificationService: UNNotificationServiceExtension {
         guard let payload = PushPayload(userInfo: request.content.userInfo) else { return contentHandler(request.content) }
 
         let snapshot = SnapshotStore.read()
-        if payload.kind == .spike {
+        if let snapshot { updateCheckIn(for: payload, snapshot: snapshot) }
+        if payload.kind == .spike || payload.kind == .calm {
             PendingStore.appendSpike(eventID: snapshot.flatMap { currentEvent(at: payload.at, events: $0.events)?.id },
-                                     at: payload.at, hr: payload.hr)
+                                     at: payload.at, hr: payload.hr, profile: payload.profile, kind: payload.kind)
         }
         guard let composed = compose(payload, snapshot: snapshot),
               let content = request.content.mutableCopy() as? UNMutableNotificationContent else {

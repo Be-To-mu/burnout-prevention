@@ -1,11 +1,12 @@
 import Foundation
+import Darwin
 
 public let appGroupID = "group.com.betomu.burnout"
 
 /// Everything the notification extension needs, written by the app to the App Group.
 public struct Snapshot: Codable, Sendable {
     public var written: Date
-    public var events: [CalEvent]           // −1 d … +14 d
+    public var events: [CalEvent]           // Yesterday through the end of the last possible move week
     public var groups: [String: Int]
     public var factorScores: [FactorScore]
     public var recovery: [RecoveryScore]
@@ -61,18 +62,49 @@ public struct PendingSpike: Codable, Sendable, Hashable {
     public var eventID: String?
     public var at: Date
     public var hr: Double
+    public var profile: ProfileID?
+    public var kind: PushPayload.Kind?
+
+    public init(eventID: String?, at: Date, hr: Double, profile: ProfileID? = nil, kind: PushPayload.Kind? = nil) {
+        self.eventID = eventID
+        self.at = at
+        self.hr = hr
+        self.profile = profile
+        self.kind = kind
+    }
 }
 
-/// Extension → app handoff of spikes seen while the app was suspended.
+/// App and extension share a queue. Lock the separate lock file because JSON writes replace the inode.
 public enum PendingStore {
-    public static func appendSpike(eventID: String?, at: Date, hr: Double, url: URL = GroupFile.url("pending.json")) {
-        var all = GroupFile.read([PendingSpike].self, from: url) ?? []
-        all.append(PendingSpike(eventID: eventID, at: at, hr: hr))
-        try? GroupFile.write(all, to: url)
+    private static func update(_ url: URL, _ change: (inout [PendingSpike]) -> Void) {
+        let fd = open(url.path + ".lock", O_CREAT | O_RDWR, 0o600)
+        guard fd >= 0 else { return }
+        defer { close(fd) }
+        guard flock(fd, LOCK_EX) == 0 else { return }
+        var items = read(url: url)
+        change(&items)
+        try? GroupFile.write(items, to: url)
     }
+
+    public static func read(url: URL) -> [PendingSpike] {
+        GroupFile.read([PendingSpike].self, from: url) ?? []
+    }
+
+    public static func appendSpike(eventID: String?, at: Date, hr: Double, profile: ProfileID? = nil,
+                                   kind: PushPayload.Kind = .spike, url: URL = GroupFile.url("pending.json")) {
+        let reading = PendingSpike(eventID: eventID, at: at, hr: hr, profile: profile, kind: kind)
+        update(url) { items in
+            if !items.contains(reading) { items.append(reading) }
+        }
+    }
+
+    public static func remove(_ reading: PendingSpike, url: URL) {
+        update(url) { $0.removeAll { $0 == reading } }
+    }
+
     public static func takeAll(url: URL = GroupFile.url("pending.json")) -> [PendingSpike] {
-        let all = GroupFile.read([PendingSpike].self, from: url) ?? []
-        try? FileManager.default.removeItem(at: url)
-        return all
+        var result: [PendingSpike] = []
+        update(url) { result = $0; $0.removeAll() }
+        return result
     }
 }

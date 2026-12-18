@@ -14,10 +14,6 @@ func realDemoCalendarGroups() throws {
                         attendeeEmails: c[5].split(separator: ",").map(String.init), isOnline: false, calendarID: "demo")
     }
     let g = groupEvents(evs, embedder: NLTextEmbedder())
-    var byGroup: [Int: [String]] = [:]
-    for e in evs { if let id = g[e.id] { byGroup[id, default: []].append(e.title) } }
-    for (k, v) in byGroup.sorted(by: { $0.key < $1.key }) where v.count > 1 { print("GROUP", k, v) }
-    print("GROUPS", byGroup.count, "of", g.count)
     let demo = evs.filter { $0.title.contains("Client demo") || $0.title.contains("Product walkthrough –") || $0.title.contains("Integration preview") }
     #expect(Set(demo.map { g[$0.id] }).count == 1)
 }
@@ -44,17 +40,12 @@ func realDemoCalendarProposal() throws {
         let base = learnBaseline(hr: b.heartRate, steps: b.steps, busy: past, calendar: cal)
         let scores = learnFactors(events: past, factorsOf: fOf, hr: b.heartRate, baseline: base, confirmations: b.confirmations, calendar: cal)
         let rec = learnRecovery(events: past, hr: b.heartRate, sleep: b.sleep, calendar: cal)
-        let cur = currentEvent(at: now, events: evs)!
-        print("PROFILE", pid, "cause", profile.hiddenCause)
-        print("  top factors:", scores.prefix(3).map { "\($0.factor.label) +\(Int($0.lift * 100))% n\($0.samples) \($0.isStressor ? "STRESSOR" : "")" })
-        print("  recovery:", rec.map { "\($0.activity.label) -\(Int($0.drop * 100))% n\($0.samples)" })
-        print("  current:", cur.title)
-        print("  why:", explanation(for: cur, factorsOf: fOf, scores: scores) ?? "-")
-        if let m = proposeMove(after: cur, at: now, events: evs, factorsOf: fOf, scores: scores, calendar: cal) {
-            let shared = evs.filter { $0.start > now && $0.start < now.addingTimeInterval(7 * 86400) && fOf($0).contains(m.sharedFactor) }.map(\.title)
-            print("  candidates sharing \(m.sharedFactor.label):", shared)
-            print("  MOVE:", m.title, evs.first { $0.id == m.eventID }!.start.formatted(.dateTime.weekday().day().hour().minute().locale(Locale(identifier: "en_GB"))), "→", m.slot.map { "\($0.start.formatted(.dateTime.weekday().day().hour().minute().locale(Locale(identifier: "en_GB")))) " } ?? "no slot")
-        } else { print("  MOVE: none") }
-        print("  downtime:", proposeDowntime(at: now.addingTimeInterval(45 * 60), events: evs, recovery: rec, calendar: cal).map { "\($0.activity.label) \($0.slot.start.formatted(.dateTime.weekday().hour().minute()))" } ?? "-")
+        let cur = try #require(currentEvent(at: now, events: evs))
+        #expect(!scores.isEmpty)
+        let move = try #require(proposeMove(after: cur, at: now, events: evs, factorsOf: fOf, scores: scores, calendar: cal))
+        #expect(move.eventID != cur.id)
+        #expect(move.slot != nil)
+        let downtime = try #require(proposeDowntime(at: now + 45 * 60, events: evs, recovery: rec, calendar: cal))
+        #expect(downtime.activity == (pid == .walker ? .walk : .movie))
     }
 }

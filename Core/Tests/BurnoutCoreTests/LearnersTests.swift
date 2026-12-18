@@ -66,3 +66,12 @@ func janFixture() -> (events: [CalEvent], hr: [HRPoint]) {
     #expect(abs(beta[0] - 2) < 0.01 && abs(beta[1] - 1) < 0.01)
 }
 
+
+@Test func longerSleepBreaksRecoveryTie() {
+    let events = (0..<6).map { ev("a\($0)", $0 < 3 ? "Walk" : "Movie", 15, 0, 16, 0, day: $0) }
+    let hr = events.flatMap { [HRPoint(date: $0.start - 60, bpm: 80), HRPoint(date: $0.start, bpm: 72)] }
+    let sleep = (0..<6).map { SleepSegment(start: at($0, 23, 0), end: at($0 + 1, $0 < 3 ? 5 : 7, 0), stage: .core) }
+    let scores = learnRecovery(events: events, hr: hr, sleep: sleep, calendar: testCal)
+    #expect(scores.map(\.activity) == [.movie, .walk])
+    #expect(abs((scores.first?.drop ?? 0) - 0.1) < 1e-9)
+}

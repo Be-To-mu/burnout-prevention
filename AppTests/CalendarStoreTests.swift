@@ -120,7 +120,74 @@ struct CalendarStoreTests {
         }
     }
 
-    private func withTestCalendar(_ body: (EKEventStore, CalendarStore, EKCalendar, Date) throws -> Void) async throws {
+    @Test func controllerMovesTheSelectedOccurrenceOfASharedTitle() async throws {
+        try await withTestCalendar { store, calendarStore, calendar, day in
+            let earlier = DateInterval(start: day + 13 * 3600, duration: 3600)
+            let later = DateInterval(start: earlier.end, duration: earlier.duration)
+            let earlierID = try seed(in: calendar, store: store, slot: earlier)
+            let laterID = try seed(in: calendar, store: store, slot: later)
+
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let model = AppModel(health: FakeHealth(), calendar: calendarStore,
+                                 defaults: UserDefaults(suiteName: UUID().uuidString)!,
+                                 groupFileURL: { directory.appendingPathComponent($0) }, now: { day })
+            let target = LaptopCommand.Target(title: " Synthetic review", start: later.start)
+            let firstReview = LaptopCommand(id: 1, name: .reviewCalendarMove, arg: "first", target: target)
+            let firstReply = await model.handle(firstReview)
+            let firstProposal = try #require(firstReply?.proposal)
+            #expect(firstProposal.start == later.start)
+            #expect(firstProposal.proposedStart == later.start + 30 * 60)
+            #expect(store.event(withIdentifier: laterID)?.startDate == later.start)
+
+            let slot = DateInterval(start: firstProposal.proposedStart, end: firstProposal.proposedEnd)
+            let blocker = try seed(in: calendar, store: store, slot: slot)
+            let rejected = await model.handle(.init(id: 2, name: .confirmCalendarMove, arg: firstProposal.id))
+            #expect(rejected?.message == CalendarStore.Failure.slotTaken.localizedDescription)
+            let booked = try #require(store.event(withIdentifier: blocker))
+            try store.remove(booked, span: .thisEvent, commit: true)
+
+            let renewed = await model.handle(.init(id: 3, name: .reviewCalendarMove, arg: "second", target: target))
+            let proposal = try #require(renewed?.proposal)
+            let confirm = LaptopCommand(id: 4, name: .confirmCalendarMove, arg: proposal.id)
+            #expect(await model.handle(confirm)?.moved == true)
+            #expect(await model.handle(confirm)?.moved == true)
+
+            let readback = EKEventStore()
+            #expect(readback.event(withIdentifier: earlierID)?.startDate == earlier.start)
+            #expect(readback.event(withIdentifier: laterID)?.startDate == slot.start)
+            #expect(readback.event(withIdentifier: laterID)?.endDate == slot.end)
+            await model.refresh()
+            try calendarStore.resetDemo()
+            readback.reset()
+            #expect(readback.event(withIdentifier: laterID)?.startDate == later.start)
+        }
+    }
+
+    @Test func quickActionsRecheckSlotsAndNeverPartiallyBook() async throws {
+        try await withTestCalendar { store, calendarStore, calendar, day in
+            let first = DateInterval(start: day + 10 * 3600, duration: 1800)
+            let second = DateInterval(start: day + 11 * 3600, duration: 1800)
+            let id = try seed(in: calendar, store: store, slot: first)
+            let original = try calendarStore.draft(eventID: id).details
+            _ = try seed(in: calendar, store: store, slot: second)
+            let name = calendar.calendarIdentifier
+            #expect(throws: CalendarStore.Failure.slotTaken) {
+                try calendarStore.moveConfirmed(eventID: id, original: original, to: second, calendarID: name, at: day)
+            }
+            let prep = DateInterval(start: first.start - 900, end: first.start)
+            #expect(throws: CalendarStore.Failure.slotTaken) {
+                try calendarStore.bookConfirmed([("Prep", prep), ("Recover", second)], calendarID: name, at: day)
+            }
+            #expect(throws: CalendarStore.Failure.calendarChanged) {
+                try calendarStore.bookConfirmed([("Prep", prep)], calendarID: "other", at: day)
+            }
+            #expect(calendarStore.events(from: day, to: day + 86400).map(\.interval) == [first, second])
+        }
+    }
+
+    private func withTestCalendar(_ body: @MainActor (EKEventStore, CalendarStore, EKCalendar, Date) async throws -> Void) async throws {
         let store = EKEventStore()
         let sandbox = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: sandbox, withIntermediateDirectories: true)
@@ -135,7 +202,7 @@ struct CalendarStoreTests {
         let calendar = try makeCalendar(in: store)
         defer { try? store.removeCalendar(calendar, commit: true) }
         calendarStore.demoCalendarID = calendar.calendarIdentifier
-        try body(store, calendarStore, calendar, Calendar.current.startOfDay(for: .now))
+        try await body(store, calendarStore, calendar, Calendar.current.startOfDay(for: .now))
     }
 
     private func makeCalendar(in store: EKEventStore) throws -> EKCalendar {

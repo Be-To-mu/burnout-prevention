@@ -5,6 +5,7 @@ import Foundation
 @Test func thresholdAdapts() {
     var t = StressThreshold(); t.apply(.very, observedZ: 1.6); #expect(t.z == 1.8)
     t.apply(.notReally, observedZ: 2.5); #expect(t.z == 2.0)
+    #expect(t.effective(sleptHours: 7.0, interrupted: true) == 1.7)
     #expect(t.effective(sleptHours: 5.5) == 1.7); #expect(t.effective(sleptHours: 7.5) == 2.0); #expect(t.effective(sleptHours: nil) == 2.0)
 }
 
@@ -25,4 +26,19 @@ import Foundation
     let hr = (0..<60).map { HRPoint(date: at(0, 10, $0), bpm: $0 < 30 ? 64 : 100) }
     let b = learnBaseline(hr: hr, steps: [], busy: [ev("m", "Review", 10, 30, 11, 0)], calendar: testCal)
     #expect(b.mean[10] == 64)
+}
+
+@Test func missingReadingsBreakASpike() {
+    let hr = [HRPoint(date: at(0, 10, 0), bpm: 90), HRPoint(date: at(0, 11, 0), bpm: 90)]
+    #expect(!isSpike(hr: hr, baseline: Baseline(mean: [10: 66], sd: [10: 4]), threshold: 2, calendar: testCal))
+}
+
+@Test func shortSleepLowersThresholdButMovementStillBreaksASpike() {
+    let b = Baseline(mean: [10: 66], sd: [10: 4])
+    let hr = [0, 5].map { HRPoint(date: at(0, 10, $0), bpm: 73) }
+    let threshold = StressThreshold()
+    #expect(!isSpike(hr: hr, baseline: b, threshold: threshold.z, calendar: testCal))
+    let low = threshold.effective(sleptHours: 5)
+    #expect(isSpike(hr: hr, baseline: b, threshold: low, calendar: testCal))
+    #expect(!isSpike(hr: hr, baseline: b, threshold: low, steps: [(at(0, 10, 0), 1500)], calendar: testCal))
 }

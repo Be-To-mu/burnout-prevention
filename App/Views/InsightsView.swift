@@ -13,7 +13,7 @@ struct InsightsView: View {
                         Text("Insights").font(.doulaTitle()).foregroundStyle(Theme.plum)
                         Spacer(); SampleDataBadge()
                     }
-                    Text("Patterns from your last 4 weeks. These are associations, not diagnoses.")
+                    Text("Patterns observed over the last 4 weeks.")
                         .font(.subheadline).foregroundStyle(Theme.muted)
 
                     CheckInsSection()
@@ -38,17 +38,17 @@ struct InsightsView: View {
 
                     SectionTitle(text: "What helps you recover")
                     Card {
-                        let recent = model.calmHistory.filter { ($0.drop ?? 0) > 0.02 }.prefix(6)
-                        if recent.isEmpty { Text("No calming activities found in your calendar yet.").foregroundStyle(Theme.muted) }
-                        ForEach(Array(recent.enumerated()), id: \.element.id) { i, m in
-                            if i > 0 { Divider().overlay(Theme.line) }
-                            EventLine(title: m.event.title, date: m.event.start,
-                                      value: "−\(Int((m.drop ?? 0) * 100))%", color: Theme.calmText,
-                                      symbol: CalmingActivity.catalog.first { $0.detects == m.activity }?.symbol ?? "leaf")
-                        }
-                        if let best = model.snapshot?.recovery.first {
-                            Text("Overall, \(best.activity.label.lowercased()) settles your heart rate most (\(best.samples) times).")
-                                .font(.footnote).foregroundStyle(Theme.muted).padding(.top, 4)
+                        let ranking = model.snapshot?.recovery ?? []
+                        if ranking.isEmpty { Text("No activity with three observations yet.").foregroundStyle(Theme.muted) }
+                        ForEach(ranking, id: \.activity) { score in
+                            let change = Int((-score.drop * 100).rounded())
+                            let direction = change > 0 ? "+" : ""
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(score.activity.label).font(.headline)
+                                Text("\(direction)\(change)% heart rate · \(score.samples) sessions")
+                                    .font(.subheadline).foregroundStyle(Theme.muted)
+                            }
+                            .accessibilityElement(children: .combine)
                         }
                     }
                 }
@@ -78,7 +78,7 @@ private struct Bar: View {
     }
 }
 
-private struct Spark: View {
+struct Spark: View {
     var title: String; var unit: String; var points: [(Date, Double)]; var color: Color
     var body: some View {
         HStack {
@@ -122,15 +122,10 @@ struct FlaggedRow: View {
                     .font(.subheadline).foregroundStyle(Theme.calmText)
             }
             if let p {
-                HStack {
-                    Text(p.slot.map { "→ \($0.start.short)" } ?? "→ next week").font(.subheadline).foregroundStyle(Theme.muted)
-                    Spacer()
-                    DoulaButton(title: p.mode == .own ? "Move" : "Ask to move") {
-                        var info = ["eventID": p.eventID, "title": p.title]
-                        if let s = p.slot { info["start"] = s.start.iso; info["end"] = s.end.iso }
-                        if let o = p.organizerEmail { info["organizer"] = o }
-                        Task { await NotificationActions.shared.handle(action: p.mode == .own ? "move" : "ask", info: info) }
-                    }
+                DoulaButton(title: p.slot.map { "Review move to \($0.start.short)" } ?? "Review options") {
+                    model.notificationSheet = .init(content: .proposal(.init(
+                        move: p, calendarID: flagged.event.calendarID, calendarName: model.calendar.demoCalendarName,
+                        target: flagged.event)))
                 }
             }
         }
@@ -224,7 +219,7 @@ struct HealthAverages: View {
             Tile(title: "Resting heart rate", value: avg(trend.restingHR).map { "\(Int($0.rounded()))" }, unit: "bpm")
             Tile(title: "Heart rate variability", value: avg(trend.hrv).map { "\(Int($0.rounded()))" }, unit: "ms")
             Tile(title: "Sleep", value: avg(trend.sleepHours).map { String(format: "%.1f", $0) }, unit: "h a night")
-            Tile(title: "Blood oxygen", value: trend.latestSpO2.map { "\(Int(($0 > 1 ? $0 : $0 * 100).rounded()))" }, unit: "%")
+            Tile(title: "Latest blood oxygen", value: trend.latestSpO2.map { "\(Int(($0 > 1 ? $0 : $0 * 100).rounded()))" }, unit: "%")
         }
     }
     private func avg(_ xs: [(Date, Double)]) -> Double? { xs.isEmpty ? nil : xs.map(\.1).reduce(0, +) / Double(xs.count) }
@@ -238,7 +233,6 @@ struct HealthAverages: View {
                     Text(value ?? "–").font(.system(.title, design: .serif)).foregroundStyle(Theme.ink)
                     Text(unit).font(.caption).foregroundStyle(Theme.muted)
                 }
-                Text("4-week average").font(.caption2).foregroundStyle(Theme.muted)
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -259,7 +253,7 @@ struct StressorCard: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(model.label(score.factor).capitalizedFirst).font(.headline).foregroundStyle(Theme.ink)
                 Spacer()
-                Text("+\(Int(score.lift * 100))%").font(.subheadline.monospacedDigit().weight(.semibold)).foregroundStyle(Theme.stressText)
+                Text(score.lift.formatted(.percent.precision(.fractionLength(0)).sign(strategy: .always()))).font(.subheadline.monospacedDigit().weight(.semibold)).foregroundStyle(Theme.stressText)
             }
             Text("\(score.samples) events" + (score.answeredCount > 0 ? " · you said \(score.confirmedCount) of \(score.answeredCount) very stressful" : ""))
                 .font(.caption).foregroundStyle(Theme.muted)

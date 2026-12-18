@@ -1,43 +1,50 @@
-# burnout-prevention
-Burnout prevention
+# Doula · Burnout prevention
 
-[Margin MVP build prompt](MVP_PROMPT.md) (superseded by the demo plan below)
+Doula is an iPhone wellness demo. It looks for associations between calendar events, simulated heart rate and personal check-ins. It suggests ways to rearrange the week and make time for recovery. These patterns are estimates from sample data.
 
-## Demo plan: stress spike → reschedule (planning session, 28 Nov)
+The [design](docs/superpowers/specs/2026-11-28-burnout-prevention-design.md) and [implementation plan](docs/superpowers/plans/2026-11-28-burnout-prevention.md) define the demo. [The earlier Margin prompt](MVP_PROMPT.md) is historical. Chat, email ingestion, real wearable data and clinical risk scoring are outside this demo.
 
-An iPhone app that spots a stress spike, links it to the kind of calendar event you were in, and protects the rest of your week: it moves, or nudges about, similar events and books downtime that actually works for you.
+## Run the demo
 
-### What the judges see
-1. **Today's calendar** has a "Client demo" happening now, plus two similar events later in the week (e.g. "Client demo – Acme" on Wednesday and "Product demo" on Thursday).
-2. **On the laptop, click "Stress spike".** The app sees heart rate well above the person's baseline while they're barely moving, and checks what's on the calendar right now.
-3. **The app links the spike to that event type** and finds the similar events later in the week. A **notification** arrives (the app is usually in the background):
-   > Stress spike during "Client demo" (heart rate +32% above your normal). You have 2 more demos this week. Thursday is already packed: move "Product demo" to Mon 10:00?  [Move it] [Keep it]
-4. **Tap "Move it"** and the event moves in the real iPhone calendar.
+1. Follow the [build instructions](AGENTS.md#build). Use a dedicated test calendar with dummy attendees. For Google Calendar, add the demo account in iOS Settings and enable calendar sync. Use a test iPhone or a simulator containing only synthetic data.
+2. Prepare four weeks of past meetings and downtime. Include at least three examples of each activity to compare. Schedule a meeting during the demo and two similar meetings in the next seven days. Include one meeting organised by someone else. Leave free time the following week.
+3. Open **Calendar** from Today, grant full access and select the demo calendar. Use **+** to add missing events. Review the destination, title and times before tapping **Add** or **Save**.
+4. Tap **Load sample data** and grant the requested Health permissions on the test device. Doula writes tagged samples for the past 28 days, then reads them through HealthKit. An empty result leaves read access unknown. Changing the sample profile loads a new history.
+5. Start the controller on a trusted network. Use a personal hotspot for the device rehearsal.
 
-### Move or nudge
-- **Movable** (you organised it, few attendees): suggest a free slot, usually the following week. It picks the event in the busiest day.
-- **Hard to move** (many attendees, or someone else's invite): nudge instead. Block 15 min before it to prepare and 20 min after to recover. (EventKit can't properly move an event someone else owns.)
+   ```sh
+   uv run --directory laptop uvicorn server:app --host 0.0.0.0 --port 8787
+   ```
 
-### Downtime that fits the person
-- The app learns what lowers **this** person's stress: walking, a movie, the gym, and so on. After each downtime block it compares heart rate during and after against their normal level, and activities that bring it down move up the list.
-- It puts real downtime events in empty gaps in the calendar, using the top activity (e.g. "Walk, Wed 15:30–15:50").
-- In the demo, a laptop button loads a few weeks of history ("walks work, movies don't") so the judges can see a different person get a different suggestion.
+   Open [the controller](http://localhost:8787) on the laptop. In **Profile → Settings**, enter the laptop address reachable from the phone. For Simulator on the same Mac, use `http://127.0.0.1:8787`. The HTTP controller is for a trusted demo network. It has no user authentication.
 
-### Data (decided: no watch input for the MVP)
-- **No wearable data.** Heart rate is simulated. Spikes and calm-downs are triggered by hand from the laptop controller.
-- **4 weeks of sample data:** a filled calendar of sample events (meetings, demos, downtime such as walks, gym, movies) with matching simulated heart rate history. That history is what the app learns from: which event types stress this person, and which downtime actually brings them back down.
-- Sample events go in a separate **"Margin Demo" calendar** on the iPhone, so they show up in the real Calendar app and **Reset** can remove them cleanly.
-- **Learning what recovery is for each person matters most.** It drives the downtime suggestions.
-- No HealthKit means the whole app can run in the **Simulator** for development. Test notifications and the laptop connection on a real iPhone.
-- Later: read real heart rate from Apple Health (Huawei Health sync is patchy, and HRV isn't needed). Heart rate above the person's own baseline while their step count is low is the stress signal.
+6. For background delivery, configure the APNs sandbox using [laptop/.env.example](laptop/.env.example) and a build signed with Push Notifications and App Groups. Keep credentials, device tokens and account passwords out of Git.
 
-### Out of scope for the MVP
-- **Ask Margin** chat assistant.
-- The rest of `MVP_PROMPT.md` (score from sleep, meetings and email; gauge-first Today screen). **This README is the current plan.**
+## Rehearsal
 
-### Laptop demo controller
-- A small local server on the laptop with a control page. Buttons: **Set up demo week** (creates the 3 events), **Stress spike**, **Calm down**, **Load 4 weeks of sample data**, **Reset**.
-- The phone and laptop are connected during the demo. Use the iPhone's **Personal Hotspot** with the laptop joined by Wi-Fi or USB, so the phone can always reach the laptop. The laptop's address is a field in the app.
-- **Open issue, background:** iOS pauses background apps, so the app can't keep checking the laptop. Options:
-  - **Laptop sends a real push notification.** Needs a paid Apple developer account and about 45 min of setup.
-  - **Keep the app awake in the background.** A hackathon trick, about 10 min. Not allowed in the App Store, but fine for a demo.
+| Action | Expected result |
+| --- | --- |
+| **Stress spike** during a meeting | Today shows the simulated reading. With a current snapshot, the notification extension makes the alert passive. |
+| **End event** in demo mode | The check-in uses the meeting and reading from the original spike, even after **Calm down**. If APNs is unavailable or rejects the request, the connected app opens the question once in the foreground. |
+| **Very stressful** or **A bit** | Doula looks for meetings sharing a learned stress factor, starting with the busiest day. **Not really** records feedback and ends the flow. |
+| **Move it** or **Ask to move** | An organiser can confirm a free slot on the selected calendar. For an invitation, Doula opens an email draft for the organiser. A move without a free slot cannot be applied. |
+| **Can't move this** or no response | Doula offers 15 minutes of preparation and 20 minutes of recovery where free. The timeout is one minute in demo mode and 30 minutes otherwise. A timeout never changes the calendar. |
+| **Keep it** | The timeout is cancelled. If still possible, Doula schedules a reminder for 19:00 on the previous evening. |
+| **Walker** and **Movie lover** | Compare recovery rankings, sample counts and the proposed 30-minute break. The result depends on the test calendar and observed samples. |
+| **Reset** | Doula restores tracked edits and removes its additions on the selected calendar. It clears tagged demo health samples, answers, ratings and pending reminders. Reopening the app leaves the cleared history empty. |
+
+The controller's optional **Review calendar move** works from localhost. It asks the phone for a change that leaves a 20-minute break between close meetings. Review the calendar and both times before confirming. The phone rechecks the proposal and expires it after five minutes.
+
+## How decisions work
+
+- The phone learns a resting range for each hour. Sustained high readings while still count towards a spike. Short or interrupted sleep lowers the threshold. Check-ins adapt it. Lower daily heart rate variability can reinforce measured evidence. Blood oxygen provides context only.
+- A ranking needs at least three observations. Recovery compares the hour before an activity with the activity and the following hour. Sleep adjusts the ranking by up to two percentage points. Favourites remain available for manual booking.
+- The planner checks the next seven days and reads 21 days ahead to cover every possible destination through the following Friday. Existing downtime also blocks a move. Suggested moves keep a 15-minute margin. Automatic downtime proposals use 09:00–20:00 today or tomorrow.
+- Outside demo mode, an in-meeting spike schedules the question for two minutes after the meeting. With no active or recent meeting, the question waits for the calm signal. A meeting that ended within 30 minutes can provide context. The extension uses the shared snapshot only. A missing, unreadable or stale snapshot leaves the generic push intact.
+- HealthKit readings and learned scores stay on the phone. The controller generates simulated readings and receives the push token. A requested calendar review shares the relevant event details with the laptop. Use dummy contacts and events.
+
+## Verification
+
+Run the [test suites](AGENTS.md#verification) on a dedicated simulator. For the optional calendar tests, set `DEMO_TSV` to a synthetic export with an event at 14:20 UTC on 28 November 2026, relevant meetings the following week and four weeks of recovery history. The debug simulator launch argument `-simDemo <path>` uses a local fixture calendar and in-memory health data.
+
+Rehearse APNs delivery, the background refresh scheduled by iOS and Google Calendar synchronisation on a signed device. Confirm an edited event in Google Calendar and repeat after Reset.

@@ -11,6 +11,7 @@ struct NotificationCheckInView: View {
     var eventID: String?
     var eventTitle: String?
     var observedHR: Double?
+    var observedAt: Date?
 
     private var dark: Bool { colorScheme == .dark }
     private var surface: Color { dark ? Theme.pitchBlack : Theme.sand }
@@ -73,6 +74,7 @@ struct NotificationCheckInView: View {
             var info: [String: String] = [:]
             if let eventID { info["eventID"] = eventID }
             if let observedHR { info["hr"] = String(Int(observedHR)) }
+            if let observedAt { info["at"] = ISO8601DateFormatter().string(from: observedAt) }
             let action = answer == .very ? "very" : answer == .aBit ? "abit" : "notreally"
             // Records the answer, then pushes the "Protect your week" notification to reschedule the next one.
             Task { await NotificationActions.shared.handle(action: action, info: info) }

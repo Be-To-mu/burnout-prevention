@@ -35,7 +35,8 @@ targets:
         CFBundleName: Doula
         DoulaLaptopURL: $(DOULA_LAPTOP_URL)
         UILaunchScreen: {}
-        UIBackgroundModes: [remote-notification]
+        UIBackgroundModes: [remote-notification, fetch]
+        BGTaskSchedulerPermittedIdentifiers: ["$(PRODUCT_BUNDLE_IDENTIFIER).refresh"]
         NSHealthShareUsageDescription: Reads sample health data to learn what stresses you and what helps you recover.
         NSHealthUpdateUsageDescription: Writes sample health data for the demo.
         NSCalendarsFullAccessUsageDescription: Reads your demo calendar and adds or updates events you approve.

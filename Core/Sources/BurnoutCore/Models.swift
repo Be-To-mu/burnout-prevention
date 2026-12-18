@@ -14,12 +14,14 @@ public struct CalEvent: Codable, Hashable, Sendable, Identifiable {
     public var attendeeEmails: [String]
     public var isOnline: Bool
     public var calendarID: String
+    public var isAllDay: Bool?
 
     public init(id: String, title: String, notes: String, start: Date, end: Date, organizerEmail: String?,
-                organizerIsSelf: Bool, attendeeEmails: [String], isOnline: Bool, calendarID: String) {
+                organizerIsSelf: Bool, attendeeEmails: [String], isOnline: Bool, calendarID: String, isAllDay: Bool? = nil) {
         self.id = id; self.title = title; self.notes = notes; self.start = start; self.end = end
         self.organizerEmail = organizerEmail; self.organizerIsSelf = organizerIsSelf
         self.attendeeEmails = attendeeEmails; self.isOnline = isOnline; self.calendarID = calendarID
+        self.isAllDay = isAllDay
     }
 
     public var duration: TimeInterval { end.timeIntervalSince(start) }

@@ -54,6 +54,7 @@ struct ProfileView: View {
             .padding(.top, 10)
             VStack(spacing: 4) {
                 Text(model.personName).font(.title2.weight(.semibold)).foregroundStyle(Theme.card)
+                SampleDataBadge().background(Theme.card, in: Capsule())
                 Text(subtitle).font(.subheadline).foregroundStyle(Theme.onDarkSecondary).multilineTextAlignment(.center)
             }
             OutlinePill(title: "Settings") { showingSettings = true }
@@ -63,7 +64,7 @@ struct ProfileView: View {
     }
 
     private var subtitle: String {
-        let best = model.snapshot?.recovery.first.map { "\($0.activity.label) calms you most" }
+        let best = model.snapshot?.recovery.first(where: { $0.drop > 0 }).map { "Top recovery activity · \($0.activity.label)" }
         let cause = (model.snapshot?.factorScores ?? []).first(where: \.isStressor).map { model.label($0.factor) }
         return [best, cause.map { "watch out for \($0)" }].compactMap { $0 }.joined(separator: " · ")
             .capitalizedFirst.ifEmpty("Still learning your patterns")
@@ -76,7 +77,7 @@ struct ProfileView: View {
         ForEach(calm, id: \.activity.id) { item in
             MomentRow(icon: item.activity.symbol, kicker: (item.score.map { "Measured · \($0.samples) times" } ?? (item.source == .calendar ? "Found in your calendar" : "Added by you")) + (library.isLiked(item.activity) ? " · ♥ liked" : ""),
                       title: item.activity.name,
-                      detail: item.score.map { "Heart rate settles \(Int($0.drop * 100))% faster" } ?? "Doula will learn how well this works",
+                      detail: item.score.map { "Heart rate averaged \(Int($0.drop * 100))% lower" } ?? "Doula will learn how well this works",
                       tone: Theme.oliveLeaf, accent: Theme.calmText)
         }
     }
@@ -89,7 +90,7 @@ struct ProfileView: View {
             MomentRow(icon: "waveform.path.ecg",
                       kicker: m.event.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)),
                       title: m.event.title,
-                      detail: [m.lift.map { "+\(Int($0 * 100))% heart rate" },
+                      detail: [m.lift.map { "\($0.formatted(.percent.precision(.fractionLength(0)).sign(strategy: .always()))) heart rate" },
                                m.answer.map { $0 == .very ? "you said very stressful" : $0 == .aBit ? "you said a bit stressful" : "you said not really" }]
                         .compactMap { $0 }.joined(separator: " · "),
                       tone: Theme.rosyGranite, accent: Theme.stressText)

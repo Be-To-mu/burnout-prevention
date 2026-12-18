@@ -25,6 +25,7 @@ struct NotificationFlowTests {
         #expect(move.content.categoryIdentifier == Category.moveOwn)
         #expect(move.content.body.contains("back-to-back"))
         #expect(move.content.body.contains("Product walkthrough"))
+        #expect(move.content.body.contains(cal.title))
         let fallback = try #require(sent.first { $0.identifier.hasPrefix("fallback-") })
         #expect((fallback.trigger as? UNTimeIntervalNotificationTrigger)?.timeInterval == 60)
         #expect(model.confirmations.contains { $0.eventID == ids.demo && $0.answer == .very })
@@ -79,7 +80,16 @@ struct NotificationFlowTests {
         #expect(fb.content.body.contains("20 min to recover"))
         #expect(!fb.content.body.contains("15 min to prepare"))
 
-        await actions.handle(action: "addblocks", info: fb.content.userInfo as! [String: String])
+        let info = fb.content.userInfo as! [String: String]
+        await actions.handle(action: UNNotificationDefaultActionIdentifier, info: info, category: Category.fallback)
+        guard case .proposal(let plan)? = model.notificationSheet?.content else {
+            Issue.record("Expected a review of the proposed blocks")
+            return
+        }
+        #expect(plan.fallback?.recover == info.interval("recover"))
+        #expect(plan.move == nil)
+        #expect(plan.calendarID == cal.calendarIdentifier)
+        await actions.handle(action: "addblocks", info: info)
         let day = Calendar.current.startOfDay(for: store.event(withIdentifier: ids.walkthrough)!.startDate)
         #expect(model.calendar.events(from: day, to: day + 86400).contains { $0.title.hasPrefix("Recover after") })
         try model.calendar.resetDemo()
@@ -93,7 +103,7 @@ struct NotificationFlowTests {
         let tap = UNNotificationDefaultActionIdentifier
 
         await actions.handle(action: tap, info: ["eventID": ids.demo, "hr": "104"], category: Category.checkIn)
-        guard case let .checkIn(id, title, hr)? = model.notificationSheet?.content else {
+        guard case let .checkIn(id, title, hr, _)? = model.notificationSheet?.content else {
             Issue.record("A check-in notification should open its question.")
             return
         }
@@ -110,10 +120,80 @@ struct NotificationFlowTests {
         #expect(model.notificationSheet == nil)
 
         await actions.handle(action: tap, info: ["kind": "endEvent"])
-        guard case .checkIn(nil, nil, nil)? = model.notificationSheet?.content else {
+        guard case .checkIn(nil, nil, nil, nil)? = model.notificationSheet?.content else {
             Issue.record("A check-in without calendar context should still open its question.")
             return
         }
+    }
+
+    @Test func staleNotificationCannotMoveIntoNewBooking() async throws {
+        let (model, store, cal, ids, _) = try await makeWorld()
+        defer { try? store.removeCalendar(cal, commit: true) }
+        let actions = NotificationActions()
+        var sent: [UNNotificationRequest] = [], cancelled: [String] = []
+        actions.model = model
+        actions.send = { sent.append($0) }
+        actions.cancel = { cancelled.append($0) }
+        await actions.handle(action: "very", info: ["eventID": ids.demo])
+        let content = try #require(sent.first { $0.identifier.hasPrefix("move-") }?.content)
+        let info = content.userInfo as! [String: String]
+        let slot = try #require(info.slot)
+        _ = try model.calendar.create(title: "New booking", slot: slot)
+        await actions.handle(action: "move", info: info)
+        #expect(store.event(withIdentifier: ids.walkthrough)?.startDate == info.date("originalStart"))
+        #expect(sent.last?.identifier.hasPrefix("error-") == true)
+        #expect(!cancelled.contains("fallback-" + ids.walkthrough))
+        try model.calendar.resetDemo()
+    }
+
+    @Test func delayedContextFreeAnswerCannotTargetCurrentMeeting() async throws {
+        let (model, store, cal, ids, now) = try await makeWorld()
+        defer { try? store.removeCalendar(cal, commit: true) }
+        let actions = NotificationActions()
+        var sent: [UNNotificationRequest] = []
+        actions.model = model
+        actions.send = { sent.append($0) }
+        await actions.handle(action: UNNotificationDefaultActionIdentifier, info: ["kind": "endEvent", "at": now.iso])
+        guard case let .checkIn(id, _, _, _)? = model.notificationSheet?.content else {
+            Issue.record("Missing generic check-in"); return
+        }
+        #expect(id == ids.demo)
+        await actions.handle(action: "very", info: ["at": (now - 5 * 3600).iso])
+        #expect(!sent.contains { $0.identifier.hasPrefix("move-") })
+    }
+
+    @Test func controllerFallbackUsesSpikeTimeAndOpensOnce() async throws {
+        let (model, store, cal, ids, now) = try await makeWorld()
+        defer { try? store.removeCalendar(cal, commit: true) }
+        let fallback = LaptopState.CheckIn(id: UUID(), at: now, hr: 104, profile: .moviePerson)
+        await model.showMissedCheckIn(fallback)
+        guard case let .checkIn(id, _, hr, at)? = model.notificationSheet?.content else {
+            Issue.record("Expected the foreground check-in"); return
+        }
+        #expect(id == ids.demo && hr == 104 && at == now)
+        model.notificationSheet = nil
+        await model.showMissedCheckIn(fallback)
+        #expect(model.notificationSheet == nil)
+    }
+
+    @Test func normalModeKeepCancelsTimeoutAndOffersEveningReminder() async throws {
+        let (model, store, cal, ids, _) = try await makeWorld()
+        defer { try? store.removeCalendar(cal, commit: true) }
+        model.demoMode = false
+        let actions = NotificationActions()
+        var sent: [UNNotificationRequest] = [], cancelled: [String] = []
+        actions.model = model
+        actions.send = { sent.append($0) }
+        actions.cancel = { cancelled.append($0) }
+        await actions.handle(action: "very", info: ["eventID": ids.demo])
+        let fallback = try #require(sent.first { $0.identifier == "fallback-" + ids.walkthrough })
+        #expect((fallback.trigger as? UNTimeIntervalNotificationTrigger)?.timeInterval == 1800)
+        await actions.handle(action: "keep", info: ["eventID": ids.walkthrough])
+        #expect(cancelled.contains(fallback.identifier))
+        let reminder = try #require(sent.last?.trigger as? UNCalendarNotificationTrigger)
+        #expect(reminder.dateComponents.hour == 19)
+        #expect(reminder.dateComponents.minute == 0)
+        #expect(sent.last?.content.categoryIdentifier == Category.fallback)
     }
 
     private func makeWorld() async throws -> (AppModel, EKEventStore, EKCalendar, (demo: String, walkthrough: String), Date) {
@@ -123,7 +203,8 @@ struct NotificationFlowTests {
         try #require(try await calendarStore.requestAccess())
         let cal = EKCalendar(for: .event, eventStore: store)
         cal.title = "Burnout notification test"
-        cal.source = try #require(store.sources.first { $0.sourceType == .local })
+        let local = try #require(store.sources.first { $0.sourceType == .local })
+        cal.source = local
         try store.saveCalendar(cal, commit: true)
         calendarStore.demoCalendarID = cal.calendarIdentifier
 

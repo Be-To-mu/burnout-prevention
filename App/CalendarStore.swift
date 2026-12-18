@@ -7,7 +7,7 @@ final class CalendarStore {
     enum Failure: LocalizedError {
         case accessDenied, noDemoCalendar, eventUnavailable, outsideDemoCalendar, notOrganizer
         case readOnlyCalendar, invalidSlot, missingIdentifier, unreadableMoveLog
-        case missingTitle, calendarChanged, eventChanged
+        case missingTitle, calendarChanged, eventChanged, slotTaken
 
         var errorDescription: String? {
             switch self {
@@ -23,6 +23,7 @@ final class CalendarStore {
             case .missingTitle: "Enter an event title."
             case .calendarChanged: "Open the editor again to use the selected calendar."
             case .eventChanged: "Open this event again to see the latest details."
+            case .slotTaken: "That time is no longer available. Review a new time in Today."
             }
         }
     }
@@ -48,6 +49,10 @@ final class CalendarStore {
     }
 
     private let store: EKEventStore
+    #if DEBUG && targetEnvironment(simulator)
+    // Seed and query the same store. A second EKEventStore may not see the new calendar until its change notification.
+    var simulatorStore: EKEventStore { store }
+    #endif
     private let defaults: UserDefaults
     private let moveLogURL: URL
     private let selectionKey = "demoCalendarID"
@@ -64,10 +69,16 @@ final class CalendarStore {
             if let selection = defaults.string(forKey: selectionKey) { return selection }
             let account = selfEmail.split(separator: "@")[0]
             return calendars().first {
-                $0.source.title.localizedCaseInsensitiveContains(account)
+                $0.allowsContentModifications && ($0.source.title.localizedCaseInsensitiveContains(account) ||
+                    $0.title.localizedCaseInsensitiveCompare(selfEmail) == .orderedSame)
             }?.calendarIdentifier
         }
         set { defaults.set(newValue, forKey: selectionKey) }
+    }
+
+    var demoCalendarName: String? {
+        guard hasAccess, let calendar = demoCalendar else { return nil }
+        return "\(calendar.title) (\(calendar.source.title))"
     }
 
     func requestAccess() async throws -> Bool {
@@ -82,7 +93,7 @@ final class CalendarStore {
     var permissionProblem: Failure? {
         switch authorizationStatus {
         case .notDetermined: nil
-        case .fullAccess: demoCalendarID == nil ? .noDemoCalendar : nil
+        case .fullAccess: demoCalendar == nil ? .noDemoCalendar : nil
         default: .accessDenied
         }
     }
@@ -103,7 +114,7 @@ final class CalendarStore {
                 organizerEmail: event.organizer.flatMap(email), organizerIsSelf: event.organizer?.isCurrentUser ?? true,
                 attendeeEmails: (event.attendees ?? []).filter { !$0.isCurrentUser }.compactMap(email),
                 isOnline: ["meet.google", "zoom", "teams"].contains { location.localizedCaseInsensitiveContains($0) },
-                calendarID: calendar.calendarIdentifier
+                calendarID: calendar.calendarIdentifier, isAllDay: event.isAllDay
             )
         }.sorted { $0.start == $1.start ? $0.id < $1.id : $0.start < $1.start }
     }
@@ -147,6 +158,68 @@ final class CalendarStore {
         try update(event, eventID: eventID, title: nil, slot: slot, in: calendar)
     }
 
+    /// A quick action must still refer to the exact event and free slot the person reviewed.
+    func moveConfirmed(eventID: String, original: Draft.Details, to slot: DateInterval,
+                       calendarID: String, at now: Date) throws {
+        let calendar = try writableDemoCalendar()
+        guard calendar.calendarIdentifier == calendarID else { throw Failure.calendarChanged }
+        let event = try writableEvent(eventID, in: calendar)
+        guard try details(for: event) == original, !event.isAllDay, original.start > now,
+              slot.duration == original.end.timeIntervalSince(original.start) else { throw Failure.eventChanged }
+        try checkAvailability(slot, at: now, excluding: eventID)
+        try update(event, eventID: eventID, title: nil, slot: slot, in: calendar)
+    }
+
+    private func checkAvailability(_ slot: DateInterval, at now: Date, excluding id: String? = nil) throws {
+        guard slot.start > now, slot.duration > 0 else { throw Failure.slotTaken }
+        guard !events(from: slot.start, to: slot.end).contains(where: {
+            $0.id != id && $0.start < slot.end && $0.end > slot.start
+        }) else { throw Failure.slotTaken }
+    }
+
+    /// Validate every block before staging a single EventKit transaction and reset log.
+    func bookConfirmed(_ blocks: [(title: String, slot: DateInterval)], calendarID: String, at now: Date,
+                       around event: CalEvent? = nil) throws {
+        let calendar = try writableDemoCalendar()
+        guard calendar.calendarIdentifier == calendarID else { throw Failure.calendarChanged }
+        if let event {
+            guard events(from: event.start, to: event.end).contains(event) else { throw Failure.eventChanged }
+        }
+        guard !blocks.isEmpty else { throw Failure.invalidSlot }
+        for (index, block) in blocks.enumerated() {
+            guard !block.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw Failure.missingTitle }
+            try checkAvailability(block.slot, at: now)
+            guard !blocks.prefix(index).contains(where: {
+                $0.slot.start < block.slot.end && block.slot.start < $0.slot.end
+            }) else { throw Failure.slotTaken }
+        }
+        try saveChanges(in: calendar) { log in
+            for block in blocks {
+                _ = try stage(title: block.title, slot: block.slot, in: calendar, log: &log)
+            }
+        }
+    }
+
+    func validate(_ suggestion: BackToBackMove, at now: Date = .now) throws {
+        let calendar = try writableDemoCalendar()
+        guard calendar.calendarIdentifier == suggestion.event.calendarID else { throw Failure.calendarChanged }
+
+        let event = suggestion.event
+        let neighbour = suggestion.neighbour
+        let buffer = BackToBackMove.minimumBreak
+        let scheduled = events(from: min(event.start, neighbour.start, suggestion.slot.start - buffer),
+                               to: max(event.end, neighbour.end, suggestion.slot.end + buffer))
+        guard min(event.start, neighbour.start) > now, scheduled.contains(event), scheduled.contains(neighbour) else {
+            throw Failure.eventChanged
+        }
+        guard suggestion.slotIsFree(in: scheduled) else { throw Failure.slotTaken }
+    }
+
+    func move(_ suggestion: BackToBackMove, at now: Date = .now) throws {
+        try validate(suggestion, at: now)
+        try move(eventID: suggestion.event.id, to: suggestion.slot)
+    }
+
     private func update(_ event: EKEvent, eventID: String, title: String?, slot: DateInterval, in calendar: EKCalendar) throws {
         let moves = event.startDate != slot.start || event.endDate != slot.end
         let renames = title != nil && title != event.title
@@ -175,17 +248,21 @@ final class CalendarStore {
     }
 
     private func create(title: String, slot: DateInterval, in calendar: EKCalendar) throws -> String {
+        try saveChanges(in: calendar) { log in
+            try stage(title: title, slot: slot, in: calendar, log: &log)
+        }
+    }
+
+    private func stage(title: String, slot: DateInterval, in calendar: EKCalendar, log: inout MoveLog) throws -> String {
         let event = EKEvent(eventStore: store)
         event.calendar = calendar
         event.title = title
         event.startDate = slot.start
         event.endDate = slot.end
-        return try saveChanges(in: calendar) { log in
-            try store.save(event, span: .thisEvent, commit: false)
-            guard let id = event.eventIdentifier else { throw Failure.missingIdentifier }
-            log.recordCreated(eventID: id)
-            return id
-        }
+        try store.save(event, span: .thisEvent, commit: false)
+        guard let id = event.eventIdentifier else { throw Failure.missingIdentifier }
+        log.recordCreated(eventID: id)
+        return id
     }
 
     func resetDemo() throws {

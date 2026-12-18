@@ -11,7 +11,7 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
-                    Text("Doula uses sample health data so the demo works without a watch. Everything stays on this iPhone.")
+                    Text("Doula reads and writes tagged sample data in Apple Health. Health data stays on this iPhone.")
                         .font(.footnote).foregroundStyle(Theme.muted)
                 }
                 Section("You") {
@@ -25,13 +25,17 @@ struct SettingsView: View {
                           systemImage: model.laptopConnected ? "checkmark.circle.fill" : "circle.dashed")
                         .foregroundStyle(model.laptopConnected ? Theme.calmText : Theme.muted)
                     Toggle("Demo mode (fallback after 1 min)", isOn: $model.demoMode).tint(Theme.plum)
+                        .onChange(of: model.demoMode) { Task { await model.refresh() } }
                 }
                 Section("Sample person") {
-                    Picker("Profile", selection: $model.profile) {
+                    Picker("Profile", selection: Binding(get: { model.profile }, set: { profile in
+                        guard profile != model.profile else { return }
+                        Task { await model.loadSamples(for: profile) }
+                    })) {
                         Text("Walker").tag(ProfileID.walker)
                         Text("Movie lover").tag(ProfileID.moviePerson)
                     }
-                    .pickerStyle(.segmented)
+                    .pickerStyle(.segmented).disabled(model.isWorking)
                     Button("Load sample data") { Task { await model.loadSamples() } }.disabled(model.isWorking)
                     Button("Reset demo", role: .destructive) { Task { await model.reset() } }.disabled(model.isWorking)
                     if model.isWorking { ProgressView() }
@@ -40,8 +44,9 @@ struct SettingsView: View {
                     Button("Open calendar") { showingCalendar = true }
                     Picker("Demo calendar", selection: Binding(
                         get: { model.calendar.demoCalendarID ?? "" },
-                        set: { model.calendar.demoCalendarID = $0; Task { await model.refresh() } })) {
-                        ForEach(model.calendar.calendars(), id: \.calendarIdentifier) { c in
+                        set: { model.calendar.demoCalendarID = $0.isEmpty ? nil : $0; Task { await model.refresh() } })) {
+                        Text("Choose calendar").tag("")
+                        ForEach(model.calendar.calendars().filter(\.allowsContentModifications), id: \.calendarIdentifier) { c in
                             Text("\(c.title) · \(c.source.title)").tag(c.calendarIdentifier)
                         }
                     }

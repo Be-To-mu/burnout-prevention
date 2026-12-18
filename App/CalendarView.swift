@@ -4,6 +4,7 @@ import SwiftUI
 import UIKit
 
 struct CalendarView: View {
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     let store: CalendarStore
@@ -34,6 +35,7 @@ struct CalendarView: View {
             }
             .navigationTitle("Calendar")
             .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
                 if calendarID != nil {
                     ToolbarItem(placement: .primaryAction) {
                         Button("Add Event", systemImage: "plus") { openDraft() }
