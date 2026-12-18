@@ -14,6 +14,10 @@ struct CalmingActivity: Identifiable, Hashable, Codable {
     var detects: Activity?      // which calendar activity Doula measures for it
     var custom = false
 
+    static func matching(_ activity: Activity) -> CalmingActivity? {
+        catalog.first { $0.detects == activity }
+    }
+
     static let catalog: [CalmingActivity] = [
         .init(id: "walk", name: "Walk", symbol: "figure.walk", tone: .moss, minutes: 30, detects: .walk),
         .init(id: "yoga", name: "Yoga", symbol: "figure.yoga", tone: .cocoa, minutes: 45, detects: .yoga),
@@ -51,12 +55,21 @@ final class ActivityLibrary {
     func isLiked(_ a: CalmingActivity) -> Bool { liked.contains(a.id) }
     func toggleLike(_ a: CalmingActivity) {
         if liked.contains(a.id) { liked.remove(a.id) } else { liked.insert(a.id) }
-        defaults.set(Array(liked), forKey: "likedActivities")
+        saveLikes()
     }
+
+    private func saveLikes() { defaults.set(Array(liked), forKey: "likedActivities") }
 
     static let demoDefaults = ["walk", "yoga", "movie", "reading", "friend"]
 
-    func replace(with list: [CalmingActivity]) { added = list; save() }
+    func finishOnboarding(with list: [CalmingActivity]) {
+        guard !list.isEmpty else { return }
+        added = list
+        liked = Set(list.map(\.id))
+        save()
+        saveLikes()
+    }
+
 
     func contains(_ a: CalmingActivity) -> Bool { added.contains { $0.id == a.id } }
     func add(_ a: CalmingActivity) { guard !contains(a) else { return }; added.append(a); save() }
@@ -80,17 +93,39 @@ final class ActivityLibrary {
         var out: [CalmItem] = []
         func has(_ a: CalmingActivity) -> Bool { out.contains { $0.activity.id == a.id } }
         for r in recovery where r.drop > 0.02 {
-            if let a = CalmingActivity.catalog.first(where: { $0.detects == r.activity }), !has(a) { out.append(.init(activity: a, score: r, source: .measured)) }
+            if let a = CalmingActivity.matching(r.activity), !has(a) { out.append(.init(activity: a, score: r, source: .measured)) }
         }
         for f in found {
-            if let a = CalmingActivity.catalog.first(where: { $0.detects == f }), !has(a) { out.append(.init(activity: a, score: nil, source: .calendar)) }
+            if let a = CalmingActivity.matching(f), !has(a) { out.append(.init(activity: a, score: nil, source: .calendar)) }
         }
         for a in added where !has(a) { out.append(.init(activity: a, score: nil, source: .added)) }
         return out
     }
 }
 
-/// Tall rounded card: black-and-white photo under a black overlay, white text on the card, optional heart.
+/// Uses the same crop in the onboarding gallery, favourites and activity thumbnails.
+struct ActivityPhoto: View {
+    var activity: CalmingActivity
+    var body: some View {
+        GeometryReader { bounds in
+            if let image = UIImage(named: "activity-\(activity.id)") {
+                let scale = max(bounds.size.width / image.size.width, bounds.size.height / image.size.height)
+                let width = image.size.width * scale
+                let height = image.size.height * scale
+                Image(uiImage: image).resizable().interpolation(.high).frame(width: width, height: height)
+                    .offset(x: (bounds.size.width - width) / 2,
+                            y: (bounds.size.height - height) * (activity.id == "walk" ? 0.33 : 0.5))
+                    .saturation(0.58)
+            } else {
+                Color(hex: 0x485931).overlay {
+                    Image(systemName: activity.symbol).resizable().scaledToFit()
+                        .foregroundStyle(Theme.platinum).frame(maxWidth: 52, maxHeight: 52).padding(10)
+                }
+            }
+        }.clipped().accessibilityHidden(true)
+    }
+}
+
 struct ActivityCard: View {
     var activity: CalmingActivity
     var caption: String?
@@ -100,22 +135,14 @@ struct ActivityCard: View {
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            if let photo = UIImage(named: "activity-\(activity.id)") {
-                Color.clear.overlay(Image(uiImage: photo).resizable().scaledToFill().grayscale(1))
-                Color.black.opacity(0.38)
-            } else {
-                LinearGradient(colors: [Color(white: 0.22), .black], startPoint: .top, endPoint: .bottom)
-                Image(systemName: activity.symbol)
-                    .font(.system(size: 54, weight: .light)).foregroundStyle(.white.opacity(0.85))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
+            ActivityPhoto(activity: activity)
             LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .center, endPoint: .bottom)
             VStack(alignment: .leading, spacing: 4) {
                 if let caption {
                     Text(caption).font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.9))
                 }
                 HStack(alignment: .lastTextBaseline) {
-                    Text(activity.name.uppercased()).font(.cardTitle).tracking(0.8).foregroundStyle(.white)
+                    Text(activity.name).font(.doulaTitle(.title3).weight(.medium)).foregroundStyle(.white)
                         .lineLimit(2).minimumScaleFactor(0.8)
                     Spacer(minLength: 4)
                     if let menu { menu }
@@ -130,7 +157,7 @@ struct ActivityCard: View {
                 Button(action: onLike) {
                     Image(systemName: liked ? "heart.fill" : "heart")
                         .font(.headline).foregroundStyle(.white)
-                        .frame(width: 40, height: 40)
+                        .frame(width: 44, height: 44)
                         .background(.black.opacity(0.35), in: Circle())
                         .symbolEffect(.bounce, value: liked)
                 }

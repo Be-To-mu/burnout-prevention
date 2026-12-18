@@ -4,6 +4,7 @@ import SwiftUI
 /// Open questions from the last 5 days, shown in Insights. Four at a time; answered ones disappear.
 struct CheckInsSection: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showAllStress = false
     @State private var showAllCalm = false
 
@@ -11,43 +12,48 @@ struct CheckInsSection: View {
         let open = model.openCheckIns
         let stress = open.compactMap { if case .stress(let m) = $0 { m } else { nil } }
         let calm = open.compactMap { if case .calm(let m) = $0 { m } else { nil } }
-        SectionTitle(text: "Recent events")
-        if stress.isEmpty && calm.isEmpty {
-            Card { Label("You're all caught up.", systemImage: "checkmark.circle").foregroundStyle(Theme.calmText) }
-        }
-        if !stress.isEmpty {
-            ForEach(Array((showAllStress ? stress : Array(stress.prefix(4))))) { m in
-                CheckInCard(kicker: m.event.start.short, title: "\(m.event.title) looked stressful. Was it?",
-                            detail: m.lift.map { "Heart rate +\(Int($0 * 100))% above your normal" },
-                            choices: [("Very stressful", Theme.pitchBlack, Theme.platinum), ("A bit", Theme.oliveLeaf, Theme.onAccent),
-                                      ("Not really", Theme.rosyGranite.opacity(0.25), Theme.pitchBlack)]) { i in
-                    Task { await NotificationActions.shared.handle(action: ["very", "abit", "notreally"][i], info: ["eventID": m.id]) }
+        if open.isEmpty {
+            NavigationLink { EventHistoryView() } label: {
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
+                layout {
+                    Label("All caught up", systemImage: "checkmark.circle")
+                    HStack {
+                        Spacer(minLength: 0)
+                        Text("All past events")
+                        Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                    }
                 }
+                .font(.subheadline.weight(.medium)).foregroundStyle(Theme.moss)
+                .padding(.horizontal, 16).padding(.vertical, 10).frame(minHeight: 49)
+                .background(Theme.pale, in: RoundedRectangle(cornerRadius: 17))
             }
-            if stress.count > 4 && !showAllStress { ShowMore(count: stress.count - 4) { showAllStress = true } }
-        }
-        if !calm.isEmpty {
-            ForEach(Array((showAllCalm ? calm : Array(calm.prefix(4))))) { m in
-                CheckInCard(kicker: m.event.start.short, title: "Did \(m.event.title.lowercased()) help you unwind?",
-                            detail: m.drop.flatMap { $0 > 0.01 ? "Heart rate settled \(Int($0 * 100))% afterwards" : nil },
-                            choices: [("Yes", Theme.oliveLeaf, Theme.onAccent), ("Not really", Theme.rosyGranite.opacity(0.25), Theme.pitchBlack)]) { i in
-                    withAnimation { model.rate(m, helped: i == 0) }
+        } else {
+            VStack(spacing: 12) {
+                HStack(alignment: .firstTextBaseline) {
+                    SectionTitle(text: "Recent events")
+                    Spacer()
+                    NavigationLink { EventHistoryView() } label: {
+                        Label("All past events", systemImage: "clock.arrow.circlepath")
+                            .font(.subheadline.weight(.medium)).foregroundStyle(Theme.calmText)
+                            .frame(minHeight: 44)
+                    }
                 }
+                ForEach(stress.prefix(showAllStress ? stress.count : 4)) { m in
+                    CheckInCard(event: m.event, activity: nil, change: m.lift,
+                                question: "How stressful was it?", choices: ["Very", "A bit", "Not really"]) { i in
+                        Task { await NotificationActions.shared.handle(action: ["very", "abit", "notreally"][i], info: ["eventID": m.id]) }
+                    }
+                }
+                if stress.count > 4 && !showAllStress { ShowMore(count: stress.count - 4) { showAllStress = true } }
+                ForEach(calm.prefix(showAllCalm ? calm.count : 4)) { m in
+                    CheckInCard(event: m.event, activity: m.activity, change: m.drop.flatMap { $0 > 0.01 ? -$0 : nil },
+                                question: "Did it help you unwind?", choices: ["Yes", "Not really"]) { i in
+                        model.rate(m, helped: i == 0)
+                    }
+                }
+                if calm.count > 4 && !showAllCalm { ShowMore(count: calm.count - 4) { showAllCalm = true } }
             }
-            if calm.count > 4 && !showAllCalm { ShowMore(count: calm.count - 4) { showAllCalm = true } }
         }
-        NavigationLink { EventHistoryView() } label: {
-            HStack {
-                Image(systemName: "clock.arrow.circlepath").foregroundStyle(Theme.ink)
-                Text("All past events").font(.headline).foregroundStyle(Theme.ink)
-                Spacer()
-                Text("\(model.pastMeetings.count)").foregroundStyle(Theme.muted)
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.muted)
-            }
-            .padding(16)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        }
-        .buttonStyle(.plain)
     }
 }
 
@@ -94,7 +100,7 @@ private struct HistoryRow: View {
                 Button("Not really") { rate(.notReally) }
             } label: {
                 Text(label).font(.subheadline.weight(.semibold))
-                    .foregroundStyle(moment.answer == nil ? Theme.muted : (moment.answer == .very ? Theme.platinum : Theme.pitchBlack))
+                    .foregroundStyle(moment.answer == nil ? Theme.muted : (moment.answer == .very ? Theme.platinum : (moment.answer == .aBit ? Theme.pitchBlack : Theme.ink)))
                     .padding(.horizontal, 12).padding(.vertical, 7)
                     .background(fill, in: Capsule())
             }
@@ -125,7 +131,7 @@ private struct ShowMore: View {
     var count: Int; var action: () -> Void
     var body: some View {
         Button(action: action) {
-            Text("Show \(count) more").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.pitchBlack)
+            Text("Show \(count) more").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
                 .frame(maxWidth: .infinity).padding(.vertical, 12)
                 .background(Theme.rosyGranite.opacity(0.25), in: Capsule())
         }
@@ -134,25 +140,64 @@ private struct ShowMore: View {
 }
 
 /// One open question, answered in one tap.
-struct CheckInCard: View {
-    var kicker: String; var title: String; var detail: String?
-    var choices: [(String, Color, Color)]   // label, fill, text
-    var choose: (Int) -> Void
+private struct CheckInCard: View {
+    let event: CalEvent
+    let activity: Activity?
+    let change: Double?
+    let question: String
+    let choices: [String]
+    let choose: (Int) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        Card {
-            Text(kicker).font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
-            Text(title).font(.headline).foregroundStyle(Theme.ink)
-            if let detail { Text(detail).font(.subheadline).foregroundStyle(Theme.muted) }
-            HStack(spacing: 8) {
-                ForEach(Array(choices.enumerated()), id: \.offset) { i, c in
-                    Button { withAnimation { choose(i) } } label: {
-                        Text(c.0).font(.subheadline.weight(.semibold)).foregroundStyle(c.2)
-                            .frame(maxWidth: .infinity).padding(.vertical, 10)
-                            .background(c.1, in: Capsule())
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                if !typeSize.isAccessibilitySize {
+                    thumbnail.frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 14))
+                }
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+                layout {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(event.title).font(.headline)
+                        Text(event.start.short).font(.footnote).foregroundStyle(Theme.muted)
                     }
-                    .buttonStyle(.plain)
+                    Spacer(minLength: 0)
+                    if let change {
+                        let percent = Int(abs(change) * 100)
+                        HStack(spacing: 3) {
+                            Image(systemName: "heart.fill").font(.footnote)
+                            Text("\(change < 0 ? "↓" : "↑") \(percent)%").font(.subheadline.weight(.semibold))
+                        }
+                        .foregroundStyle(change < 0 ? Theme.calmText : Theme.stressText)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Heart rate \(percent) percent \(change < 0 ? "lower" : "higher")")
+                    }
                 }
             }
+            .accessibilityElement(children: .combine)
+            Text(question).font(.doulaTitle(.title2).weight(.medium))
+            let layout = typeSize >= .xxLarge ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+            layout {
+                ForEach(choices.indices, id: \.self) { i in
+                    Button { withAnimation { choose(i) } } label: {
+                        Text(choices[i]).font(.subheadline.weight(.medium)).foregroundStyle(Theme.moss)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .background(Theme.pale.opacity(0.75), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(choices[i]), \(event.title)")
+                }
+            }
+        }.foregroundStyle(Theme.ink).padding(.horizontal, 17).padding(.vertical, 14).gardenSurface()
+    }
+
+    @ViewBuilder private var thumbnail: some View {
+        if let activity, let match = CalmingActivity.matching(activity) {
+            ActivityPhoto(activity: match)
+        } else {
+            Image(systemName: "person.2").font(.title3.weight(.medium))
+                .foregroundStyle(Theme.stressText).frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Theme.stressText.opacity(0.1)).accessibilityHidden(true)
         }
     }
 }

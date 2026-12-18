@@ -1,7 +1,6 @@
 import BurnoutCore
 import SwiftUI
 
-/// Home: favourites as wide photo cards, everything that calms you as tiles, then calm over time.
 struct TodayView: View {
     @Environment(AppModel.self) private var model
     @Environment(ActivityLibrary.self) private var library
@@ -10,53 +9,70 @@ struct TodayView: View {
     @State private var showingCalendar = false
     @State private var showingSettings = false
     @State private var scheduling: CalmingActivity?
+    @State private var showingTrends = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .largeTitle) private var statusSize = 44
 
     var body: some View {
         let list = library.calmList(recovery: model.snapshot?.recovery ?? [], found: model.calendarCalmers)
         let favourites = list.filter { library.isLiked($0.activity) }
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    header
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 10) {
+                        PageTitle(text: "Doula")
+                        Spacer()
+                        RoundIcon(symbol: "calendar", label: "Calendar") { showingCalendar = true }
+                        RoundIcon(symbol: "person", label: "Profile") { showingProfile = true }
+                    }
+                    .padding(.bottom, 20)
                     today
                     if !favourites.isEmpty {
-                        SectionTitle(text: "Your favourites")
-                        ForEach(favourites, id: \.activity.id) { item in
-                            FavouriteCard(item: item) { scheduling = item.activity }
+                        SectionTitle(text: "Your favourites").padding(.top, 25).padding(.bottom, 13)
+                        let count = typeSize.isAccessibilitySize || favourites.count == 1 ? 1 : 2
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: count), spacing: 12) {
+                            ForEach(favourites, id: \.activity.id) { item in
+                                FavouriteCard(item: item) { scheduling = item.activity }
+                            }
                         }
                     }
-                    SectionTitle(text: "What calms you")
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(alignment: .top, spacing: 14) {
-                            ForEach(list, id: \.activity.id) { item in
-                                CalmTile(activity: item.activity, liked: library.isLiked(item.activity),
-                                         tap: { scheduling = item.activity }, like: { library.toggleLike(item.activity) })
-                            }
-                            Button { showingCatalog = true } label: {
-                                VStack(spacing: 8) {
-                                    RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.card)
-                                        .overlay(Image(systemName: "plus").font(.title.weight(.light)).foregroundStyle(Theme.bark))
-                                        .frame(width: 84, height: 84)
-                                    Text("Add").font(.footnote).foregroundStyle(Theme.ink)
+                    HStack {
+                        SectionTitle(text: "What calms you")
+                        Spacer()
+                        Button { showingCatalog = true } label: {
+                            Image(systemName: "plus").font(.body.weight(.semibold))
+                                .foregroundStyle(Theme.calmText).frame(width: 32, height: 32)
+                                .background(Theme.pale, in: Circle()).frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityLabel("Add something that calms you")
+                    }
+                    .padding(.trailing, -6).padding(.top, 18).padding(.bottom, 7)
+                    if !list.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(alignment: .top, spacing: 10) {
+                                ForEach(list, id: \.activity.id) { item in
+                                    CalmTile(activity: item.activity, liked: library.isLiked(item.activity),
+                                             tap: { scheduling = item.activity }, like: { library.toggleLike(item.activity) })
+                                        .containerRelativeFrame(.horizontal, count: typeSize.isAccessibilitySize ? 2 : 4, spacing: 10)
                                 }
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Add something that calms you")
                         }
-                        .padding(.horizontal, 20)
+                        .contentMargins(.horizontal, 20, for: .scrollContent).padding(.horizontal, -20)
                     }
-                    .padding(.horizontal, -20)
-
-                    let flagged = model.flaggedUpcoming
-                    if !flagged.isEmpty {
-                        SectionTitle(text: "This week")
-                        ForEach(flagged) { f in FlaggedRow(flagged: f) }
-                    }
-                    history
+                    VStack(alignment: .leading, spacing: 13) {
+                        let flagged = model.flaggedUpcoming
+                        if !flagged.isEmpty {
+                            SectionTitle(text: "This week")
+                            ForEach(flagged) { f in FlaggedRow(flagged: f) }
+                        }
+                        history
+                    }.padding(.top, 32)
                 }
-                .padding(20)
+                .padding(.horizontal, 20).padding(.top, 11).padding(.bottom, 20)
             }
-            .doulaBackground()
+            .toolbar(.hidden, for: .navigationBar)
+            .tabScrollBackground()
             .refreshable { await model.refresh() }
             .sheet(isPresented: $showingCalendar) { CalendarView(store: model.calendar) { Task { await model.refresh() } } }
             .sheet(isPresented: $showingSettings) { SettingsView() }
@@ -66,67 +82,113 @@ struct TodayView: View {
         }
     }
 
-    private var header: some View {
-        HStack {
-            Text("Doula").font(.brand).foregroundStyle(Theme.ink)
-            Spacer()
-            RoundIcon(symbol: "calendar", label: "Calendar") { showingCalendar = true }
-            RoundIcon(symbol: "person.fill", label: "Profile") { showingProfile = true }
-        }
-    }
-
-    @ViewBuilder private var today: some View {
-        Card {
-            HStack {
-                Text("Today").font(.headline).accessibilityAddTraits(.isHeader)
-                Spacer()
-                SampleDataBadge()
-            }
+    private var today: some View {
+        VStack(alignment: .leading, spacing: 0) {
             if let hr = model.currentHR {
-                let elevated = model.status != .calm
-                let state = model.hasRecentReading ? (elevated ? "Spike" : "Calm") : "Last reading"
-                Label("\(state) · \(Int(hr.rounded())) bpm", systemImage: "waveform.path.ecg")
-                    .font(.title3.weight(.semibold)).foregroundStyle(elevated ? Theme.stressText : Theme.calmText)
-                DisclosureGroup("Four-week trends") {
-                    Spark(title: "Resting heart rate", unit: "bpm", points: model.trend.restingHR, color: Theme.bark)
-                    Spark(title: "Heart rate variability", unit: "ms", points: model.trend.hrv, color: Theme.sage)
-                    Spark(title: "Sleep", unit: "h", points: model.trend.sleepHours, color: Theme.plum)
-                    if let oxygen = model.trend.latestSpO2 {
-                        Text("Blood oxygen \(Int(oxygen.rounded()))%").frame(maxWidth: .infinity, alignment: .leading)
+                reading(hr)
+                Button {
+                    withAnimation { showingTrends.toggle() }
+                } label: {
+                    HStack(spacing: 10) {
+                        Label("Four-week trends", systemImage: "chart.xyaxis.line")
+                        Spacer()
+                        Image(systemName: showingTrends ? "chevron.up" : "chevron.down").font(.footnote.weight(.semibold))
                     }
+                    .font(.subheadline.weight(.medium)).foregroundStyle(Theme.moss)
+                    .frame(maxWidth: .infinity, minHeight: 49).contentShape(Rectangle())
+                    .overlay(alignment: .top) { Theme.moss.opacity(0.14).frame(height: 0.7) }
+                    .padding(.horizontal, 20)
+                }
+                .buttonStyle(.plain)
+                .accessibilityValue(showingTrends ? "Expanded" : "Collapsed")
+                if showingTrends {
+                    VStack(spacing: 0) {
+                        Spark(title: "Resting heart rate", unit: "bpm", points: model.trend.restingHR, color: Theme.moss)
+                        Divider()
+                        Spark(title: "Heart rate variability", unit: "ms", points: model.trend.hrv, color: Theme.calmText)
+                        Divider()
+                        Spark(title: "Sleep", unit: "h", points: model.trend.sleepHours, color: Theme.sleep)
+                        if let oxygen = model.trend.latestSpO2 {
+                            Divider()
+                            LabeledContent("Blood oxygen", value: "\(Int(oxygen.rounded()))%")
+                                .font(.subheadline.weight(.medium)).frame(minHeight: 51)
+                        }
+                    }.padding(.horizontal, 20).background(Theme.card)
                 }
                 if let d = model.proposedDowntime {
                     DoulaButton(title: "Review \(d.activity.label.lowercased()) · \(d.slot.start.short)") {
                         model.notificationSheet = .init(content: .proposal(.init(downtime: d,
                             calendarID: model.calendar.demoCalendarID, calendarName: model.calendar.demoCalendarName)))
-                    }
+                    }.padding([.horizontal, .bottom], 18).padding(.top, showingTrends ? 16 : 0)
                 }
-            } else if model.isWorking {
-                ProgressView()
-            } else if model.calendar.demoCalendarName == nil {
-                DoulaButton(title: "Choose demo calendar") { showingCalendar = true }
             } else {
-                DoulaButton(title: "Load sample data") { Task { await model.loadSamples() } }
+                VStack(alignment: .leading, spacing: 14) {
+                    todayLabel
+                    if model.isWorking {
+                        ProgressView()
+                    } else if model.calendar.demoCalendarName == nil {
+                        DoulaButton(title: "Choose demo calendar") { showingCalendar = true }
+                    } else {
+                        DoulaButton(title: "Load sample data") { Task { await model.loadSamples() } }
+                    }
+                }.padding(20)
             }
             if let issue = model.permissionProblems.first(where: { $0 != CalendarStore.Failure.noDemoCalendar.localizedDescription }) ?? model.lastError {
                 Button(issue) { showingSettings = true }.foregroundStyle(Theme.stressText)
+                    .padding(.horizontal, 20).padding(.bottom, 18)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .foregroundStyle(Theme.ink).background(Theme.pale)
+        .clipShape(RoundedRectangle(cornerRadius: 25, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 25, style: .continuous).strokeBorder(Theme.moss.opacity(0.06), lineWidth: 0.7))
+    }
+
+    private var todayLabel: some View {
+        HStack(spacing: 9) {
+            Text("Today").font(.callout.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            Rectangle().fill(Theme.calmText.opacity(0.33)).frame(width: 1, height: 12)
+            Text("Sample data").font(.caption.weight(.medium)).foregroundStyle(Theme.calmText)
+        }
+    }
+
+    private func reading(_ hr: Double) -> some View {
+        let elevated = model.status != .calm
+        let state = model.hasRecentReading ? (elevated ? "Spike" : "Calm") : "Last reading"
+        return HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                todayLabel
+                Text(state).font(.system(size: model.hasRecentReading ? statusSize : statusSize * 0.7, design: .serif))
+                    .tracking(-1).padding(.top, 10)
+                Label("\(Int(hr.rounded())) bpm", systemImage: "waveform.path.ecg")
+                    .font(.body.weight(.medium)).padding(.top, 3)
+            }
+            .foregroundStyle(elevated ? Theme.stressText : Theme.moss)
+            .padding(.leading, 20).padding(.vertical, 15).layoutPriority(1)
+            Spacer(minLength: 0)
+            if typeSize <= .xLarge {
+                BalanceStones().aspectRatio(4 / 3, contentMode: .fit).frame(maxWidth: 186)
+                    .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .white, location: 0.2)],
+                                         startPoint: .leading, endPoint: .trailing))
+                    .offset(y: 6)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 146, alignment: .leading).clipped()
+        .background(LinearGradient(colors: [Theme.pale, Color(hex: 0xDCE4C9, dark: 0x3B472F)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing))
     }
 
     @ViewBuilder private var history: some View {
         let recent = model.calmHistory.prefix(6)
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Calm over time").font(.title2.weight(.semibold)).foregroundStyle(Theme.ink)
-        }
+        SectionTitle(text: "Calm over time").padding(.top, model.flaggedUpcoming.isEmpty ? 0 : 12)
         Card {
             if recent.isEmpty { Text("Nothing yet — book something you love.").foregroundStyle(Theme.muted) }
             ForEach(Array(recent.enumerated()), id: \.element.id) { i, m in
                 if i > 0 { Divider().overlay(Theme.line) }
                 HStack(spacing: 12) {
-                    Image(systemName: CalmingActivity.catalog.first { $0.detects == m.activity }?.symbol ?? "leaf")
+                    Image(systemName: CalmingActivity.matching(m.activity)?.symbol ?? "leaf")
                         .font(.headline).foregroundStyle(Theme.onAccent)
-                        .frame(width: 36, height: 36).background(Theme.taupe, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .frame(width: 36, height: 36).background(Theme.oliveLeaf, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(m.event.title).font(.headline).foregroundStyle(Theme.ink)
                         Text(m.event.start.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)))
@@ -144,52 +206,57 @@ struct TodayView: View {
     }
 }
 
-private struct RoundIcon: View {
-    var symbol: String; var label: String; var action: () -> Void
+private struct FavouriteCard: View {
+    let item: ActivityLibrary.CalmItem
+    let go: () -> Void
+    @ScaledMetric(relativeTo: .title2) private var height = 190
+
     var body: some View {
-        Button(action: action) {
-            Image(systemName: symbol).font(.title3.weight(.medium)).foregroundStyle(Theme.onAccent)
-                .frame(width: 56, height: 56).background(Theme.taupe, in: Circle())
+        Button(action: go) {
+            VStack(alignment: .leading, spacing: 4) {
+                Spacer(minLength: 50)
+                ViewThatFits(in: .horizontal) {
+                    Text(item.activity.name).font(.doulaTitle(.title).weight(.medium)).fixedSize()
+                    Text(item.activity.name).font(.doulaTitle(.title2).weight(.medium))
+                }
+                .tracking(-0.5)
+                HStack(spacing: 5) {
+                    Text("\(item.activity.minutes) min")
+                    if let score = item.score {
+                        Text("·")
+                        HStack(spacing: 2) {
+                            Image(systemName: "heart.fill").font(.caption2)
+                            Image(systemName: "arrow.down").font(.caption2.weight(.semibold))
+                            Text("\(Int(score.drop * 100))%")
+                        }
+                    } else if item.source == .calendar {
+                        Image(systemName: "calendar")
+                    }
+                }.font(.footnote.weight(.medium))
+            }
+            .foregroundStyle(.white).multilineTextAlignment(.leading)
+            .padding(15).frame(maxWidth: .infinity, minHeight: height, alignment: .bottomLeading)
+            .background {
+                ActivityPhoto(activity: item.activity)
+                    .overlay(LinearGradient(stops: [
+                        .init(color: .clear, location: 0.2),
+                        .init(color: .black.opacity(0.45), location: 0.62),
+                        .init(color: .black.opacity(0.86), location: 1)
+                    ], startPoint: .top, endPoint: .bottom))
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 21, style: .continuous))
+            .overlay(alignment: .topTrailing) {
+                Image(systemName: "arrow.up.right").font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.pitchBlack).frame(width: 34, height: 34)
+                    .background(Theme.platinum.opacity(0.96), in: Circle()).padding(12)
+            }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(label)
-    }
-}
-
-/// Wide photo card for a favourite: name and length top-left, arrow button top-right.
-private struct FavouriteCard: View {
-    var item: ActivityLibrary.CalmItem
-    var go: () -> Void
-    var body: some View {
-        ZStack(alignment: .topLeading) {
-            if let photo = UIImage(named: "activity-\(item.activity.id)") {
-                Color.clear.overlay(Image(uiImage: photo).resizable().scaledToFill().grayscale(1))
-                LinearGradient(colors: [.black.opacity(0.55), .black.opacity(0.15)], startPoint: .topLeading, endPoint: .bottomTrailing)
-            } else {
-                LinearGradient(colors: [Theme.bark, Theme.cocoa], startPoint: .topLeading, endPoint: .bottomTrailing)
-                Image(systemName: item.activity.symbol).font(.system(size: 60, weight: .light)).foregroundStyle(.white.opacity(0.7))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing).padding(30)
-            }
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(item.activity.name).font(.title3.weight(.semibold)).foregroundStyle(.white)
-                    Text(subtitle).font(.subheadline).foregroundStyle(.white.opacity(0.85))
-                }
-                Spacer()
-                Image(systemName: "arrow.right").font(.headline).foregroundStyle(Theme.onAccent)
-                    .frame(width: 44, height: 44).background(Theme.taupe, in: Circle())
-                    .accessibilityHidden(true)
-            }
-            .padding(18)
-        }
-        .frame(height: 190)
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .contentShape(Rectangle())
-        .onTapGesture(perform: go)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel(item.activity.name)
+        .accessibilityValue(subtitle)
         .accessibilityHint("Schedule in your calendar")
     }
+
     private var subtitle: String {
         let length = "\(item.activity.minutes) min"
         if let s = item.score { return "\(length) · \(Int(s.drop * 100))% lower heart rate" }
@@ -197,27 +264,32 @@ private struct FavouriteCard: View {
     }
 }
 
-/// Square taupe tile with a white glyph and the name below (like the reference's body-area row).
 private struct CalmTile: View {
-    var activity: CalmingActivity; var liked: Bool
-    var tap: () -> Void; var like: () -> Void
+    let activity: CalmingActivity
+    let liked: Bool
+    let tap: () -> Void
+    let like: () -> Void
+
     var body: some View {
-        VStack(spacing: 8) {
-            RoundedRectangle(cornerRadius: 18, style: .continuous).fill(liked ? Theme.bark : Theme.taupe)
-                .overlay(Image(systemName: activity.symbol).font(.system(size: 34, weight: .regular)).foregroundStyle(liked ? Theme.platinum : Theme.onAccent))
-                .overlay(alignment: .topTrailing) {
-                    Button(action: like) {
-                        Image(systemName: liked ? "heart.fill" : "heart").font(.caption.weight(.bold)).foregroundStyle(liked ? Theme.platinum : Theme.onAccent)
-                            .padding(7)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(liked ? "Unlike \(activity.name)" : "Like \(activity.name)")
-                }
-                .frame(width: 84, height: 84)
-                .onTapGesture(perform: tap)
-            Text(activity.name).font(.footnote).foregroundStyle(Theme.ink).lineLimit(1).frame(width: 88)
+        Button(action: tap) {
+            VStack(spacing: 8) {
+                Image(systemName: activity.symbol).font(.title)
+                    .foregroundStyle(liked ? Theme.moss : Theme.ink)
+                    .frame(maxWidth: .infinity, minHeight: 76)
+                    .background(liked ? Theme.pale : Theme.card, in: RoundedRectangle(cornerRadius: 18))
+                    .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(liked ? .clear : Theme.line, lineWidth: 0.8))
+                Text(activity.name).font(.footnote.weight(.medium)).foregroundStyle(Theme.ink)
+            }
         }
-        .accessibilityElement(children: .contain)
+        .buttonStyle(.plain).accessibilityLabel("Schedule \(activity.name)")
+        .overlay(alignment: .topTrailing) {
+            Button(action: like) {
+                Image(systemName: liked ? "heart.fill" : "heart").font(.caption.weight(.semibold))
+                    .foregroundStyle(liked ? Theme.calmText : Theme.muted)
+                    .padding(8).frame(width: 44, height: 44, alignment: .topTrailing).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).accessibilityLabel(liked ? "Unlike \(activity.name)" : "Like \(activity.name)")
+        }
     }
 }
 
@@ -228,18 +300,23 @@ struct ScheduleSheet: View {
     @Environment(\.openURL) private var openURL
     var activity: CalmingActivity
     @State private var done: DateInterval?
-    @State private var detent: PresentationDetent = .medium
+    @State private var detent: PresentationDetent = .height(377)
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 12) {
-                    Image(systemName: activity.symbol).font(.title2).foregroundStyle(Theme.onAccent)
-                        .frame(width: 48, height: 48).background(Theme.oliveLeaf, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    VStack(alignment: .leading) {
-                        Text(activity.name).font(.doulaTitle(.title2)).foregroundStyle(Theme.ink)
-                        Text("\(activity.minutes) min").foregroundStyle(Theme.muted)
+                HStack(spacing: 13) {
+                    ActivityPhoto(activity: activity).frame(width: 68, height: 68)
+                        .clipShape(RoundedRectangle(cornerRadius: 18))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(activity.name).font(.doulaTitle(.title).weight(.medium))
+                        let name = model.calendar.demoCalendarName
+                        Text("\(activity.minutes) min · \(Image(systemName: "calendar")) \(name ?? "Choose a demo calendar")")
+                            .font(.subheadline).foregroundStyle(Theme.muted)
                     }
+                    Spacer(minLength: 0)
+                    RoundIcon(symbol: "xmark", label: "Close") { dismiss() }
                 }
                 if let done {
                     Label("Added for \(done.start.short)", systemImage: "checkmark.circle.fill")
@@ -249,42 +326,67 @@ struct ScheduleSheet: View {
                         Button("Open in Calendar") {
                             if let u = URL(string: "calshow:\(done.start.timeIntervalSinceReferenceDate)") { openURL(u) }
                         }
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.pitchBlack)
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
                         .padding(.horizontal, 16).padding(.vertical, 10)
                         .background(Theme.rosyGranite.opacity(0.25), in: Capsule())
                         Spacer()
                         DoulaButton(title: "Done") { dismiss() }
                     }
                 } else {
-                    let calendarID = model.calendar.demoCalendarID
-                    let name = model.calendar.demoCalendarName
-                    Label(name ?? "Choose a demo calendar", systemImage: "calendar").foregroundStyle(Theme.muted)
-                    let slots = name == nil ? [] : model.freeSlots(minutes: activity.minutes)
                     if let error = model.lastError { Text(error).foregroundStyle(Theme.stressText) }
-                    if name != nil && slots.isEmpty { Text("No free time in the next few days.").foregroundStyle(Theme.muted) }
+                    if let calendarID = model.calendar.demoCalendarID, model.calendar.demoCalendarName != nil {
+                        slots(calendarID: calendarID)
+                    }
+                }
+            }
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 22).padding(.top, 32).padding(.bottom, 20)
+        }
+        .presentationBackground(Theme.sand)
+        .presentationDragIndicator(.visible)
+        .presentationDetents([.height(377), .large], selection: $detent)
+        .onAppear { if typeSize.isAccessibilitySize { detent = .large } }
+    }
+
+    @ViewBuilder private func slots(calendarID: String) -> some View {
+        let days = Dictionary(grouping: model.freeSlots(minutes: activity.minutes)) { Calendar.current.startOfDay(for: $0.start) }
+        if days.isEmpty { Text("No free time in the next few days.").foregroundStyle(Theme.muted) }
+        ForEach(days.keys.sorted(), id: \.self) { day in
+            let slots = days[day] ?? []
+            VStack(spacing: 12) {
+                HStack(alignment: .firstTextBaseline) {
+                    let today = Calendar.current.isDateInToday(day)
+                    SectionTitle(text: today ? "Today" : day.formatted(.dateTime.weekday(.wide)))
+                    Spacer()
+                    Text(day.formatted(today ? .dateTime.weekday(.wide).day().month(.abbreviated) : .dateTime.day().month(.abbreviated)))
+                        .font(.subheadline.weight(.medium)).foregroundStyle(Theme.muted)
+                }
+                VStack(spacing: 0) {
                     ForEach(slots, id: \.start) { slot in
+                        if slot.start != slots.first?.start { Divider() }
                         Button {
                             Task {
-                                if let calendarID, await model.book(activity.name, at: slot, calendarID: calendarID) {
+                                if await model.book(activity.name, at: slot, calendarID: calendarID) {
                                     withAnimation { done = slot; detent = .large }
                                 }
                             }
                         } label: {
-                            HStack {
-                                Text("\(slot.start.short) – \(slot.end.time)").font(.headline).foregroundStyle(Theme.ink)
+                            HStack(spacing: 9) {
+                                Text(slot.start.time).fontWeight(.semibold)
+                                Text("– \(slot.end.time)").foregroundStyle(Theme.muted)
                                 Spacer()
-                                Image(systemName: "plus.circle.fill").font(.title2).foregroundStyle(Theme.oliveLeaf)
+                                Image(systemName: "plus").font(.callout.weight(.semibold))
+                                    .foregroundStyle(Theme.moss).frame(width: 35, height: 35)
+                                    .background(Theme.pale, in: Circle())
                             }
-                            .padding(14).background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .monospacedDigit().frame(minHeight: 64).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel("Add \(activity.name) on \(slot.start.short) until \(slot.end.time)")
                     }
-                }
+                }.padding(.horizontal, 17).gardenSurface()
             }
-            .padding(24)
         }
-        .background(Theme.sand.ignoresSafeArea())
-        .presentationDetents([.medium, .large], selection: $detent)
     }
 
     private func dayEvents(_ d: Date) -> [CalEvent] {

@@ -293,8 +293,11 @@ private extension Answer {
 extension Date {
     var iso: String { ISO8601DateFormatter().string(from: self) }
     /// "Mon 7 Dec 09:00"
-    var short: String { formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)) }
-    var time: String { formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)) }
+    var short: String { formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) + " " + time }
+    var time: String {
+        formatted(.verbatim("\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)",
+                            timeZone: .current, calendar: .current))
+    }
 }
 
 extension CalEvent {

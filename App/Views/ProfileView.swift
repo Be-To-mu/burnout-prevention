@@ -6,8 +6,8 @@ struct ProfileView: View {
     @Environment(AppModel.self) private var model
     @Environment(ActivityLibrary.self) private var library
     @State private var tab = Tab.calming
-    @State private var showingCatalog = false
     @State private var showingSettings = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     enum Tab: String, CaseIterable { case calming = "Calming", stressful = "Stressful" }
 
@@ -15,20 +15,27 @@ struct ProfileView: View {
         let calm = library.calmList(recovery: model.snapshot?.recovery ?? [], found: model.calendarCalmers)
         NavigationStack {
             ScrollView {
-                VStack(spacing: 16) {
+                VStack(spacing: 0) {
+                    HStack {
+                        Text("Profile").font(.doulaTitle().weight(.medium)).accessibilityAddTraits(.isHeader)
+                        Spacer()
+                        RoundIcon(symbol: "gearshape", label: "Settings") { showingSettings = true }
+                    }.padding(.bottom, 17)
                     summary(calmCount: calm.count)
-                    GardenTabs(selection: $tab, titles: Tab.allCases.map { ($0, $0.rawValue) })
+                    Picker("Activities", selection: $tab) {
+                        ForEach(Tab.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented).controlSize(.large).padding(.vertical, 20)
                     switch tab {
                     case .calming: calmingList(calm)
                     case .stressful: stressList
                     }
                 }
-                .padding(16)
+                .foregroundStyle(Theme.ink).padding(.horizontal, 20).padding(.vertical, 24)
             }
+            .toolbar(.hidden, for: .navigationBar)
             .doulaBackground()
-            .sheet(isPresented: $showingCatalog) { ActivitiesView(isSheet: true) }
             .sheet(isPresented: $showingSettings) { SettingsView() }
-
         }
     }
 
@@ -37,144 +44,106 @@ struct ProfileView: View {
     }
 
     private func summary(calmCount: Int) -> some View {
-        VStack(spacing: 14) {
-            HStack(alignment: .center) {
-                Stat(value: "\(calmCount)", label: "Calmers")
-                Spacer()
-                ZStack {
-                    Circle().fill(LinearGradient(colors: [Theme.olive, Theme.oliveLeaf], startPoint: .top, endPoint: .bottom))
-                    Text(initials).font(.system(size: 40, weight: .light, design: .serif)).foregroundStyle(Theme.pitchBlack)
-                }
-                .frame(width: 118, height: 118)
-                .overlay(Circle().strokeBorder(Theme.platinum.opacity(0.9), lineWidth: 3).padding(-6))
-                .accessibilityHidden(true)
-                Spacer()
-                Stat(value: "\(model.stressMoments.count)", label: "Stress moments")
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 0))
+        return VStack(spacing: 0) {
+            layout {
+                stat(calmCount, "Calmers")
+                Text(initials).font(.doulaTitle()).minimumScaleFactor(0.5).lineLimit(1)
+                    .foregroundStyle(Theme.pitchBlack)
+                    .frame(width: 85, height: 85).background(Color(hex: 0xDFE9BD), in: Circle())
+                    .overlay(Circle().stroke(Theme.platinum.opacity(0.5), lineWidth: 0.8).padding(-5))
+                    .accessibilityHidden(true)
+                stat(model.stressMoments.count, "Stress moments")
             }
-            .padding(.top, 10)
-            VStack(spacing: 4) {
-                Text(model.personName).font(.title2.weight(.semibold)).foregroundStyle(Theme.card)
-                SampleDataBadge().background(Theme.card, in: Capsule())
-                Text(subtitle).font(.subheadline).foregroundStyle(Theme.onDarkSecondary).multilineTextAlignment(.center)
+            Text(model.personName).font(.doulaTitle(.title).weight(.medium)).padding(.top, 14)
+            Text("Sample data").font(.footnote.weight(.medium)).foregroundStyle(Theme.onDarkSecondary).padding(.top, 4)
+            if let best = model.snapshot?.recovery.first(where: { $0.drop > 0 }) {
+                detail("Top recovery activity", best.activity.label, symbol: CalmingActivity.matching(best.activity)?.symbol ?? "leaf")
             }
-            OutlinePill(title: "Settings") { showingSettings = true }
+            if let factor = model.snapshot?.factorScores.first(where: \.isStressor)?.factor {
+                detail("Watch for", model.label(factor), symbol: "waveform.path.ecg")
+            }
         }
-        .padding(20)
-        .background(Theme.pitchBlack, in: RoundedRectangle(cornerRadius: 34, style: .continuous))
+        .multilineTextAlignment(.center).foregroundStyle(Theme.platinum)
+        .frame(maxWidth: .infinity).padding(.top, 24).padding(.bottom, 20)
+        .background(LinearGradient(colors: [Color(hex: 0x445134), Color(hex: 0x283822)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
 
-    private var subtitle: String {
-        let best = model.snapshot?.recovery.first(where: { $0.drop > 0 }).map { "Top recovery activity · \($0.activity.label)" }
-        let cause = (model.snapshot?.factorScores ?? []).first(where: \.isStressor).map { model.label($0.factor) }
-        return [best, cause.map { "watch out for \($0)" }].compactMap { $0 }.joined(separator: " · ")
-            .capitalizedFirst.ifEmpty("Still learning your patterns")
+    private func stat(_ value: Int, _ label: String) -> some View {
+        VStack(spacing: 4) {
+            Text("\(value)").font(.doulaTitle(.title))
+            Text(label).font(.footnote.weight(.medium)).foregroundStyle(Theme.onDarkSecondary)
+        }
+        .frame(maxWidth: .infinity).accessibilityElement(children: .combine)
+    }
+
+    private func detail(_ label: String, _ value: String, symbol: String) -> some View {
+        VStack {
+            Theme.platinum.opacity(0.2).frame(height: 0.7).padding(.top, 15).padding(.bottom, 6)
+            LabeledContent {
+                Text(value).fontWeight(.semibold).foregroundStyle(Theme.platinum)
+            } label: {
+                Label(label, systemImage: symbol)
+            }
+            .font(.subheadline)
+        }.padding(.horizontal, 20)
     }
 
     @ViewBuilder private func calmingList(_ calm: [ActivityLibrary.CalmItem]) -> some View {
-        if calm.isEmpty {
-            Card { Text("Nothing yet. Add what helps you unwind.").foregroundStyle(Theme.muted) }
-        }
+        if calm.isEmpty { Card { Text("Nothing yet. Add what helps you unwind.").foregroundStyle(Theme.muted) } }
         ForEach(calm, id: \.activity.id) { item in
-            MomentRow(icon: item.activity.symbol, kicker: (item.score.map { "Measured · \($0.samples) times" } ?? (item.source == .calendar ? "Found in your calendar" : "Added by you")) + (library.isLiked(item.activity) ? " · ♥ liked" : ""),
-                      title: item.activity.name,
-                      detail: item.score.map { "Heart rate averaged \(Int($0.drop * 100))% lower" } ?? "Doula will learn how well this works",
-                      tone: Theme.oliveLeaf, accent: Theme.calmText)
+            if item.activity.id != calm.first?.activity.id { Divider().padding(.leading, 84) }
+            let liked = library.isLiked(item.activity)
+            HStack(spacing: 16) {
+                ActivityPhoto(activity: item.activity).frame(width: 68, height: 68)
+                    .clipShape(RoundedRectangle(cornerRadius: 17))
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+                layout {
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack(spacing: 7) {
+                            Text(item.activity.name).font(.headline)
+                            if liked {
+                                Image(systemName: "heart.fill").font(.footnote).foregroundStyle(Theme.calmText)
+                                    .accessibilityLabel("Liked")
+                            }
+                        }
+                        Text(item.score.map { "\($0.samples) sessions" } ?? (item.source == .calendar ? "Found in your calendar" : "Added by you"))
+                            .font(.subheadline).foregroundStyle(Theme.muted)
+                    }
+                    Spacer(minLength: 0)
+                    if let score = item.score {
+                        VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 4) {
+                            Text("↓ \(Int(score.drop * 100))%").font(.title3.weight(.semibold)).foregroundStyle(Theme.calmText)
+                            Text("Avg. heart rate").font(.footnote).foregroundStyle(Theme.muted)
+                        }
+                        .accessibilityElement(children: .ignore).accessibilityLabel("Heart rate averaged \(Int(score.drop * 100)) percent lower")
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 95, alignment: .leading)
+            .accessibilityElement(children: .combine)
         }
     }
 
     @ViewBuilder private var stressList: some View {
-        if model.stressMoments.isEmpty {
-            Card { Text("No stressful moments recorded.").foregroundStyle(Theme.muted) }
-        }
+        if model.stressMoments.isEmpty { Card { Text("No stressful moments recorded.").foregroundStyle(Theme.muted) } }
         ForEach(model.stressMoments) { m in
-            MomentRow(icon: "waveform.path.ecg",
-                      kicker: m.event.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)),
-                      title: m.event.title,
-                      detail: [m.lift.map { "\($0.formatted(.percent.precision(.fractionLength(0)).sign(strategy: .always()))) heart rate" },
-                               m.answer.map { $0 == .very ? "you said very stressful" : $0 == .aBit ? "you said a bit stressful" : "you said not really" }]
-                        .compactMap { $0 }.joined(separator: " · "),
-                      tone: Theme.rosyGranite, accent: Theme.stressText)
-        }
-    }
-}
-
-private struct Stat: View {
-    var value: String; var label: String
-    var body: some View {
-        VStack(spacing: 2) {
-            Text(value).font(.title2.weight(.medium).monospacedDigit()).foregroundStyle(Theme.card)
-            Text(label).font(.caption).foregroundStyle(Theme.onDarkSecondary)
-        }
-        .frame(width: 92)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-private struct OutlinePill: View {
-    var title: String; var action: () -> Void
-    var body: some View {
-        Button(action: action) {
-            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.card)
-                .frame(maxWidth: .infinity).padding(.vertical, 12)
-                .overlay(Capsule().strokeBorder(Theme.card.opacity(0.85), lineWidth: 1.2))
-        }
-        .buttonStyle(.plain)
-    }
-}
-
-/// Light card with text on the left and a toned image block on the right (like the reference's lesson card).
-private struct MomentRow: View {
-    var icon: String; var kicker: String; var title: String; var detail: String; var tone: Color; var accent: Color
-    var body: some View {
-        HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 6) {
-                Label(kicker, systemImage: "sparkle").font(.caption).foregroundStyle(Theme.muted).labelStyle(.titleAndIcon)
-                Text(title).font(.title3.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2)
-                Text(detail).font(.footnote.weight(.medium)).foregroundStyle(accent)
+            if m.id != model.stressMoments.first?.id { Divider() }
+            VStack(alignment: .leading, spacing: 5) {
+                Text(m.event.start.short).font(.footnote).foregroundStyle(Theme.muted)
+                Text(m.event.title).font(.headline)
+                let details = [m.lift.map { $0.formatted(.percent.precision(.fractionLength(0)).sign(strategy: .always())) + " heart rate" },
+                               m.answer.map { $0 == .very ? "Very stressful" : $0 == .aBit ? "A bit stressful" : "Not really" }].compactMap { $0 }
+                if !details.isEmpty { Text(details.joined(separator: " · ")).font(.subheadline).foregroundStyle(Theme.stressText) }
             }
-            .padding(16)
-            Spacer(minLength: 8)
-            ZStack {
-                LinearGradient(colors: [tone, Theme.pitchBlack], startPoint: .topLeading, endPoint: .bottomTrailing)
-                Image(systemName: icon).font(.system(size: 30, weight: .light)).foregroundStyle(Theme.card.opacity(0.9))
-            }
-            .frame(width: 118)
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .padding(6)
-            .accessibilityHidden(true)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 14)
+            .accessibilityElement(children: .combine)
         }
-        .frame(minHeight: 120)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .accessibilityElement(children: .combine)
     }
 }
 
 extension String {
     func ifEmpty(_ fallback: String) -> String { isEmpty ? fallback : self }
-}
-
-/// Segmented tabs in the garden palette: Olive Leaf pill for the selected tab on a Rosy Granite track.
-struct GardenTabs<T: Hashable>: View {
-    @Binding var selection: T
-    var titles: [(T, String)]
-    @Namespace private var pill
-    var body: some View {
-        HStack(spacing: 4) {
-            ForEach(titles, id: \.0) { value, title in
-                let on = value == selection
-                Button { withAnimation(.snappy) { selection = value } } label: {
-                    Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
-                        .foregroundStyle(Theme.pitchBlack)
-                        .frame(maxWidth: .infinity).padding(.vertical, 10)
-                        .background {
-                            if on { Capsule().fill(Theme.oliveLeaf).matchedGeometryEffect(id: "pill", in: pill) }
-                        }
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
-            }
-        }
-        .padding(4)
-        .background(Theme.rosyGranite.opacity(0.28), in: Capsule())
-    }
 }

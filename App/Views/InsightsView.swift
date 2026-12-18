@@ -9,22 +9,23 @@ struct InsightsView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("Insights").font(.doulaTitle()).foregroundStyle(Theme.plum)
-                        Spacer(); SampleDataBadge()
+                    HStack {
+                        PageTitle(text: "Insights")
+                        Spacer()
+                        SampleDataBadge()
                     }
-                    Text("Patterns observed over the last 4 weeks.")
-                        .font(.subheadline).foregroundStyle(Theme.muted)
-
                     CheckInsSection()
+                    VStack(spacing: 13) {
+                        HStack(alignment: .firstTextBaseline) {
+                            SectionTitle(text: "Health data")
+                            Spacer()
+                            Text("Last 4 weeks").font(.subheadline.weight(.medium)).foregroundStyle(Theme.muted)
+                        }
+                        HealthAverages(trend: model.trend)
+                    }.padding(.top, 8)
+                    StressLineChart(points: model.stressSeries).padding(.top, 9)
 
-                    SectionTitle(text: "Health data")
-                    HealthAverages(trend: model.trend)
-
-                    SectionTitle(text: "Stress vs calm")
-                    Card { StressLineChart(points: model.stressSeries) }
-
-                    SectionTitle(text: "Protecting your week")
+                    SectionTitle(text: "Protecting your week").padding(.top, 9)
                     let flagged = model.flaggedUpcoming
                     if flagged.isEmpty {
                         Card { Text("Nothing this week looks like a known stressor.").foregroundStyle(Theme.muted) }
@@ -52,52 +53,47 @@ struct InsightsView: View {
                         }
                     }
                 }
-                .padding(20)
+                .foregroundStyle(Theme.ink)
+                .padding(.horizontal, 20).padding(.top, 11).padding(.bottom, 20)
             }
-            .doulaBackground()
+            .toolbar(.hidden, for: .navigationBar)
+            .tabScrollBackground()
         }
-    }
-}
-
-private struct Bar: View {
-    var label: String; var value: Double; var color: Color; var trailing: String; var note: String
-    var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack { Text(label).font(.headline).foregroundStyle(Theme.ink); Spacer()
-                Text(trailing).font(.subheadline.monospacedDigit().weight(.semibold)).foregroundStyle(color == Theme.sage ? Theme.calmText : Theme.stressText) }
-            GeometryReader { g in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(color.opacity(0.12))
-                    Capsule().fill(color).frame(width: max(6, g.size.width * min(1, value / 0.35)))
-                }
-            }
-            .frame(height: 8).accessibilityHidden(true)
-            Text(note).font(.caption).foregroundStyle(Theme.muted)
-        }
-        .accessibilityElement(children: .combine)
     }
 }
 
 struct Spark: View {
-    var title: String; var unit: String; var points: [(Date, Double)]; var color: Color
+    let title: String
+    let unit: String
+    let points: [(Date, Double)]
+    let color: Color
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.subheadline.weight(.medium)).foregroundStyle(Theme.ink)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.subheadline.weight(.medium)).foregroundStyle(Theme.muted)
                 if let last = points.last {
-                    Text("\(last.1, specifier: unit == "h" ? "%.1f" : "%.0f") \(unit)").font(.caption).foregroundStyle(Theme.muted)
-                } else { Text("No data").font(.caption).foregroundStyle(Theme.muted) }
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text("\(last.1, specifier: unit == "h" ? "%.1f" : "%.0f")").font(.doulaTitle(.title2).weight(.medium))
+                        Text(unit).font(.footnote).foregroundStyle(Theme.muted)
+                    }
+                } else { Text("No data").font(.footnote).foregroundStyle(Theme.muted) }
             }
             Spacer()
-            Chart(points.indices, id: \.self) { i in
-                LineMark(x: .value("Day", points[i].0), y: .value(title, points[i].1))
-                    .interpolationMethod(.catmullRom).foregroundStyle(color)
+            if !points.isEmpty && !typeSize.isAccessibilitySize {
+                Chart(points.indices, id: \.self) { i in
+                    LineMark(x: .value("Day", points[i].0), y: .value(title, points[i].1))
+                        .interpolationMethod(.monotone).lineStyle(StrokeStyle(lineWidth: 1.7))
+                    if i == points.count - 1 {
+                        PointMark(x: .value("Day", points[i].0), y: .value(title, points[i].1)).symbolSize(32)
+                    }
+                }
+                .foregroundStyle(color).chartXAxis(.hidden).chartYAxis(.hidden)
+                .chartYScale(domain: .automatic(includesZero: false))
+                .frame(width: 118, height: 36).padding(.trailing, 4).accessibilityHidden(true)
             }
-            .chartXAxis(.hidden).chartYAxis(.hidden)
-            .chartYScale(domain: .automatic(includesZero: false))
-            .frame(width: 140, height: 36)
-            .accessibilityHidden(true)
-        }
+        }.frame(minHeight: 76).accessibilityElement(children: .combine)
     }
 }
 
@@ -138,107 +134,164 @@ extension String {
 
 /// Stress level over time in 30-minute steps. Scrolls back through the history, never past now.
 struct StressLineChart: View {
-    var points: [AppModel.StressPoint]
-    @State private var scrollX: Date = Date()
+    let points: [AppModel.StressPoint]
+    @State private var scrollX: Date = .now
     private let window: TimeInterval = 12 * 3600
+    private let stress = Color(hex: 0xA45C3C, dark: 0xF2B597)
+    private let calm = Color(hex: 0x657B3B, dark: 0xBED293)
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if points.isEmpty {
-                Text("Load sample data to see your stress level.").foregroundStyle(Theme.muted)
-            } else {
-                let now = Date()
-                let start = points.first!.time
-                HStack {
-                    Label("Stressed", systemImage: "arrow.up").foregroundStyle(Theme.stressText)
-                    Spacer()
-                    Label("Scroll back", systemImage: "arrow.left").foregroundStyle(Theme.muted)
+        VStack(spacing: 13) {
+            HStack(alignment: .firstTextBaseline) {
+                SectionTitle(text: "Stress vs calm")
+                Spacer()
+                if !points.isEmpty {
+                    Text(dateLabel).font(.subheadline.weight(.medium)).foregroundStyle(Theme.muted)
                 }
-                .font(.caption.weight(.semibold))
-
-                Chart {
-                    RectangleMark(xStart: .value("From", start), xEnd: .value("To", now), yStart: .value("", 0), yEnd: .value("", 3))
-                        .foregroundStyle(Theme.rosyGranite.opacity(0.18))
-                    RectangleMark(xStart: .value("From", start), xEnd: .value("To", now), yStart: .value("", -3), yEnd: .value("", 0))
-                        .foregroundStyle(Theme.oliveLeaf.opacity(0.22))
-                    RuleMark(y: .value("Middle", 0)).foregroundStyle(Theme.muted.opacity(0.4))
-                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                    ForEach(points) { p in
-                        LineMark(x: .value("Time", p.time), y: .value("Stress level", p.level))
-                            .interpolationMethod(.monotone)
-                            .foregroundStyle(Theme.pitchBlack)
-                            .lineStyle(StrokeStyle(lineWidth: 2))
+            }
+            Card {
+                if let first = points.first, let last = points.last {
+                    HStack(spacing: 16) {
+                        key("Stressed", color: stress)
+                        key("Calm", color: calm)
+                        Spacer(minLength: 0)
+                        Text("12 hours").foregroundStyle(Theme.muted)
+                    }.font(.footnote.weight(.medium))
+                    chart(from: first.time, to: max(Date(), last.time))
+                    Divider()
+                    if let percent = calmPercent {
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Text("\(percent)%").fontWeight(.semibold).foregroundStyle(Theme.calmText)
+                            Text("of readings were calmer than usual.")
+                        }.font(.subheadline).accessibilityElement(children: .combine)
+                    } else {
+                        Text("No readings in this period.").font(.subheadline).foregroundStyle(Theme.muted)
                     }
+                } else {
+                    Text("Load sample data to see your stress level.").foregroundStyle(Theme.muted)
                 }
-                .chartYScale(domain: -3...3)
-                .chartYAxis(.hidden)
-                .chartXScale(domain: start...now)
-                .chartXAxis {
-                    AxisMarks(values: .stride(by: .hour, count: 3)) { v in
-                        AxisGridLine().foregroundStyle(Theme.line)
-                        AxisTick().foregroundStyle(Theme.muted)
-                        AxisValueLabel(centered: false) {
-                            if let d = v.as(Date.self) {
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(d.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)))
-                                        .font(.caption2.weight(.semibold)).foregroundStyle(Theme.ink)
-                                    Text(d.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
-                                        .font(.caption2).foregroundStyle(Theme.muted)
-                                }
-                            }
-                        }
-                    }
-                }
-                .chartScrollableAxes(.horizontal)
-                .chartXVisibleDomain(length: window)
-                .chartScrollPosition(x: $scrollX)
-                .frame(height: 220)
-                .onAppear { scrollX = now.addingTimeInterval(-window) }
-                .accessibilityLabel("Stress level over time; high is stressed, low is calm. Scroll back to see earlier.")
-
-                Label("Calm", systemImage: "arrow.down").font(.caption.weight(.semibold)).foregroundStyle(Theme.calmText)
-                Text(visibleSummary).font(.footnote).foregroundStyle(Theme.muted)
             }
         }
     }
 
-    private var visibleSummary: String {
+    private func key(_ label: String, color: Color) -> some View {
+        HStack(spacing: 6) {
+            Circle().fill(color).frame(width: 8, height: 8)
+            Text(label)
+        }
+    }
+
+    // Both gradients share the same fixed y domain, so the colours meet at the person's baseline.
+    private var line: LinearGradient {
+        LinearGradient(stops: [.init(color: stress, location: 0.499), .init(color: calm, location: 0.501)],
+                       startPoint: .top, endPoint: .bottom)
+    }
+    private var fill: LinearGradient {
+        LinearGradient(colors: [stress.opacity(0.31), .clear, calm.opacity(0.31)], startPoint: .top, endPoint: .bottom)
+    }
+
+    private func chart(from start: Date, to end: Date) -> some View {
+        Chart {
+            RuleMark(y: .value("Usual", 0)).foregroundStyle(Theme.muted.opacity(0.55))
+                .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 4]))
+            ForEach(points) { p in
+                AreaMark(x: .value("Time", p.time), y: .value("Level", p.level))
+                    .interpolationMethod(.monotone).foregroundStyle(fill).alignsMarkStylesWithPlotArea()
+                LineMark(x: .value("Time", p.time), y: .value("Level", p.level))
+                    .interpolationMethod(.monotone).foregroundStyle(line).alignsMarkStylesWithPlotArea()
+                    .lineStyle(StrokeStyle(lineWidth: 2.2))
+                if p.time == points.last?.time {
+                    PointMark(x: .value("Time", p.time), y: .value("Level", p.level))
+                        .foregroundStyle(p.level < 0 ? calm : stress).symbolSize(36)
+                }
+            }
+        }
+        .chartYScale(domain: -3...3)
+        .chartYAxis(.hidden)
+        .chartXScale(domain: min(start, end - window)...end)
+        .chartXAxis {
+            AxisMarks(values: .stride(by: .hour, count: 3)) { v in
+                AxisGridLine().foregroundStyle(Theme.line)
+                AxisValueLabel(centered: false, anchor: .top) {
+                    if let d = v.as(Date.self) { Text(d.time).font(.caption).foregroundStyle(Theme.muted) }
+                }
+            }
+        }
+        .chartScrollableAxes(.horizontal)
+        .chartXVisibleDomain(length: window)
+        .chartScrollPosition(x: $scrollX)
+        .frame(height: 166)
+        .onAppear { scrollX = end.addingTimeInterval(-window) }
+        .accessibilityLabel("Stress level over time. High is stressed, low is calm. Scroll back to see earlier.")
+    }
+
+    private var dateLabel: String {
+        let end = scrollX + window
+        if Calendar.current.isDate(scrollX, inSameDayAs: end) {
+            return end.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        }
+        return (scrollX..<end).formatted(.interval.day().month(.abbreviated))
+    }
+
+    private var calmPercent: Int? {
         let shown = points.filter { $0.time >= scrollX && $0.time <= scrollX.addingTimeInterval(window) }
-        guard !shown.isEmpty else { return " " }
-        let calm = shown.filter { $0.level < 0 }.count
-        return "\(Int(Double(calm) / Double(shown.count) * 100))% of this stretch was calmer than usual."
+        guard !shown.isEmpty else { return nil }
+        return Int((Double(shown.filter { $0.level < 0 }.count) / Double(shown.count) * 100).rounded())
     }
 }
 
-/// Health data as plain averages over the last 4 weeks.
 struct HealthAverages: View {
-    var trend: AppModel.Trend
-    var body: some View {
-        let cols = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
-        LazyVGrid(columns: cols, spacing: 12) {
-            Tile(title: "Resting heart rate", value: avg(trend.restingHR).map { "\(Int($0.rounded()))" }, unit: "bpm")
-            Tile(title: "Heart rate variability", value: avg(trend.hrv).map { "\(Int($0.rounded()))" }, unit: "ms")
-            Tile(title: "Sleep", value: avg(trend.sleepHours).map { String(format: "%.1f", $0) }, unit: "h a night")
-            Tile(title: "Latest blood oxygen", value: trend.latestSpO2.map { "\(Int(($0 > 1 ? $0 : $0 * 100).rounded()))" }, unit: "%")
-        }
-    }
-    private func avg(_ xs: [(Date, Double)]) -> Double? { xs.isEmpty ? nil : xs.map(\.1).reduce(0, +) / Double(xs.count) }
+    let trend: AppModel.Trend
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    private struct Tile: View {
-        var title: String; var value: String?; var unit: String
-        var body: some View {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(title).font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(value ?? "–").font(.system(.title, design: .serif)).foregroundStyle(Theme.ink)
-                    Text(unit).font(.caption).foregroundStyle(Theme.muted)
-                }
+    var body: some View {
+        VStack(spacing: 0) {
+            pair {
+                tile("Resting heart rate", avg(trend.restingHR), "bpm", "heart.fill", Theme.stressText)
+                tile("Heart rate variability", avg(trend.hrv), "ms", "waveform.path.ecg", Theme.calmText)
             }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .accessibilityElement(children: .combine)
+            Divider().padding(.horizontal, 17)
+            pair {
+                tile("Sleep", avg(trend.sleepHours, digits: 1), "h a night", "moon.stars.fill", Theme.sleep)
+                tile("Latest blood oxygen", trend.latestSpO2.map { "\(Int(($0 > 1 ? $0 : $0 * 100).rounded()))" },
+                     "%", "drop.fill", Theme.oxygen)
+            }
+        }.gardenSurface()
+    }
+
+    private func pair(@ViewBuilder content: () -> some View) -> some View {
+        let stack = typeSize >= .xxLarge
+        let layout = stack ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+        return layout { content() }
+            .overlay {
+                if stack { Divider().padding(.horizontal, 17) }
+                else { Theme.line.frame(width: 0.7, height: 61) }
+            }
+    }
+
+    private func avg(_ points: [(Date, Double)], digits: Int = 0) -> String? {
+        guard !points.isEmpty else { return nil }
+        let average = points.map(\.1).reduce(0, +) / Double(points.count)
+        return average.formatted(.number.precision(.fractionLength(digits)))
+    }
+
+    private func tile(_ title: String, _ value: String?, _ unit: String, _ symbol: String, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.footnote.weight(.medium)).foregroundStyle(Theme.muted)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                if let value {
+                    Text(value).font(.doulaTitle(.title).weight(.medium))
+                    Text(unit).font(.subheadline.weight(.medium)).foregroundStyle(Theme.muted)
+                } else {
+                    Text("No data").font(.callout).foregroundStyle(Theme.muted)
+                }
+                Spacer(minLength: 3)
+                Image(systemName: symbol).font(.body.weight(.medium)).foregroundStyle(color).accessibilityHidden(true)
+            }
         }
+        .padding(.horizontal, 17).padding(.vertical, 12)
+        .frame(maxWidth: .infinity, minHeight: 92, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
 

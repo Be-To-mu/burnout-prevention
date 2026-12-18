@@ -76,7 +76,7 @@ struct BurnoutApp: App {
                 }
                 .environment(library)
             }
-            .tint(Theme.bark)
+            .tint(Theme.moss)
             .environment(library)
             .sheet(item: $model.notificationSheet) { item in
                 Group {
