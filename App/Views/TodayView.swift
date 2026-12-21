@@ -26,7 +26,13 @@ struct TodayView: View {
                         RoundIcon(symbol: "person", label: "Profile") { showingProfile = true }
                     }
                     .padding(.bottom, 20)
-                    today
+                    if model.currentHR == nil { today.padding(.bottom, 16) }
+                    TimelineView(.everyMinute) { _ in
+                        WeeklyRhythmView(rhythm: WeeklyRhythm(
+                            points: model.snapshot?.baseline.mean.isEmpty == false ? model.stressSeries : [],
+                            now: model.currentTime))
+                    }
+                    if model.currentHR != nil { today.padding(.top, 16) }
                     if !favourites.isEmpty {
                         SectionTitle(text: "Your favourites").padding(.top, 25).padding(.bottom, 13)
                         let count = typeSize.isAccessibilitySize || favourites.count == 1 ? 1 : 2
