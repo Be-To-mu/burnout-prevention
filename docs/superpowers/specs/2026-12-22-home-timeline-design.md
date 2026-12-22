@@ -1,0 +1,88 @@
+# Home timeline: stress, recovery and meetings in one scrollable graph
+
+*22 Dec 2026 · Tom · new home screen and tab structure*
+
+## Intent
+
+The home screen shows, at a glance, when the body was stressed and when it recovered, next to the meetings and activity that explain it. It looks back, not at the live moment: asking someone if they are stressed mid-meeting does not help, looking back on the day does. Mock-up: board 32 on the [concept canvas](https://claude.ai/artifact/GcjDKKkaiq7NKDdF4ijSw1). Background on the stress model: [design note](https://claude.ai/artifact/CHKznpyzuVJ46EG4LwnAdQ).
+
+## Tabs
+
+The home screen and the Trends tab showed nearly the same thing, so the app moves to three tabs:
+
+| Tab | What it is | Built from |
+|---|---|---|
+| **Doula** (home) | The scrollable stress and recovery graph, tiles and most stressful moment (below) | New; replaces Trends |
+| **Relax** | A place to quickly plan relax moments and define what relaxes you: favourites, "What calms you", add an activity, schedule one | Today's Doula page, without the calendar button, the "Today · Calm" card and the profile button |
+| **Profile** | What Doula has learned and the person's settings: health data, what stresses you, what helps you recover, check-ins, settings, demo setup (choose calendar, load sample data) | Today's Insights tab renamed, with the profile sheet and settings folded in |
+
+The Trends tab and its `StressWeek` model go away once the home graph replaces them.
+
+## Goals
+
+- One graph on the Doula home screen, under the "Doula" title.
+- Vertical axis: "↑ Stressed" above the graph, "↓ Recovery" below it, a faint centre line between. No "Usual" label.
+- The line is coloured by level: moss at the centre, rust towards stressed, teal towards recovery, with the soft filament fill of the Trends tab.
+- Scroll left to go back in time, right up to now. Pinch to zoom between 1 day and 7 days wide. A "Now ›" button returns to now.
+- Stress is shown as **peaks**: a dot on each, the biggest in view highlighted with its time.
+- Meetings from the calendar are pale green bands behind the line.
+- Activity (walks, runs, workouts) is a grey band where the line pauses, labelled when zoomed in. No data is a hatched band.
+- Under the graph, for what is in view: tiles for Meetings (time), Active (time), Peaks (count), Recovery (time); then a "Most stressful moment" card (time, the meeting it fell in, when it was back to calm), or "No stress peaks in this stretch".
+
+## Non-goals
+
+- Live, minute-by-minute stress or in-the-moment prompts.
+- Beat-to-beat HRV, breathing rate or extra hardware.
+- Changing notifications, the spike threshold logic or check-ins (separate work).
+
+## Anti-goals
+
+- Exercise shown as stress.
+- A gap with no explanation: every pause in the line is either grey (active) or hatched (no data).
+- Sample data presented as real: keep the "Sample data" label.
+
+## The stress model
+
+Each 5-minute window gets one state, checked in this order (Firstbeat's order):
+
+1. **Active:** a workout, a step burst (more than 300 steps in 15 minutes, as `learnBaseline` uses today) or a calendar walk. The line pauses.
+2. **Recovery:** heart rate at or below the person's usual for that hour and HRV above their usual.
+3. **Stress:** heart rate above usual while still, and HRV below usual.
+4. **Unknown:** too little data. Hatched.
+
+The plotted level stays the heart-rate z-score against the hourly baseline (`Baseline.z`), so the existing maths carries over, but it is shown only for windows labelled stress or recovery, and its sign must agree with the HRV check. Peaks are local highs above 0.7 at least an hour apart, as `StressWeek.peaks` does today.
+
+HRV: Series 12 and Ultra 4 record HRV about every 5 minutes, which is fine enough. "Usual" HRV is the mean per hour of day over 28 days, like heart rate.
+
+## Approaches considered
+
+| Approach | Trade-off | Picked |
+|---|---|---|
+| A. New `StressTimeline` model in `BurnoutCore` + a new SwiftUI `Canvas` view on the home screen | Testable model, view reused by Trends later; most new code | **Yes** |
+| B. Extend `TrendsView` / `StressWeek` and embed it on home | Less code, but `StressWeek` is locked to 08:00–18:00 day windows and a day/week toggle | No |
+| C. Swift Charts with a scrollable domain | Built-in scroll, but no pinch zoom between 1 and 7 days and no filament style | No |
+
+## Parts
+
+- `Core/Sources/BurnoutCore/StressTimeline.swift` (new): from heart rate, HRV, steps, workouts, meetings and the baseline, build 5-minute windows `{start, state, level}` plus peaks. Pure functions, unit-tested with `swift test`.
+- `SampleData.swift`: write HRV every 5 minutes while awake (lower in stressful meetings, higher after walks), so the sample data shows all four states.
+- `HealthStore` / `AppModel`: read HRV and workouts for the 28-day history; publish the timeline.
+- `App/Views/HomeTimelineView.swift` (new): the graph as a SwiftUI `Canvas`, `DragGesture` to scroll, `MagnifyGesture` to zoom, clamped to 24–168 hours and to now; tiles and the most-stressful card below. VoiceOver reads the range, the peak count and the most stressful moment.
+- `HomeView` (new) is the Doula tab. `TodayView` becomes `RelaxView` (the Relax tab). `InsightsView` becomes `ProfileView`'s tab, merging the current profile sheet and settings. `BurnoutApp` lists the three tabs.
+
+## Decided
+
+- Home screen, "Doula" at the top. Starts on the last 24 hours ending now.
+- Axis labels above and below the graph so it uses the full width.
+- No legend line under the graph; no balls on the centre line; no strips on top of meetings.
+- Recovery tile shows time; Peaks shows a count.
+
+## Calls made by Claude (correct if wrong)
+
+- Recovery tile shows time, like Meetings and Active.
+- The home screen has no buttons next to "Doula": the calendar choice and the profile both live in the Profile tab.
+- Planning a relax moment still writes to the calendar when the person confirms it; only the calendar button and wording leave the Relax tab.
+
+## Left to the builder
+
+Colours from `Theme` plus the stress gradient in the mock-up; filament count and line widths; tick spacing per zoom level; how far back to load (28 days).
