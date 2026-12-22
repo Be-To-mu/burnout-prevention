@@ -65,6 +65,7 @@ final class AppModel {
         var id: Date { time }
     }
     private(set) var stressSeries: [StressPoint] = []
+    private(set) var meetingIntervals: [DateInterval]?
 
     /// Downtime activities in the calendar that brought heart rate down at least once (demo: no minimum count).
     var calendarCalmers: [Activity] {
@@ -219,6 +220,7 @@ final class AppModel {
             status = .calm
         }
         let past = events.filter { $0.start < t && $0.isAllDay != true && $0.duration > 0 }
+        meetingIntervals = calendar.demoCalendarName == nil ? nil : past.filter { activity(for: $0) == nil }.map(\.interval)
         let baseline = learnBaseline(hr: hr, steps: steps, busy: past)
         let fOf: (CalEvent) -> Set<Factor> = { factors(for: $0, in: events, groupOf: { groups[$0] }) }
         let scores = learnFactors(events: past, factorsOf: fOf, hr: hr, baseline: baseline, confirmations: confirmations, hrv: hrv)

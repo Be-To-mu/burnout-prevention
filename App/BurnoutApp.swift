@@ -62,6 +62,7 @@ struct BurnoutApp: App {
         WindowGroup {
             TabView(selection: $tab) {
                 Tab("Doula", systemImage: "sun.horizon", value: "today") { TodayView() }
+                Tab("Trends", systemImage: "chart.xyaxis.line", value: "trends") { TrendsView() }
                 Tab("Insights", systemImage: "waveform.path.ecg", value: "insights") { InsightsView() }
                     .badge(model.openCheckIns.count)
             }
