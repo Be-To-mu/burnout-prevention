@@ -31,6 +31,21 @@ struct SampleDataTests {
             < mean(sample.hrv.filter { testCal.component(.day, from: $0.0).isMultiple(of: 2) }.map(\.1)))
     }
 
+    @Test func hrvDipsInCauseMeetings() {
+        let meetings = (0..<8).map { day in
+            ev("meeting-\(day)", "Review", 13, 0, 14, 30, day: day,
+               attendees: day.isMultiple(of: 2) ? ["jan@example.test"] : [])
+        }
+        let sample = generate(meetings, days: 8)
+        let cause = meetings.filter { !$0.attendeeEmails.isEmpty }
+        let inside = sample.hrv.filter { p in cause.contains { $0.start <= p.0 && p.0 < $0.end } }.map(\.1)
+        let outside = sample.hrv.filter { p in
+            cause.contains { testCal.isDate($0.start, inSameDayAs: p.0) } && !meetings.contains { $0.start <= p.0 && p.0 < $0.end }
+        }.map(\.1)
+        #expect(!inside.isEmpty)
+        #expect(mean(inside) < 0.8 * mean(outside))
+    }
+
     @Test func recoveryDropsHR() {
         let activities = (0..<8).map { day in
             ev("activity-\(day)", day.isMultiple(of: 2) ? "Lunch walk" : "Movie", 12, 0, 12, 30, day: day)
@@ -51,7 +66,8 @@ struct SampleDataTests {
         #expect(try #require(day.heartRate.first).date == at(0, 7, 0))
         #expect(try #require(day.heartRate.last).date == at(0, 22, 55))
         #expect(zip(day.heartRate, day.heartRate.dropFirst()).allSatisfy { $1.date.timeIntervalSince($0.date) == 300 })
-        #expect(day.hrv.count == 3)
+        #expect(day.hrv.count == day.heartRate.count)
+        #expect(zip(day.hrv, day.heartRate).allSatisfy { $0.0 == $1.date })
         #expect(day.restingHR.count == 1)
         #expect(day.spo2.count == 12)
         #expect(day.spo2.allSatisfy { (94...99).contains($0.1) })

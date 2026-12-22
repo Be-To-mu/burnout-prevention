@@ -70,6 +70,8 @@ public func generateSamples(events: [CalEvent], profile: Profile, from: Date, to
         factors(for: $0, in: meetings, groupOf: { _ in nil }, calendar: calendar).contains(profile.hiddenCause)
     }.map(\.id))
     var random = SampleRandom(state: seed)
+    // HRV has its own stream so adding it leaves the heart rate, sleep and steps exactly as before.
+    var hrvRandom = SampleRandom(state: seed ^ 0x4852_5600)
 
     let firstDay = calendar.startOfDay(for: from)
     if let yesterday = calendar.date(byAdding: .day, value: -1, to: firstDay) {
@@ -90,13 +92,15 @@ public func generateSamples(events: [CalEvent], profile: Profile, from: Date, to
             let lift = ongoing.contains { causeIDs.contains($0.id) } ? 1.28 : (ongoing.isEmpty ? 1 : 1.06)
             let bpm = restingCurve(at: date, calendar: calendar) * lift + 3 * random.normal()
             bundle.heartRate.append(HRPoint(date: date, bpm: bpm))
+            // HRV every five minutes, like a Series 12 or Ultra 4: lower in stressful meetings, higher after a walk.
+            let meetingEffect = ongoing.contains { causeIDs.contains($0.id) } ? 0.7 : (ongoing.isEmpty ? 1 : 0.9)
+            let afterWalk = dailyWalks.contains { $0.end <= date && date < $0.end + 3600 } ? 1.2 : 1
+            bundle.hrv.append((date, (55 + 3 * hrvRandom.normal()) * (hasCause ? 0.85 : 1) * meetingEffect * afterWalk))
         }
-        for hour in [8, 13, 20] {
-            let date = calendar.date(bySettingHour: hour, minute: 0, second: 0, of: day)!
-            if window.contains(date) {
-                let baseline = 55 + 3 * random.normal()
-                bundle.hrv.append((date, baseline * (hasCause ? 0.7 : 1)))
-            }
+        // The three daily HRV readings used to draw from the main stream here. Keep those draws so
+        // resting heart rate, oxygen, steps and the following days stay exactly as they were.
+        for hour in [8, 13, 20] where window.contains(calendar.date(bySettingHour: hour, minute: 0, second: 0, of: day)!) {
+            _ = random.normal()
         }
         if window.contains(awakeFrom) {
             bundle.restingHR.append((awakeFrom, 66 + (hasCause ? 1.5 : 0) + random.normal()))
