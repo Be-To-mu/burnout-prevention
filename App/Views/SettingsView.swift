@@ -10,35 +10,44 @@ struct SettingsView: View {
         @Bindable var model = model
         NavigationStack {
             Form {
-                Section {
-                    Text("Doula reads and writes tagged sample data in Apple Health. Health data stays on this iPhone.")
-                        .font(.footnote).foregroundStyle(Theme.muted)
+                Section("Health data") {
+                    LabeledContent("Source", value: model.sourceLabel)
+                    Button(model.usesAppleHealth ? "Switch to sample data" : "Connect Apple Health") {
+                        Task { await model.useAppleHealth(!model.usesAppleHealth) }
+                    }
+                    .disabled(!model.canSwitchHealthSource)
+                    if model.usesAppleHealth {
+                        Text("Read-only. Manage access in Health → Profile → Apps and Services → Doula.")
+                            .font(.footnote).foregroundStyle(Theme.muted)
+                    }
                 }
                 Section("You") {
                     TextField("Name", text: $model.personName)
                     Button("Choose what calms you again") { UserDefaults.standard.set(false, forKey: "onboarded"); dismiss() }
                 }
-                Section("Demo controller") {
-                    TextField("Laptop address", text: $model.laptopURLString)
-                        .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    Label(model.laptopConnected ? "Connected" : "Not connected",
-                          systemImage: model.laptopConnected ? "checkmark.circle.fill" : "circle.dashed")
-                        .foregroundStyle(model.laptopConnected ? Theme.calmText : Theme.muted)
-                    Toggle("Demo mode (fallback after 1 min)", isOn: $model.demoMode).tint(Theme.plum)
-                        .onChange(of: model.demoMode) { Task { await model.refresh() } }
-                }
-                Section("Sample person") {
-                    Picker("Profile", selection: Binding(get: { model.profile }, set: { profile in
-                        guard profile != model.profile else { return }
-                        Task { await model.loadSamples(for: profile) }
-                    })) {
-                        Text("Walker").tag(ProfileID.walker)
-                        Text("Movie lover").tag(ProfileID.moviePerson)
+                if !model.usesAppleHealth {
+                    Section("Demo controller") {
+                        TextField("Laptop address", text: $model.laptopURLString)
+                            .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        Label(model.laptopConnected ? "Connected" : "Not connected",
+                              systemImage: model.laptopConnected ? "checkmark.circle.fill" : "circle.dashed")
+                            .foregroundStyle(model.laptopConnected ? Theme.calmText : Theme.muted)
+                        Toggle("Demo mode (fallback after 1 min)", isOn: $model.demoMode).tint(Theme.plum)
+                            .onChange(of: model.demoMode) { Task { await model.refresh() } }
                     }
-                    .pickerStyle(.segmented).disabled(model.isWorking)
-                    Button("Load sample data") { Task { await model.loadSamples() } }.disabled(model.isWorking)
-                    Button("Reset demo", role: .destructive) { Task { await model.reset() } }.disabled(model.isWorking)
-                    if model.isWorking { ProgressView() }
+                    Section("Sample person") {
+                        Picker("Profile", selection: Binding(get: { model.profile }, set: { profile in
+                            guard profile != model.profile else { return }
+                            Task { await model.loadSamples(for: profile) }
+                        })) {
+                            Text("Walker").tag(ProfileID.walker)
+                            Text("Movie lover").tag(ProfileID.moviePerson)
+                        }
+                        .pickerStyle(.segmented).disabled(model.isWorking)
+                        Button("Load sample data") { Task { await model.loadSamples() } }.disabled(model.isWorking)
+                        Button("Reset demo", role: .destructive) { Task { await model.reset() } }.disabled(model.isWorking)
+                        if model.isWorking { ProgressView() }
+                    }
                 }
                 Section("Calendar") {
                     Button("Open calendar") { showingCalendar = true }

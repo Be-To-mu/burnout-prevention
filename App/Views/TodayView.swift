@@ -92,6 +92,30 @@ struct TodayView: View {
         VStack(alignment: .leading, spacing: 0) {
             if let hr = model.currentHR {
                 reading(hr)
+            } else {
+                VStack(alignment: .leading, spacing: 14) {
+                    todayLabel
+                    if model.isWorking {
+                        ProgressView()
+                    } else if model.usesAppleHealth {
+                        Text("No heart rate readings in the last four weeks.").foregroundStyle(Theme.muted)
+                        Button("Health settings") { showingSettings = true }
+                    } else {
+                        DoulaButton(title: "Connect Apple Health") { Task { await model.useAppleHealth(true) } }
+                            .disabled(!model.canSwitchHealthSource)
+                        if model.calendar.demoCalendarName == nil {
+                            Button("Choose demo calendar") { showingCalendar = true }
+                        } else {
+                            Button("Load sample data") { Task { await model.loadSamples() } }
+                        }
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(20)
+            }
+            if model.usesAppleHealth, let steps = model.todaySteps {
+                LabeledContent("Steps today", value: steps.formatted())
+                    .font(.subheadline.weight(.medium)).padding(.horizontal, 20).padding(.bottom, 14)
+            }
+            if model.currentHR != nil || model.usesAppleHealth {
                 Button {
                     withAnimation { showingTrends.toggle() }
                 } label: {
@@ -127,17 +151,6 @@ struct TodayView: View {
                             calendarID: model.calendar.demoCalendarID, calendarName: model.calendar.demoCalendarName)))
                     }.padding([.horizontal, .bottom], 18).padding(.top, showingTrends ? 16 : 0)
                 }
-            } else {
-                VStack(alignment: .leading, spacing: 14) {
-                    todayLabel
-                    if model.isWorking {
-                        ProgressView()
-                    } else if model.calendar.demoCalendarName == nil {
-                        DoulaButton(title: "Choose demo calendar") { showingCalendar = true }
-                    } else {
-                        DoulaButton(title: "Load sample data") { Task { await model.loadSamples() } }
-                    }
-                }.padding(20)
             }
             if let issue = model.permissionProblems.first(where: { $0 != CalendarStore.Failure.noDemoCalendar.localizedDescription }) ?? model.lastError {
                 Button(issue) { showingSettings = true }.foregroundStyle(Theme.stressText)
@@ -154,20 +167,24 @@ struct TodayView: View {
         HStack(spacing: 9) {
             Text("Today").font(.callout.weight(.semibold)).accessibilityAddTraits(.isHeader)
             Rectangle().fill(Theme.calmText.opacity(0.33)).frame(width: 1, height: 12)
-            Text("Sample data").font(.caption.weight(.medium)).foregroundStyle(Theme.calmText)
+            Text(model.sourceLabel).font(.caption.weight(.medium)).foregroundStyle(Theme.calmText)
         }
     }
 
     private func reading(_ hr: Double) -> some View {
         let elevated = model.status != .calm
-        let state = model.hasRecentReading ? (elevated ? "Spike" : "Calm") : "Last reading"
+        let showStatus = !model.usesAppleHealth && model.hasRecentReading
+        let state = showStatus ? (elevated ? "Spike" : "Calm") : "Last reading"
         return HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 todayLabel
-                Text(state).font(.system(size: model.hasRecentReading ? statusSize : statusSize * 0.7, design: .serif))
+                Text(state).font(.system(size: showStatus ? statusSize : statusSize * 0.7, design: .serif))
                     .tracking(-1).padding(.top, 10)
                 Label("\(Int(hr.rounded())) bpm", systemImage: "waveform.path.ecg")
                     .font(.body.weight(.medium)).padding(.top, 3)
+                if model.usesAppleHealth, let time = model.latestSampleTime {
+                    Text(time.formatted(date: .abbreviated, time: .shortened)).font(.caption).foregroundStyle(Theme.muted)
+                }
             }
             .foregroundStyle(elevated ? Theme.stressText : Theme.moss)
             .padding(.leading, 20).padding(.vertical, 15).layoutPriority(1)

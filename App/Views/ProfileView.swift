@@ -56,7 +56,7 @@ struct ProfileView: View {
                 stat(model.stressMoments.count, "Stress moments")
             }
             Text(model.personName).font(.doulaTitle(.title).weight(.medium)).padding(.top, 14)
-            Text("Sample data").font(.footnote.weight(.medium)).foregroundStyle(Theme.onDarkSecondary).padding(.top, 4)
+            Text(model.sourceLabel).font(.footnote.weight(.medium)).foregroundStyle(Theme.onDarkSecondary).padding(.top, 4)
             if let best = model.snapshot?.recovery.first(where: { $0.drop > 0 }) {
                 detail("Top recovery activity", best.activity.label, symbol: CalmingActivity.matching(best.activity)?.symbol ?? "leaf")
             }

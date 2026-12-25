@@ -140,7 +140,7 @@ public func learnRecovery(events: [CalEvent], hr: [HRPoint], sleep: [SleepSegmen
     }.sorted { $0.rank != $1.rank ? $0.rank > $1.rank : $0.activity.rawValue < $1.activity.rawValue }
 }
 
-public enum SleepStage: String, Codable, Sendable { case core, deep, rem, awake }
+public enum SleepStage: String, Codable, Sendable { case core, deep, rem, awake, unspecified }
 
 public struct SleepSegment: Codable, Sendable, Hashable {
     public var start: Date

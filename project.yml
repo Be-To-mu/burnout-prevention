@@ -38,7 +38,7 @@ targets:
         UIUserInterfaceStyle: Light
         UIBackgroundModes: [remote-notification, fetch]
         BGTaskSchedulerPermittedIdentifiers: ["$(PRODUCT_BUNDLE_IDENTIFIER).refresh"]
-        NSHealthShareUsageDescription: Reads sample health data to learn what stresses you and what helps you recover.
+        NSHealthShareUsageDescription: Doula uses heart rate, resting heart rate, heart rate variability, steps, sleep and blood oxygen to show your wellness trends on this iPhone.
         NSHealthUpdateUsageDescription: Writes sample health data for the demo.
         NSCalendarsFullAccessUsageDescription: Reads your demo calendar and adds or updates events you approve.
         NSLocalNetworkUsageDescription: Connects to the demo controller on your laptop.

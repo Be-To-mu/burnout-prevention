@@ -60,6 +60,7 @@ final class NotificationActions: NSObject, UNUserNotificationCenterDelegate {
         guard let model else { return }
         if action == UNNotificationDefaultActionIdentifier && passive { return }
         if model.snapshot == nil { await model.refresh() }
+        guard !model.usesAppleHealth else { return }
         if let profile = info["profile"], profile != model.profile.rawValue {
             await post(id: "profile-changed", title: "Sample profile changed", body: "Open Doula to review the active profile.")
             return

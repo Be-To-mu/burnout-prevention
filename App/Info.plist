@@ -36,7 +36,7 @@
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Reads your demo calendar and adds or updates events you approve.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Reads sample health data to learn what stresses you and what helps you recover.</string>
+	<string>Doula uses heart rate, resting heart rate, heart rate variability, steps, sleep and blood oxygen to show your wellness trends on this iPhone.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Writes sample health data for the demo.</string>
 	<key>NSLocalNetworkUsageDescription</key>

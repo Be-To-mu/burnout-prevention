@@ -24,6 +24,47 @@ actor FakeHealth: HealthSource {
 @MainActor
 @Suite(.serialized)
 struct AppModelTests {
+    @Test func appleHealthIsIndependentOfDemoAndSupportsPartialResults() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let now = Calendar.current.startOfDay(for: Date()) + 43200
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let demo = FakeHealth()
+        let personal = FakeHealth()
+        let model = AppModel(health: demo, appleHealth: personal, defaults: defaults,
+                             groupFileURL: { directory.appendingPathComponent($0) }, now: { now })
+        try await demo.write(SampleBundle(heartRate: [HRPoint(date: now - 60, bpm: 104)]), profile: .walker, replacingHistory: true)
+        model.activityRatings = ["demo": true]
+        await model.refresh()
+        #expect(model.currentHR == 104)
+        let file = directory.appendingPathComponent("snapshot.json")
+        let snapshot = try Data(contentsOf: file)
+        await model.useAppleHealth(true)
+        #expect(model.usesAppleHealth && model.laptop == nil)
+        #expect(model.currentHR == nil && model.activityRatings.isEmpty && model.lastError == nil)
+        #expect(model.stressSeries.isEmpty)
+        #expect(model.permissionProblems.allSatisfy { !$0.contains("Health") })
+        try await personal.write(SampleBundle(hrv: [(now - 60, 35)], steps: [(now - 900, 240)]),
+                             profile: .walker, replacingHistory: true)
+        await model.refresh()
+        #expect(model.currentHR == nil && model.todaySteps == 240)
+        #expect(model.trend.hrv.last?.1 == 35)
+        try await personal.write(SampleBundle(heartRate: [HRPoint(date: now - 120, bpm: 76)]), profile: .walker, replacingHistory: false)
+        await model.refresh()
+        #expect(model.currentHR == 76 && model.stressSeries.isEmpty)
+        await model.receive(LaptopState(stress: "spike", hr: 110, profile: .walker, at: now - 10, reading: true, commands: []))
+        await model.loadSamples()
+        await model.reset()
+        #expect(model.currentHR == 76)
+        #expect(try Data(contentsOf: file) == snapshot)
+        #expect(AppModel(health: demo, appleHealth: personal, defaults: defaults).usesAppleHealth)
+        await model.useAppleHealth(false)
+        model.stopPolling()
+        #expect(model.currentHR == 104 && model.activityRatings == ["demo": true])
+        #expect(model.todaySteps == nil && model.trend.hrv.isEmpty)
+    }
+
     @Test func liveReadingsDeduplicatePushAndPollingAndPreserveCalm() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

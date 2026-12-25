@@ -76,8 +76,8 @@ final class AppModel {
 
     /// "Did this help you unwind?" answers for past downtime, by event id.
     var activityRatings: [String: Bool] {
-        get { GroupFile.read([String: Bool].self, from: groupFileURL("activityRatings.json")) ?? [:] }
-        set { try? GroupFile.write(newValue, to: groupFileURL("activityRatings.json")) }
+        get { GroupFile.read([String: Bool].self, from: learningURL("activityRatings.json")) ?? [:] }
+        set { try? GroupFile.write(newValue, to: learningURL("activityRatings.json")) }
     }
 
     enum CheckIn: Identifiable, Equatable {
@@ -136,7 +136,12 @@ final class AppModel {
         }
     }
 
-    let health: any HealthSource
+    private let health: any HealthSource
+    private let appleHealth: any HealthReader
+    private(set) var usesAppleHealth: Bool
+    var sourceLabel: String { usesAppleHealth ? "Apple Health" : "Sample data" }
+    private(set) var todaySteps: Int?
+    var canSwitchHealthSource: Bool { !isWorking && !savingReading }
     let calendar: CalendarStore
     private var healthPermissionProblem: String?
     private let defaults: UserDefaults
@@ -152,16 +157,19 @@ final class AppModel {
     private var liveHR: Double?
     private var lastLiveAt: Date?
     private var latestHR: Double?
-    private var latestSampleTime: Date?
+    private(set) var latestSampleTime: Date?
     var currentTime: Date { now() }
 
     static let historyDays = 28
 
-    init(health: any HealthSource = HealthStore(), calendar: CalendarStore = CalendarStore(),
+    init(health: any HealthSource = HealthStore(), appleHealth: any HealthReader = HealthStore(source: .appleHealth),
+         calendar: CalendarStore = CalendarStore(),
          defaults: UserDefaults = .standard, groupFileURL: @escaping (String) -> URL = GroupFile.url,
          embedder: TextEmbedder = NLTextEmbedder(), now: @escaping () -> Date = Date.init) {
         self.health = health; self.calendar = calendar; self.defaults = defaults; self.embedder = embedder; self.now = now
         self.groupFileURL = groupFileURL
+        self.appleHealth = appleHealth
+        usesAppleHealth = defaults.bool(forKey: "usesAppleHealth")
         profile = defaults.string(forKey: "profile").flatMap(ProfileID.init(rawValue:)) ?? .walker
         demoMode = defaults.object(forKey: "demoMode") as? Bool ?? true
         let buildAddress = Bundle.main.object(forInfoDictionaryKey: "DoulaLaptopURL") as? String ?? ""
@@ -169,22 +177,65 @@ final class AppModel {
         personName = defaults.string(forKey: "personName") ?? "Sam Rivera"
     }
 
-    var laptop: LaptopClient? { URL(string: laptopURLString).map(LaptopClient.init) }
+    var laptop: LaptopClient? { usesAppleHealth ? nil : URL(string: laptopURLString).map(LaptopClient.init) }
 
-    // MARK: Stored learning state (App Group, shared with the extension)
+    // Keep answers and learned thresholds independent of the sample profiles.
+    private func learningURL(_ name: String) -> URL {
+        groupFileURL(usesAppleHealth ? "personal-" + name : name)
+    }
 
     var confirmations: [Confirmation] {
-        get { GroupFile.read([Confirmation].self, from: groupFileURL("confirmations.json")) ?? [] }
-        set { try? GroupFile.write(newValue, to: groupFileURL("confirmations.json")) }
+        get { GroupFile.read([Confirmation].self, from: learningURL("confirmations.json")) ?? [] }
+        set { try? GroupFile.write(newValue, to: learningURL("confirmations.json")) }
     }
     var threshold: StressThreshold {
-        get { GroupFile.read(StressThreshold.self, from: groupFileURL("threshold.json")) ?? StressThreshold() }
-        set { try? GroupFile.write(newValue, to: groupFileURL("threshold.json")) }
+        get { GroupFile.read(StressThreshold.self, from: learningURL("threshold.json")) ?? StressThreshold() }
+        set { try? GroupFile.write(newValue, to: learningURL("threshold.json")) }
     }
 
     // MARK: Pipeline
 
-    func requestHealthAccess() async {
+    func useAppleHealth(_ enabled: Bool) async {
+        guard canSwitchHealthSource, enabled != usesAppleHealth else { return }
+        isWorking = true
+        defer { isWorking = false }
+        lastError = nil
+        if enabled {
+            do { try await appleHealth.requestAuthorization() }
+            catch {
+                lastError = "Couldn’t request Apple Health access. Try again on an unlocked iPhone."
+                return
+            }
+        }
+        refreshVersion += 1
+        usesAppleHealth = enabled
+        defaults.set(enabled, forKey: "usesAppleHealth")
+        healthPermissionProblem = nil
+        permissionProblems = []
+        stopPolling()
+        laptopConnected = false
+        pendingCalendarMove = nil
+        lastCalendarReply = nil
+        unacknowledged = nil
+        notificationSheet = nil
+        liveHR = nil
+        lastLiveAt = nil
+        latestHR = nil
+        latestSampleTime = nil
+        todaySteps = nil
+        snapshot = nil
+        status = .calm
+        trend = Trend()
+        stressSeries = []
+        dailyBalance = []
+        stressMoments = []
+        pastMeetings = []
+        calmHistory = []
+        await refresh()
+        if !enabled { startPolling() }
+    }
+
+    private func requestHealthAccess() async {
         do {
             try await health.requestAuthorization()
             healthPermissionProblem = nil
@@ -193,11 +244,13 @@ final class AppModel {
         }
     }
 
-    /// Re-reads Health and Calendar, re-learns, and rewrites the snapshot. Writes a snapshot even with missing data.
+    /// Recompute the in-memory snapshot even with partial health data.
     func refresh() async {
         refreshVersion += 1
         let version = refreshVersion
-        if !isWorking { await absorbPendingSpikes() }
+        if !isWorking && !usesAppleHealth { await absorbPendingSpikes() }
+        guard version == refreshVersion else { return }
+        let reader: any HealthReader = usesAppleHealth ? appleHealth : health
         permissionProblems = [calendar.permissionProblem?.localizedDescription, healthPermissionProblem].compactMap { $0 }
         let calendarID = calendar.demoCalendarID
         let t = now()
@@ -205,13 +258,24 @@ final class AppModel {
         // A meeting seven days away may move to Friday of the following week.
         let events = calendar.events(from: from, to: Calendar.current.date(byAdding: .day, value: 21, to: t)!)
         let groups = groupEvents(events, embedder: embedder)
-        let hr = (try? await health.heartRate(from: from, to: t)) ?? []
-        let steps = (try? await health.steps(from: from, to: t)) ?? []
-        let sleep = (try? await health.sleep(from: from, to: t)) ?? []
-        let resting = (try? await health.restingTrend(days: Self.historyDays)) ?? []
-        let hrv = (try? await health.hrv(from: from, to: t)) ?? []
-        let oxygen = try? await health.latestSpO2()
+        var failed = false
+        func read<T: Sendable>(_ fallback: T, _ query: () async throws -> T) async -> T {
+            do { return try await query() }
+            catch { failed = true; return fallback }
+        }
+        let hr = await read([HRPoint]()) { try await reader.heartRate(from: from, to: t) }
+        let steps = await read([(Date, Double)]()) { try await reader.steps(from: from, to: t) }
+        let sleep = await read([SleepSegment]()) { try await reader.sleep(from: from, to: t) }
+        let resting = await read([(Date, Double)]()) { try await reader.restingTrend(days: Self.historyDays) }
+        let hrv = await read([(Date, Double)]()) { try await reader.hrv(from: from, to: t) }
+        let oxygen = await read(Double?.none) { try await reader.latestSpO2() }
         guard version == refreshVersion, calendarID == calendar.demoCalendarID, !Task.isCancelled else { return }
+        if failed && usesAppleHealth {
+            permissionProblems.append("Some Apple Health readings couldn’t be loaded. Pull down to retry.")
+        }
+        let today = Calendar.current.startOfDay(for: t)
+        let counts = steps.filter { $0.0 >= today && $0.0 <= t }
+        todaySteps = counts.isEmpty ? nil : Int(counts.reduce(0) { $0 + $1.1 }.rounded())
         let latest = hr.max(by: { $0.date < $1.date })
         latestHR = latest?.bpm
         latestSampleTime = latest?.date
@@ -223,21 +287,25 @@ final class AppModel {
         meetingIntervals = calendar.demoCalendarName == nil ? nil : past.filter { activity(for: $0) == nil }.map(\.interval)
         let baseline = learnBaseline(hr: hr, steps: steps, busy: past)
         let fOf: (CalEvent) -> Set<Factor> = { factors(for: $0, in: events, groupOf: { groups[$0] }) }
-        let scores = learnFactors(events: past, factorsOf: fOf, hr: hr, baseline: baseline, confirmations: confirmations, hrv: hrv)
+        let analysisHR = usesAppleHealth && baseline.mean.isEmpty ? [] : hr
+        let scores = learnFactors(events: past, factorsOf: fOf, hr: analysisHR, baseline: baseline, confirmations: confirmations, hrv: hrv)
         let recovery = learnRecovery(events: past.filter { $0.end <= t }, hr: hr, sleep: sleep)
 
         let snap = Snapshot(written: t, events: events.filter { $0.end >= t.addingTimeInterval(-86400) }, groups: groups,
                             factorScores: scores, recovery: recovery, baseline: baseline, threshold: threshold,
                             profile: profile, demoMode: demoMode)
-        do { try SnapshotStore.write(snap, to: groupFileURL("snapshot.json")) }
-        catch { lastError = "Couldn't save the snapshot: \(error.localizedDescription)" }
+        // Only the demo notification extension consumes the shared snapshot.
+        if !usesAppleHealth {
+            do { try SnapshotStore.write(snap, to: groupFileURL("snapshot.json")) }
+            catch { lastError = "Couldn't save the snapshot: \(error.localizedDescription)" }
+        }
         snapshot = snap
         let cal = Calendar.current
         let nights = sleepMinutesByNight(sleep)
         let awakeByNight = Dictionary(grouping: sleep.filter { $0.stage == .awake }) {
             cal.startOfDay(for: $0.start - 12 * 3600)
         }.mapValues { $0.reduce(0) { $0 + $1.end.timeIntervalSince($1.start) } }
-        let readingsByDay = Dictionary(grouping: hr) { cal.startOfDay(for: $0.date) }
+        let readingsByDay = Dictionary(grouping: analysisHR) { cal.startOfDay(for: $0.date) }
         var spikes: [DateInterval] = []
         dailyBalance = readingsByDay.map { day, readings in
             let previous = cal.date(byAdding: .day, value: -1, to: day)!
@@ -258,7 +326,7 @@ final class AppModel {
             }
         }
         var buckets: [Date: (Double, Int)] = [:]
-        for p in hr where p.date <= t {
+        for p in analysisHR where p.date <= t {
             let b = Date(timeIntervalSinceReferenceDate: (p.date.timeIntervalSinceReferenceDate / 1800).rounded(.down) * 1800)
             let v = buckets[b] ?? (0, 0)
             buckets[b] = (v.0 + baseline.z(p), v.1 + 1)
@@ -275,7 +343,7 @@ final class AppModel {
         }.sorted { $0.event.start > $1.event.start }
         let answers = Dictionary(confirmations.map { ($0.eventID, $0.answer) }, uniquingKeysWith: { _, b in b })
         pastMeetings = completed.filter { activity(for: $0) == nil }.map { e in
-            StressMoment(event: e, lift: meanHeartRate(hr, in: e.interval).map { $0 / baseline.mean(at: e.start) - 1 }, answer: answers[e.id])
+            StressMoment(event: e, lift: meanHeartRate(analysisHR, in: e.interval).map { $0 / baseline.mean(at: e.start) - 1 }, answer: answers[e.id])
         }.sorted { $0.event.start > $1.event.start }
         stressMoments = pastMeetings.filter { m in
             m.answer == .very || m.answer == .aBit ||
@@ -321,7 +389,7 @@ final class AppModel {
     }
 
     func loadSamples(preservingResponses: Bool = false, for newProfile: ProfileID? = nil) async {
-        guard !isWorking else { return }
+        guard !usesAppleHealth, !isWorking else { return }
         lastError = nil
         isWorking = true; defer { isWorking = false }
         refreshVersion += 1
@@ -361,7 +429,7 @@ final class AppModel {
     }
 
     func reset() async {
-        guard !isWorking else { return }
+        guard !usesAppleHealth, !isWorking else { return }
         pendingCalendarMove = nil
         lastCalendarReply = nil
         isWorking = true; defer { isWorking = false }
@@ -389,6 +457,7 @@ final class AppModel {
 
     @discardableResult
     func handle(_ c: LaptopCommand) async -> LaptopCalendarReply? {
+        guard !usesAppleHealth else { return nil }
         switch c.name {
         case .loadSamples: await loadSamples()
         case .reset: await reset()
@@ -593,6 +662,7 @@ final class AppModel {
 
     /// Polls the laptop every second while the app is in the foreground.
     func startPolling() {
+        guard !usesAppleHealth else { return }
         pollTask?.cancel()
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -629,11 +699,12 @@ final class AppModel {
 
     /// The controller only includes this when APNs could not deliver End event.
     func showMissedCheckIn(_ question: LaptopState.CheckIn?) async {
-        guard let question, question.profile == profile, (1...300).contains(question.hr),
+        guard !usesAppleHealth, let question, question.profile == profile, (1...300).contains(question.hr),
               now().timeIntervalSince(question.at) < 86400, notificationSheet == nil,
               question.at > (defaults.object(forKey: "resetAt") as? Date ?? .distantPast),
               defaults.string(forKey: "lastCheckIn") != question.id.uuidString else { return }
         if snapshot == nil { await refresh() }
+        guard !usesAppleHealth else { return }
         let event = currentEvent(at: question.at, events: snapshot?.events ?? [])
         if let event {
             UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["checkin-\(event.id)"])
@@ -644,7 +715,7 @@ final class AppModel {
     }
 
     func receive(_ state: LaptopState) async {
-        guard state.profile == profile, state.hr.isFinite, (1...300).contains(state.hr),
+        guard !usesAppleHealth, state.profile == profile, state.hr.isFinite, (1...300).contains(state.hr),
               state.stress == "spike" || state.stress == "calm" else { return }
         let kind: PushPayload.Kind = state.stress == "spike" ? .spike : .calm
         guard state.reading == true || kind == .spike else { return }
@@ -654,7 +725,7 @@ final class AppModel {
         PendingStore.appendSpike(eventID: nil, at: state.at, hr: state.hr, profile: profile, kind: kind,
                                  url: groupFileURL("pending.json"))
         await refresh()
-        if let snapshot, kind == .spike {
+        if !usesAppleHealth, let snapshot, kind == .spike {
             updateCheckIn(for: PushPayload(kind: kind, hr: state.hr, at: state.at, profile: profile),
                           snapshot: snapshot, now: now())
         }

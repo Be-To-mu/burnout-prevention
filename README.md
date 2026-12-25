@@ -1,8 +1,14 @@
 # Doula · Burnout prevention
 
-Doula is an iPhone wellness demo. It looks for associations between calendar events, simulated heart rate and personal check-ins. It suggests ways to rearrange the week and make time for recovery. These patterns are estimates from sample data.
+Doula is an iPhone wellness app. It looks for associations between calendar events, heart rate and personal check-ins. It suggests ways to rearrange the week and make time for recovery. Stress and recovery trends are estimates.
 
-The [design](docs/superpowers/specs/2026-11-28-burnout-prevention-design.md) and [implementation plan](docs/superpowers/plans/2026-11-28-burnout-prevention.md) define the demo. [The earlier Margin prompt](MVP_PROMPT.md) is historical. Chat, email ingestion, real wearable data and clinical risk scoring are outside this demo.
+The [design](docs/superpowers/specs/2026-11-28-burnout-prevention-design.md) and [implementation plan](docs/superpowers/plans/2026-11-28-burnout-prevention.md) define the demo. [The earlier Margin prompt](MVP_PROMPT.md) is historical. Chat, email ingestion and clinical risk scoring are outside this demo.
+
+## Connect Apple Health
+
+Tap **Connect Apple Health** on Today or in **Profile → Settings**. Choose which types to share. Doula reads up to 28 days of heart rate, resting heart rate, heart rate variability (SDNN), sleep and steps, plus the latest available blood oxygen measurement. Calendar access is optional. Open Today or pull down to refresh after a device sync. This is not continuous monitoring.
+
+The Apple Health source is read-only and excludes tagged demo samples. Doula processes readings on the iPhone, pauses laptop polling and keeps personal check-ins separate. An empty result can mean missing readings or limited access. Review permissions in the Health app. **Switch to sample data** in Settings returns to the demo without revoking iOS permissions. Only load samples on a dedicated test device because the demo writes to HealthKit.
 
 ## Run the demo
 

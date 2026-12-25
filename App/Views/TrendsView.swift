@@ -15,7 +15,7 @@ struct TrendsView: View {
                     HStack {
                         PageTitle(text: "Trends")
                         Spacer()
-                        SampleDataBadge()
+                        HealthSourceBadge()
                     }
                     TimelineView(.everyMinute) { _ in
                         let now = model.currentTime

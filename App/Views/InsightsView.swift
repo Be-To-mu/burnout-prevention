@@ -12,7 +12,7 @@ struct InsightsView: View {
                     HStack {
                         PageTitle(text: "Insights")
                         Spacer()
-                        SampleDataBadge()
+                        HealthSourceBadge()
                     }
                     CheckInsSection()
                     VStack(spacing: 13) {
@@ -134,6 +134,7 @@ extension String {
 
 /// Stress level over time in 30-minute steps. Scrolls back through the history, never past now.
 struct StressLineChart: View {
+    @Environment(AppModel.self) private var model
     let points: [AppModel.StressPoint]
     @State private var scrollX: Date = .now
     private let window: TimeInterval = 12 * 3600
@@ -168,7 +169,7 @@ struct StressLineChart: View {
                         Text("No readings in this period.").font(.subheadline).foregroundStyle(Theme.muted)
                     }
                 } else {
-                    Text("Load sample data to see your stress level.").foregroundStyle(Theme.muted)
+                    Text(model.usesAppleHealth ? "Not enough heart rate readings to estimate a trend." : "Load sample data to see your stress level.").foregroundStyle(Theme.muted)
                 }
             }
         }

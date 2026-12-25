@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct WeeklyRhythmView: View {
+    @Environment(AppModel.self) private var model
     let rhythm: WeeklyRhythm
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .caption2) private var weekdaySize = 9
@@ -119,7 +120,7 @@ struct WeeklyRhythmView: View {
     }
 
     private var sampleLabel: some View {
-        Text("Sample data").font(.caption.weight(.medium)).foregroundStyle(secondaryInk)
+        Text(model.sourceLabel).font(.caption.weight(.medium)).foregroundStyle(secondaryInk)
     }
 
     private func dayButton(at index: Int) -> some View {
