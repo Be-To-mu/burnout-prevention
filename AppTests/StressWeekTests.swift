@@ -37,6 +37,21 @@ struct StressWeekTests {
         #expect(week.days.first?.load == 0)
     }
 
+    @Test func sampleWeekUsesLocalWeekdaysAndClipsToday() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+        let sunday = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 8, hour: 18)))
+        func week(_ now: Date) -> StressWeek {
+            StressWeek(points: [], meetings: StressWeek.sampleMeetings(now: now, calendar: calendar),
+                       now: now, calendar: calendar)
+        }
+        let days = week(sunday).days
+        #expect(days.compactMap { $0.meetings?.count } == [4, 7, 9, 5, 3, 0, 0])
+        #expect(days.compactMap { $0.load }.map { $0 / 3600 } == [3, 6, 8, 4, 2, 0, 0])
+        let wednesday = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 4, hour: 10, minute: 15)))
+        #expect(week(wednesday).days.last?.load == 8100)
+    }
+
     @Test func unavailableDataDoesNotBecomeZero() {
         let week = StressWeek(points: [], meetings: nil, now: Date())
         #expect(week.days.allSatisfy { $0.high == nil && $0.load == nil && $0.peaks.isEmpty })

@@ -9,6 +9,9 @@ struct TrendsView: View {
     @State private var showingInfo = false
     @State private var choosingCalendar = false
 
+    @AppStorage("sampleMeetingLoad") private var sampleMeetingLoad = true
+    private var showingSampleMeetings: Bool { !model.usesAppleHealth && sampleMeetingLoad }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -21,8 +24,13 @@ struct TrendsView: View {
                     TimelineView(.everyMinute) { _ in
                         let now = model.currentTime
                         let week = StressWeek(points: model.snapshot?.baseline.mean.isEmpty == false ? model.stressSeries : [],
-                                              meetings: model.meetingIntervals, now: now)
+                                              meetings: showingSampleMeetings ? StressWeek.sampleMeetings(now: now) : model.meetingIntervals,
+                                              now: now)
                         chart(week, now: now)
+                    }
+                    if !model.usesAppleHealth {
+                        Toggle("Sample meetings", isOn: $sampleMeetingLoad)
+                            .font(.subheadline).padding(.horizontal, 18).padding(.vertical, 8)
                     }
                 }
                 .padding(.horizontal, 16).padding(.top, 11).padding(.bottom, 20)
@@ -42,57 +50,58 @@ struct TrendsView: View {
         let peak = day.peaks.first { $0.time == peakTime } ?? day.high
         let hasReadings = weekly ? days.contains { !$0.points.isEmpty } : !day.points.isEmpty
         let total = weekly ? days.compactMap(\.load).reduce(0, +) : (day.load ?? 0)
+        let high = days.compactMap(\.high).max { $0.level < $1.level }
+        let dateLabel = weekly ? (days[0].id..<now).formatted(.interval.month(.abbreviated).day())
+                               : day.id.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))
+        let layout = typeSize >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
         return VStack(spacing: 8) {
             HStack {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Stress estimate").font(.doulaTitle(.title)).tracking(-0.8)
-                    Text(weekly ? (days[0].id..<now).formatted(.interval.month(.abbreviated).day())
-                                : day.id.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)))
-                        .font(.subheadline).foregroundStyle(Theme.muted)
-                }
+                Text("Stress estimate").font(.doulaTitle(.title)).tracking(-0.8)
                 Spacer()
                 Button { showingInfo = true } label: {
                     Image(systemName: "info.circle").frame(width: 44, height: 44)
                 }
                 .accessibilityLabel("How stress and meeting load are calculated")
                 .popover(isPresented: $showingInfo) {
-                    Text("Each half hour compares heart rate with your usual level for that hour. Movement can raise it too. Peaks are estimates, and an overlap doesn’t establish a cause. Meeting load counts time in meetings on your selected calendar, counting overlaps once. Both charts cover 08:00–18:00, through now.")
+                    Text("Each half hour compares heart rate with your usual level for that hour. Movement can raise it too. Peaks are estimates, and an overlap doesn’t establish a cause. Meeting load counts time in meetings in the sample schedule or selected calendar, counting overlaps once. Both charts cover 08:00–18:00, through now.")
                         .padding().frame(idealWidth: 310).foregroundStyle(Theme.ink)
                         .presentationCompactAdaptation(.popover)
                 }
             }
             .padding(.horizontal, 18).padding(.top, 16)
-            HStack(spacing: 0) {
-                rangeButton("Day", isWeek: false)
-                rangeButton("Week", isWeek: true)
-            }
-            .padding(3)
-            .background(Color(hex: 0xEEEEE5), in: RoundedRectangle(cornerRadius: 14))
-            .padding(.horizontal, 15)
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel("Time range")
-            if !typeSize.isAccessibilitySize {
-                dates(days, current: day, expanded: false).frame(height: 48)
-            } else {
-                Picker("Day", selection: Binding(get: { day.id }, set: select)) {
-                    ForEach(days) { item in Text(item.id, format: .dateTime.weekday().day()).tag(item.id) }
+            layout {
+                Text(dateLabel).font(.subheadline.weight(.medium)).foregroundStyle(Theme.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 0) {
+                    rangeButton("Day", isWeek: false)
+                    rangeButton("Week", isWeek: true)
                 }
-            }
+                .padding(3)
+                .frame(maxWidth: typeSize >= .xxLarge ? .infinity : 154)
+                .background(Theme.pale, in: RoundedRectangle(cornerRadius: 14))
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Time range")
+            }.padding(.horizontal, 18)
+            if !weekly { dates(days, current: day, highlight: day.id) }
             VStack(spacing: 6) {
                 if weekly && hasReadings {
                     HStack {
-                        Text("Daily high").font(.doulaTitle(.title3))
+                        Text("Daily highs").font(.doulaTitle(.title3))
                         Spacer()
                         Text("08:00–18:00").font(.footnote.monospacedDigit()).foregroundStyle(Theme.muted)
                     }.padding(.horizontal, 18)
                 }
                 if hasReadings {
                     StressRibbon(days: weekly ? days : [day], selected: weekly ? nil : peak?.time)
-                        .frame(height: weekly ? 180 : 198)
+                        .frame(height: weekly ? 216 : 198)
                 } else {
                     Label("No comparable readings", systemImage: "waveform.path.ecg")
                         .font(.subheadline).foregroundStyle(Theme.muted)
                         .frame(maxWidth: .infinity, minHeight: 78)
+                }
+                if weekly {
+                    dates(days, current: day, highlight: high.map { Calendar.current.startOfDay(for: $0.time) })
+                        .padding(.bottom, 10)
                 }
                 if day.load != nil {
                     HStack {
@@ -101,7 +110,7 @@ struct TrendsView: View {
                         Text(duration(total)).font(.subheadline.monospacedDigit()).foregroundStyle(Theme.moss)
                     }.padding(.horizontal, 18)
                     MeetingField(days: weekly ? days : [day])
-                        .frame(height: weekly ? 139 : 106)
+                        .frame(height: weekly ? 98 : 106)
                 } else if !weekly {
                     timeAxis.padding(.bottom, 4)
                 }
@@ -118,11 +127,6 @@ struct TrendsView: View {
                             context.guide(x: x, from: 198, to: size.height - 25, selected: true)
                         }
                     }
-                }
-            }
-            .overlay {
-                if weekly && (hasReadings || day.load != nil) {
-                    dates(days, current: day, expanded: true).accessibilityHidden(true)
                 }
             }
             if !weekly && !day.peaks.isEmpty {
@@ -143,13 +147,20 @@ struct TrendsView: View {
                 }
                 .padding(.horizontal, 18).padding(.bottom, hasReadings ? 0 : 10)
             }
-            if hasReadings {
-                HStack(spacing: 10) {
-                    Image(systemName: "waveform.path.ecg").accessibilityHidden(true)
-                    Text(summary(days: days, day: day, peak: peak)).font(.subheadline)
-                    Spacer(minLength: 0)
+            if weekly, let high {
+                Divider().padding(.horizontal, 18)
+                layout {
+                    Text("Weekly high").foregroundStyle(Theme.muted)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(high.time.formatted(.dateTime.weekday().day()) + ", " + clock(high.time))
+                        .fontWeight(.semibold).foregroundStyle(high.level > 0 ? Theme.stressText : Theme.calmText)
                 }
-                .padding(16).foregroundStyle(Theme.moss).background { Theme.pale }
+                .accessibilityElement(children: .combine)
+                .padding(.horizontal, 18).padding(.bottom, 16)
+            } else if !weekly, hasReadings {
+                Text(summary(day: day, peak: peak)).font(.subheadline)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(16).foregroundStyle(Theme.moss).background(Theme.pale)
             }
         }
         .foregroundStyle(Theme.ink).tint(Theme.moss)
@@ -161,12 +172,11 @@ struct TrendsView: View {
         let active = weekly == isWeek
         return Button { weekly = isWeek } label: {
             Text(title).font(.subheadline.weight(active ? .semibold : .regular))
-                .foregroundStyle(active ? Theme.moss : Theme.ink)
-                .frame(maxWidth: .infinity, minHeight: 36)
+                .foregroundStyle(active ? Theme.card : Theme.ink)
+                .frame(maxWidth: .infinity, minHeight: 44)
                 .background {
                     if active {
-                        RoundedRectangle(cornerRadius: 11).fill(Theme.card)
-                            .shadow(color: Theme.ink.opacity(0.12), radius: 2, y: 1)
+                        RoundedRectangle(cornerRadius: 11).fill(Theme.moss)
                     }
                 }
                 .contentShape(Rectangle())
@@ -181,25 +191,33 @@ struct TrendsView: View {
         weekly = false
     }
 
-    private func dates(_ days: [StressWeek.Day], current: StressWeek.Day, expanded: Bool) -> some View {
-        HStack(spacing: 0) {
-            ForEach(days) { item in
-                let active = !weekly && item.id == current.id
-                Button { select(item.id) } label: {
-                    VStack(spacing: 1) {
-                        Text(item.id, format: .dateTime.weekday(.abbreviated)).textCase(.uppercase)
-                            .font(.system(size: 10, weight: .semibold))
-                        Text(item.id, format: .dateTime.day()).font(.system(size: 16, weight: .medium))
-                    }
-                    .foregroundStyle(active ? Theme.pitchBlack : Theme.ink)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(active ? Theme.oliveLeaf : .clear, in: Capsule())
-                    .opacity(expanded ? 0 : 1).contentShape(Rectangle())
+    @ViewBuilder
+    private func dates(_ days: [StressWeek.Day], current: StressWeek.Day, highlight: Date?) -> some View {
+        if typeSize.isAccessibilitySize {
+            Picker("Day", selection: Binding<Date?>(get: { weekly ? nil : current.id }, set: { if let id = $0 { select(id) } })) {
+                if weekly { Text("Choose day").tag(Date?.none) }
+                ForEach(days) { item in
+                    Text(item.id, format: .dateTime.weekday().day()).tag(Optional(item.id))
+                        .accessibilityValue(dayDescription(item))
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(item.id.formatted(.dateTime.weekday(.wide).month().day()))
-                .accessibilityValue(dayDescription(item))
-                .accessibilityAddTraits(active ? .isSelected : [])
+            }
+        } else {
+            HStack(spacing: 0) {
+                ForEach(days) { item in
+                    Button { select(item.id) } label: {
+                        VStack(spacing: 2) {
+                            Text(item.id, format: .dateTime.weekday(.abbreviated)).font(.caption.weight(.medium))
+                            Text(item.id, format: .dateTime.day()).font(.body.weight(.semibold))
+                        }
+                        .lineLimit(1).minimumScaleFactor(0.65)
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                        .background(item.id == highlight ? Theme.pale : .clear, in: RoundedRectangle(cornerRadius: 14))
+                    }
+                    .foregroundStyle(Theme.ink)
+                    .accessibilityLabel(item.id.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
+                    .accessibilityValue(dayDescription(item))
+                    .accessibilityAddTraits(!weekly && item.id == current.id ? .isSelected : [])
+                }
             }
         }
     }
@@ -217,12 +235,7 @@ struct TrendsView: View {
         }
     }
 
-    private func summary(days: [StressWeek.Day], day: StressWeek.Day, peak: StressWeek.Point?) -> String {
-        if weekly {
-            guard let high = days.compactMap(\.high).max(by: { $0.level < $1.level }) else { return "No stress readings this week" }
-            let weekday = high.time.formatted(.dateTime.weekday(.wide))
-            return "Highest estimate · \(weekday) at \(clock(high.time))"
-        }
+    private func summary(day: StressWeek.Day, peak: StressWeek.Point?) -> String {
         guard let peak else { return "No stress readings this day" }
         let time = clock(peak.time) + "–" + clock(peak.time + 1800)
         guard let overlap = day.overlaps(peak) else { return "Selected peak · \(time)" }
@@ -270,8 +283,10 @@ private struct StressRibbon: View {
             // Keep the zero line near the foot of the ribbon while leaving room for below-usual readings.
             let low = weekly ? days.compactMap { $0.high?.level }.min() : days[0].points.map(\.level).min()
             let floor = min(weekly ? 0 : -0.8, low ?? 0)
-            let scale = (size.height - (weekly ? 56 : 48)) / (3 - floor)
-            let usual = 29 + scale * 3
+            let top: CGFloat = weekly ? 48 : 29
+            let ceiling = weekly ? max(1, days.compactMap { $0.high?.level }.max() ?? 0) : 3
+            let scale = (size.height - (weekly ? 75 : 48)) / (ceiling - floor)
+            let usual = top + scale * ceiling
             let bottom = weekly ? usual : size.height - 8
             let ink = GraphicsContext.Shading.linearGradient(
                 Gradient(colors: [Color(hex: 0xAD5231), Color(hex: 0xCE7956), Color(hex: 0x99A868), Theme.calmText]),
@@ -286,6 +301,7 @@ private struct StressRibbon: View {
                     context.guide(x: width * (Double(i) + 0.5) / 7, from: 12, to: usual)
                 }
             }
+            var area = Path()
             var previous: CGPoint?
             var lastTime: Date?
             var curves = Array(repeating: Path(), count: weekly ? 43 : 38)
@@ -299,19 +315,26 @@ private struct StressRibbon: View {
                     let next = CGPoint(x: x, y: y)
                     if let previous, weekly || point.time.timeIntervalSince(lastTime ?? point.time) == 1800 {
                         // Sample the folds along each span so the strands flow between readings.
+                        if weekly { area.move(to: CGPoint(x: previous.x, y: usual)) }
                         let steps = weekly ? 36 : 12
                         for step in 0...steps {
                             let f = Double(step) / Double(steps)
                             let ease = weekly ? (1 - cos(.pi * f)) / 2 : f * f * (3 - 2 * f)
                             let x = previous.x + (next.x - previous.x) * f
                             let y = previous.y + (next.y - previous.y) * ease
+                            if weekly { area.addLine(to: CGPoint(x: x, y: y)) }
                             let phase = (x / width) * (weekly ? 20 : 21)
                             for layer in curves.indices {
                                 let t = Double(layer) / Double(curves.count)
-                                let fold = (weekly ? 0.85 : 0.76) + (weekly ? 0.14 : 0.19) * sin(phase + 3 * t)
+                                let fold = weekly ? 1 + 0.32 * (1 - t) * sin(phase + 3 * t)
+                                                      : 0.76 + 0.19 * sin(phase + 3 * t)
                                 let p = CGPoint(x: x, y: y + t * (bottom - y) * fold)
                                 if step == 0 { curves[layer].move(to: p) } else { curves[layer].addLine(to: p) }
                             }
+                        }
+                        if weekly {
+                            area.addLine(to: CGPoint(x: next.x, y: usual))
+                            area.closeSubpath()
                         }
                     }
                     marks.append((next, point))
@@ -319,15 +342,26 @@ private struct StressRibbon: View {
                     lastTime = point.time
                 }
             }
-            context.drawLayer { glow in
-                glow.addFilter(.blur(radius: 7))
-                glow.opacity = weekly ? 0.28 : 0.38
-                glow.stroke(curves[0], with: ink, lineWidth: 10)
-            }
-            for (i, curve) in curves.enumerated() {
-                var strand = context
-                strand.opacity = i == 0 ? 1 : (weekly ? 0.63 : 0.48) - Double(i) * (weekly ? 0.013 : 0.011)
-                strand.stroke(curve, with: ink, lineWidth: i == 0 ? 2.6 : 0.85)
+            if weekly {
+                context.fill(area, with: .linearGradient(
+                    Gradient(colors: [Color(hex: 0xCE7956), Theme.oliveLeaf, Theme.calmText]),
+                    startPoint: CGPoint(x: 0, y: min(usual - 1, marks.map { $0.0.y }.min() ?? top)),
+                    endPoint: CGPoint(x: 0, y: usual + 24)))
+                for curve in curves.dropFirst() {
+                    context.stroke(curve, with: .color(Theme.card.opacity(0.72)), lineWidth: 0.6)
+                }
+                context.stroke(curves[0], with: ink, lineWidth: 1.6)
+            } else {
+                context.drawLayer { glow in
+                    glow.addFilter(.blur(radius: 7))
+                    glow.opacity = 0.38
+                    glow.stroke(curves[0], with: ink, lineWidth: 10)
+                }
+                for (i, curve) in curves.enumerated() {
+                    var strand = context
+                    strand.opacity = i == 0 ? 1 : 0.48 - Double(i) * 0.011
+                    strand.stroke(curve, with: ink, lineWidth: i == 0 ? 2.6 : 0.85)
+                }
             }
             let highlighted = selected ?? marks.max { $0.1.level < $1.1.level }?.1.time
             let peakTimes = Set(days[0].peaks.map(\.time))
@@ -338,13 +372,32 @@ private struct StressRibbon: View {
                 func circle(_ r: CGFloat) -> Path {
                     Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: 2*r, height: 2*r))
                 }
-                if active && !weekly {
+                if weekly {
+                    context.fill(circle(active ? 7 : 4.5), with: .color(Theme.card))
+                    context.fill(circle(active ? 5 : 3), with: .color(marker))
+                    if active {
+                        context.fill(circle(2), with: .color(Theme.card))
+                        let x = min(width - 40, max(40, p.x))
+                        let rect = CGRect(x: x - 34, y: p.y - 42, width: 68, height: 28)
+                        context.fill(Path(roundedRect: rect, cornerRadius: 11), with: .color(marker))
+                        context.fill(Path { path in
+                            path.move(to: CGPoint(x: p.x - 6, y: rect.maxY - 1))
+                            path.addLine(to: CGPoint(x: p.x + 6, y: rect.maxY - 1))
+                            path.addLine(to: CGPoint(x: p.x, y: p.y - 8))
+                            path.closeSubpath()
+                        }, with: .color(marker))
+                        context.draw(Text(clock(point.time)).font(.system(size: 15, weight: .semibold))
+                            .foregroundColor(Theme.card), at: CGPoint(x: x, y: rect.midY))
+                    }
+                    continue
+                }
+                if active {
                     context.guide(x: p.x, from: p.y, to: size.height, selected: true)
                 }
-                if weekly || active || peakTimes.contains(point.time) {
+                if active || peakTimes.contains(point.time) {
                     context.fill(circle(active ? 12 : 7), with: .color(marker.opacity(0.18)))
                     context.fill(circle(active ? 5 : 3.5), with: .color(marker))
-                    if active || weekly || !labelPositions.contains(where: { abs($0.x - p.x) < 42 && abs($0.y - p.y) < 17 }) {
+                    if active || !labelPositions.contains(where: { abs($0.x - p.x) < 42 && abs($0.y - p.y) < 17 }) {
                         labelPositions.append(p)
                         let label = Text(clock(point.time)).font(.system(size: 12, weight: .medium))
                             .foregroundColor(active ? marker : Theme.moss)
@@ -387,20 +440,27 @@ private struct MeetingField: View {
         Canvas { context, size in
             let width = size.width
             let weekly = days.count > 1
-            let maxLoad = max(5 * 3600, days.compactMap(\.load).max() ?? 0)
+            let rows = max(5, Int(ceil((days.compactMap(\.load).max() ?? 0) / 3600)))
+            let peak = days.compactMap(\.high).max { $0.level < $1.level }
             for (i, day) in days.enumerated() {
                 guard let load = day.load, let meetings = day.meetings else { continue }
                 if weekly {
                     let x = width * (Double(i) + 0.5) / 7
-                    let height = 104 * load / maxLoad
-                    let shape = CGRect(x: x - 17, y: 109 - height, width: 34, height: height)
-                    if load > 0 {
-                        drawBundle(context, shape, vertical: true)
-                    } else {
-                        context.fill(Path(ellipseIn: CGRect(x: x - 2, y: 105, width: 4, height: 4)), with: .color(Theme.rosyGranite))
+                    let w = min(34, width / 7 - 8)
+                    let units = load / 3600
+                    let step = 66 / CGFloat(rows)
+                    let tint = day.high?.time == peak?.time && peak != nil ? Theme.moss : Color(hex: 0x84995A)
+                    for row in 0..<rows {
+                        let rect = CGRect(x: x - w/2, y: 70 - CGFloat(row + 1) * step, width: w, height: step * 0.7)
+                        let track = Path(roundedRect: rect, cornerRadius: 4.5)
+                        context.fill(track, with: .color(Theme.pale))
+                        var fill = context
+                        fill.clip(to: Path(CGRect(x: rect.minX, y: rect.minY, width: w * min(1, max(0, units - Double(row))), height: rect.height)))
+                        fill.fill(track, with: .color(tint))
                     }
-                    context.draw(Text(duration(load)).font(.system(size: load.truncatingRemainder(dividingBy: 3600) == 0 ? 12 : 10)).foregroundColor(Theme.moss),
-                                 at: CGPoint(x: x, y: 129))
+                    let hours = load > 0 && load < 180 ? "<0.1" : (load / 3600).formatted(.number.precision(.fractionLength(0...1)))
+                    context.draw(Text(hours + "h").font(.system(size: 12, weight: .medium)).foregroundColor(Theme.muted),
+                                 at: CGPoint(x: x, y: 86))
                 } else {
                     let axis = Path { p in
                         p.move(to: CGPoint(x: 20, y: 40))
@@ -411,7 +471,7 @@ private struct MeetingField: View {
                         let x = timelineX(meeting.start, in: day, width: width)
                         let w = timelineX(meeting.end, in: day, width: width) - x
                         let h = min(80, 30 + 26 * meeting.duration / 3600)
-                        drawBundle(context, CGRect(x: x, y: 40 - h/2, width: w, height: h), vertical: false, index: index)
+                        drawBundle(context, CGRect(x: x, y: 40 - h/2, width: w, height: h), index: index)
                     }
                 }
             }
@@ -428,28 +488,25 @@ private struct MeetingField: View {
         .accessibilityLabel(days.map { $0.id.formatted(.dateTime.weekday(.wide)) + ", " + dayDescription($0) }.joined(separator: ". "))
     }
 
-    private func drawBundle(_ context: GraphicsContext, _ rect: CGRect, vertical: Bool, index: Int = 0) {
+    private func drawBundle(_ context: GraphicsContext, _ rect: CGRect, index: Int) {
         let colors = [Theme.calmText, Color(hex: 0x778D55), Theme.oxygen, Theme.sleep]
-        let ink: GraphicsContext.Shading = vertical
-            ? .linearGradient(Gradient(colors: [Color(hex: 0xAABF70), Color(hex: 0x748D4E), Theme.moss]),
-                              startPoint: rect.origin, endPoint: CGPoint(x: rect.minX, y: rect.maxY))
-            : .color(colors[index % colors.count])
+        let ink = GraphicsContext.Shading.color(colors[index % colors.count])
         func strand(_ phase: Double) -> Path {
             Path { path in
                 for step in 0...60 {
                     let t = Double(step) / 60
-                    let radius = pow(max(0, sin(t * .pi)), vertical ? 0.42 : 0.52)
-                    let offset = radius * cos(phase * .pi + t * (vertical ? 2.3 : 1.7)) / 2
-                    let p = CGPoint(x: rect.minX + rect.width * (vertical ? 0.5 + offset : t),
-                                    y: rect.minY + rect.height * (vertical ? 1 - t : 0.5 + offset))
+                    let radius = pow(max(0, sin(t * .pi)), 0.52)
+                    let offset = radius * cos(phase * .pi + t * 1.7) / 2
+                    let p = CGPoint(x: rect.minX + rect.width * t,
+                                    y: rect.minY + rect.height * (0.5 + offset))
                     if step == 0 { path.move(to: p) } else { path.addLine(to: p) }
                 }
             }
         }
         context.drawLayer { glow in
             glow.addFilter(.blur(radius: 5))
-            glow.opacity = vertical ? 0.8 : 0.38
-            glow.stroke(strand(vertical ? 0.4 : 0.2), with: vertical ? .color(Theme.oliveLeaf) : ink, lineWidth: 12)
+            glow.opacity = 0.38
+            glow.stroke(strand(0.2), with: ink, lineWidth: 12)
         }
         var strands = context
         strands.opacity = 0.52

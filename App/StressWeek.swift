@@ -33,6 +33,31 @@ struct StressWeek {
         }
     }
 
+    // Local start and end times in HHmm, indexed by Calendar weekday (Sunday = 1).
+    static func sampleMeetings(now: Date, calendar: Calendar = .current) -> [DateInterval] {
+        let schedule: [Int: [(Int, Int)]] = [
+            2: [(900, 930), (1000, 1100), (1300, 1400), (1530, 1600)],
+            3: [(830, 900), (900, 1000), (1030, 1130), (1200, 1230),
+                (1300, 1400), (1430, 1600), (1630, 1700)],
+            4: [(800, 830), (830, 930), (930, 1030), (1030, 1130), (1130, 1200),
+                (1300, 1400), (1400, 1530), (1530, 1630), (1700, 1730)],
+            5: [(900, 930), (1000, 1100), (1130, 1200), (1300, 1400), (1500, 1600)],
+            6: [(930, 1000), (1100, 1200), (1430, 1500)]
+        ]
+        let today = calendar.startOfDay(for: now)
+        return (-6...0).flatMap { offset -> [DateInterval] in
+            guard let date = calendar.date(byAdding: .day, value: offset, to: today),
+                  let slots = schedule[calendar.component(.weekday, from: date)] else { return [] }
+            func time(_ value: Int) -> Date? {
+                calendar.date(bySettingHour: value / 100, minute: value % 100, second: 0, of: date)
+            }
+            return slots.compactMap { a, b in
+                guard let start = time(a), let end = time(b), start < end else { return nil }
+                return DateInterval(start: start, end: end)
+            }
+        }
+    }
+
     let days: [Day]
     init(points: [Point], meetings: [DateInterval]?, now: Date, calendar: Calendar = .current) {
         let today = calendar.startOfDay(for: now)
