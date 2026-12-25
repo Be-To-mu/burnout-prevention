@@ -196,6 +196,31 @@ struct NotificationFlowTests {
         #expect(sent.last?.content.categoryIdentifier == Category.fallback)
     }
 
+    @Test func personalActionsWorkWithoutAcceptingDemoPushes() async throws {
+        let (model, store, cal, _, now) = try await makeWorld()
+        defer { try? store.removeCalendar(cal, commit: true) }
+        await model.useAppleHealth(true)
+        let moment = try #require(model.pastMeetings.first)
+        let actions = NotificationActions()
+        actions.model = model
+        var sent: [UNNotificationRequest] = []
+        actions.send = { sent.append($0) }
+        let info = ["eventID": moment.id]
+        await actions.handle(action: "very", info: info)
+        #expect(model.confirmations.isEmpty)
+        await actions.handle(action: "notreally", info: info, source: .appleHealth)
+        #expect(model.pastMeetings.first?.answer == .notReally)
+        #expect(sent.isEmpty)
+        let start = now + 86400
+        let book = ["calendarID": cal.calendarIdentifier, "start": start.iso,
+                    "end": (start + 1800).iso, "activity": "walk"]
+        await actions.handle(action: "book", info: book)
+        #expect(sent.isEmpty)
+        await actions.handle(action: "book", info: book, source: .appleHealth)
+        #expect(sent.last?.identifier == "personal.booked")
+        #expect(model.calendar.events(from: start, to: start + 1800).contains { $0.title == "Walk" })
+    }
+
     private func makeWorld() async throws -> (AppModel, EKEventStore, EKCalendar, (demo: String, walkthrough: String), Date) {
         let store = EKEventStore()
         let calendarStore = CalendarStore(store: store, defaults: UserDefaults(suiteName: UUID().uuidString)!,
@@ -231,7 +256,7 @@ struct NotificationFlowTests {
 
         let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
-        let model = AppModel(health: FakeHealth(), calendar: calendarStore, defaults: UserDefaults(suiteName: UUID().uuidString)!,
+        let model = AppModel(health: FakeHealth(), appleHealth: FakeHealth(), calendar: calendarStore, defaults: UserDefaults(suiteName: UUID().uuidString)!,
                              groupFileURL: { tmp.appendingPathComponent($0) }, now: { now })
         model.profile = .moviePerson
         await model.loadSamples()

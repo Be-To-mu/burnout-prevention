@@ -4,6 +4,7 @@ import Foundation
 public struct Baseline: Codable, Sendable, Equatable {
     public var mean: [Int: Double]
     public var sd: [Int: Double]
+    var days: [Int: Int]? // Distinct local days supporting each hour. Absent in older snapshots.
     public init(mean: [Int: Double], sd: [Int: Double]) { self.mean = mean; self.sd = sd }
 
     public var overallMean: Double {
@@ -16,24 +17,53 @@ public struct Baseline: Codable, Sendable, Equatable {
         max(2, sd[calendar.component(.hour, from: d)] ?? (sd.isEmpty ? 4 : sd.values.reduce(0, +) / Double(sd.count)))
     }
     public func z(_ p: HRPoint, calendar: Calendar = .current) -> Double {
-        (p.bpm - mean(at: p.date, calendar: calendar)) / sd(at: p.date, calendar: calendar)
+        let hour = calendar.component(.hour, from: p.date)
+        let center = mean[hour] ?? overallMean
+        let spread = sd[hour] ?? (sd.isEmpty ? 4 : sd.values.reduce(0, +) / Double(sd.count))
+        return (p.bpm - center) / max(2, spread)
     }
 }
 
 public func learnBaseline(hr: [HRPoint], steps: [(Date, Double)], busy: [CalEvent], calendar: Calendar = .current) -> Baseline {
     let meetings = busy.filter { activity(for: $0) == nil }.map(\.interval)
     let active = steps.filter { $0.1 > 300 }.map { DateInterval(start: $0.0, duration: 15 * 60) }
-    var byHour: [Int: [Double]] = [:]
-    for p in hr where !meetings.contains(where: { $0.contains(p.date) }) && !active.contains(where: { $0.contains(p.date) }) {
-        byHour[calendar.component(.hour, from: p.date), default: []].append(p.bpm)
+    let excluded = (meetings + active).sorted()
+    var index = 0
+    var quiet: [HRPoint] = []
+    for p in hr.sorted(by: { $0.date < $1.date }) where p.bpm.isFinite && p.bpm > 0 {
+        while index < excluded.count && excluded[index].end < p.date { index += 1 }
+        if index < excluded.count && excluded[index].contains(p.date) { continue }
+        quiet.append(p)
+    }
+    var byHour: [Int: [[Double]]] = [:]
+    var endOfDay = Date.distantPast
+    var hoursToday = Set<Int>()
+    for p in minuteReadings(quiet[...]) {
+        if p.date >= endOfDay {
+            endOfDay = calendar.dateInterval(of: .day, for: p.date)?.end ?? p.date
+            hoursToday.removeAll(keepingCapacity: true)
+        }
+        let hour = calendar.component(.hour, from: p.date)
+        if hoursToday.insert(hour).inserted { byHour[hour, default: []].append([]) }
+        let day = byHour[hour]!.count - 1
+        byHour[hour]![day].append(p.bpm)
     }
     var mean: [Int: Double] = [:], sd: [Int: Double] = [:]
-    for (h, xs) in byHour where xs.count >= 3 {
-        let m = xs.reduce(0, +) / Double(xs.count)
+    for (h, days) in byHour where days.reduce(0, { $0 + $1.count }) >= 3 {
+        // Each day has total weight one regardless of watch sampling frequency.
+        // The weighted sample variance reduces to n - 1 for equal weights.
+        let weight = Double(days.count)
+        let m = days.reduce(0.0) { $0 + $1.reduce(0, +) / Double($1.count) } / weight
+        let squaredWeights = days.reduce(0.0) { $0 + 1 / Double($1.count) }
+        let varianceSum = days.reduce(0.0) { sum, values in
+            sum + values.reduce(0.0) { $0 + ($1 - m) * ($1 - m) } / Double(values.count)
+        }
         mean[h] = m
-        sd[h] = (xs.map { ($0 - m) * ($0 - m) }.reduce(0, +) / Double(xs.count - 1)).squareRoot()
+        sd[h] = (varianceSum / (weight - squaredWeights / weight)).squareRoot()
     }
-    return Baseline(mean: mean, sd: sd)
+    var baseline = Baseline(mean: mean, sd: sd)
+    baseline.days = byHour.mapValues(\.count)
+    return baseline
 }
 
 /// Personal spike threshold in standard deviations above the time-of-day baseline. Adapts to answers.

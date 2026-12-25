@@ -6,9 +6,19 @@ The [design](docs/superpowers/specs/2026-11-28-burnout-prevention-design.md) and
 
 ## Connect Apple Health
 
-Tap **Connect Apple Health** on Today or in **Profile → Settings**. Choose which types to share. Doula reads up to 28 days of heart rate, resting heart rate, heart rate variability (SDNN), sleep and steps, plus the latest available blood oxygen measurement. Calendar access is optional. Open Today or pull down to refresh after a device sync. This is not continuous monitoring.
+Tap **Connect Apple Health** on Today or in **Profile → Settings**. Choose which types to share. Doula reads up to 28 days of heart rate, resting heart rate, heart rate variability (SDNN), sleep and steps, plus the latest blood oxygen measurement in that period. Calendar access is optional. Open Today or pull down to refresh after a device sync. This is not continuous monitoring.
 
 The Apple Health source is read-only and excludes tagged demo samples. Doula processes readings on the iPhone, pauses laptop polling and keeps personal check-ins separate. An empty result can mean missing readings or limited access. Review permissions in the Health app. **Switch to sample data** in Settings returns to the demo without revoking iOS permissions. Only load samples on a dedicated test device because the demo writes to HealthKit.
+
+### How meeting check-ins work
+
+Doula compares readings taken during a completed meeting with the usual heart rate for each local hour. Apple Health comparisons need quiet readings from at least three different days for that hour. Each day counts equally. Within a minute, duplicate readings are removed and the median is used. Periods with more than 300 recorded steps in 15 minutes are excluded.
+
+- Three readings at least two minutes apart must span at least half the meeting. A gap over 15 minutes, including either edge, rules out an automatic assessment.
+- Each reading represents at most 2½ minutes on either side. Doula shows a heart-rate change and uses it for learning only when this covers at least 70% of the meeting.
+- Three spaced readings above the threshold with no intervening low can prompt a check-in. Automatic stress moments also require the 70% coverage and a run with gaps of at most five minutes. Other check-ins count as stress moments only after a positive rating.
+
+These are conservative rules tested with synthetic data. Cross-device accuracy is unverified. You can rate any past meeting even when the watch provided too little data for a comparison.
 
 ## Run the demo
 

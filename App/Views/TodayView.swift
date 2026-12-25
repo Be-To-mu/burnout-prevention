@@ -26,13 +26,13 @@ struct TodayView: View {
                         RoundIcon(symbol: "person", label: "Profile") { showingProfile = true }
                     }
                     .padding(.bottom, 20)
-                    if model.currentHR == nil { today.padding(.bottom, 16) }
                     TimelineView(.everyMinute) { _ in
-                        WeeklyRhythmView(rhythm: WeeklyRhythm(
-                            points: model.snapshot?.baseline.mean.isEmpty == false ? model.stressSeries : [],
-                            now: model.currentTime))
+                        let rhythm = WeeklyRhythm(points: model.stressSeries, now: model.currentTime)
+                        if rhythm.days.contains(where: { $0.count > 0 }) {
+                            WeeklyRhythmView(rhythm: rhythm).padding(.bottom, 16)
+                        }
                     }
-                    if model.currentHR != nil { today.padding(.top, 16) }
+                    today
                     if !favourites.isEmpty {
                         SectionTitle(text: "Your favourites").padding(.top, 25).padding(.bottom, 13)
                         let count = typeSize.isAccessibilitySize || favourites.count == 1 ? 1 : 2
@@ -93,29 +93,40 @@ struct TodayView: View {
             if let hr = model.currentHR {
                 reading(hr)
             } else {
-                VStack(alignment: .leading, spacing: 14) {
-                    todayLabel
-                    if model.isWorking {
-                        ProgressView()
-                    } else if model.usesAppleHealth {
-                        Text("No heart rate readings in the last four weeks.").foregroundStyle(Theme.muted)
-                        Button("Health settings") { showingSettings = true }
-                    } else {
-                        DoulaButton(title: "Connect Apple Health") { Task { await model.useAppleHealth(true) } }
-                            .disabled(!model.canSwitchHealthSource)
-                        if model.calendar.demoCalendarName == nil {
-                            Button("Choose demo calendar") { showingCalendar = true }
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        if model.isWorking || model.snapshot == nil {
+                            ProgressView().accessibilityLabel("Loading health data")
+                        } else if model.usesAppleHealth {
+                            todayLabel
+                            Text("No heart rate readings in 4 weeks")
+                                .font(.doulaTitle(.title3)).fixedSize(horizontal: false, vertical: true)
+                            DoulaButton(title: "Health settings") { showingSettings = true }
                         } else {
-                            Button("Load sample data") { Task { await model.loadSamples() } }
+                            Text("Today").font(.doulaTitle(.title)).accessibilityAddTraits(.isHeader)
+                            DoulaButton(title: "Connect Apple Health") { Task { await model.useAppleHealth(true) } }
+                                .disabled(!model.canSwitchHealthSource)
+                            if model.calendar.demoCalendarName == nil {
+                                Button("Choose demo calendar") { showingCalendar = true }
+                                    .font(.subheadline.weight(.medium)).frame(minHeight: 44)
+                            } else {
+                                Button("Load sample data") { Task { await model.loadSamples() } }
+                                    .font(.subheadline.weight(.medium)).frame(minHeight: 44)
+                            }
                         }
                     }
-                }.frame(maxWidth: .infinity, alignment: .leading).padding(20)
+                    Spacer(minLength: 0)
+                    if typeSize <= .xLarge {
+                        BalanceStones(ripples: false).frame(width: 102, height: 76)
+                            .accessibilityHidden(true)
+                    }
+                }.padding(20)
             }
             if model.usesAppleHealth, let steps = model.todaySteps {
                 LabeledContent("Steps today", value: steps.formatted())
                     .font(.subheadline.weight(.medium)).padding(.horizontal, 20).padding(.bottom, 14)
             }
-            if model.currentHR != nil || model.usesAppleHealth {
+            if model.trend.hasData {
                 Button {
                     withAnimation { showingTrends.toggle() }
                 } label: {
@@ -145,12 +156,12 @@ struct TodayView: View {
                         }
                     }.padding(.horizontal, 20).background(Theme.card)
                 }
-                if let d = model.proposedDowntime {
-                    DoulaButton(title: "Review \(d.activity.label.lowercased()) · \(d.slot.start.short)") {
-                        model.notificationSheet = .init(content: .proposal(.init(downtime: d,
-                            calendarID: model.calendar.demoCalendarID, calendarName: model.calendar.demoCalendarName)))
-                    }.padding([.horizontal, .bottom], 18).padding(.top, showingTrends ? 16 : 0)
-                }
+            }
+            if let d = model.proposedDowntime, model.calendar.demoCalendarName != nil {
+                DoulaButton(title: "Review \(d.activity.label.lowercased()) · \(d.slot.start.short)") {
+                    model.notificationSheet = .init(content: .proposal(.init(downtime: d,
+                        calendarID: model.calendar.demoCalendarID, calendarName: model.calendar.demoCalendarName)))
+                }.padding([.horizontal, .bottom], 18).padding(.top, showingTrends ? 16 : 0)
             }
             if let issue = model.permissionProblems.first(where: { $0 != CalendarStore.Failure.noDemoCalendar.localizedDescription }) ?? model.lastError {
                 Button(issue) { showingSettings = true }.foregroundStyle(Theme.stressText)
@@ -172,8 +183,8 @@ struct TodayView: View {
     }
 
     private func reading(_ hr: Double) -> some View {
-        let elevated = model.status != .calm
-        let showStatus = !model.usesAppleHealth && model.hasRecentReading
+        let showStatus = !model.usesAppleHealth && model.status != .unknown && model.hasRecentReading
+        let elevated = showStatus && model.status != .calm
         let state = showStatus ? (elevated ? "Spike" : "Calm") : "Last reading"
         return HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
@@ -323,7 +334,9 @@ struct ScheduleSheet: View {
     @Environment(\.openURL) private var openURL
     var activity: CalmingActivity
     @State private var done: DateInterval?
-    @State private var detent: PresentationDetent = .height(377)
+    @State private var choosingCalendar = false
+    @State private var booking = false
+    @State private var expanded = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -335,8 +348,10 @@ struct ScheduleSheet: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(activity.name).font(.doulaTitle(.title).weight(.medium))
                         let name = model.calendar.demoCalendarName
-                        Text("\(activity.minutes) min · \(Image(systemName: "calendar")) \(name ?? "Choose a demo calendar")")
-                            .font(.subheadline).foregroundStyle(Theme.muted)
+                        Group {
+                            if let name { Text("\(activity.minutes) min · \(Image(systemName: "calendar")) \(name)") }
+                            else { Text("\(activity.minutes) min") }
+                        }.font(.subheadline).foregroundStyle(Theme.muted)
                     }
                     Spacer(minLength: 0)
                     RoundIcon(symbol: "xmark", label: "Close") { dismiss() }
@@ -358,17 +373,27 @@ struct ScheduleSheet: View {
                 } else {
                     if let error = model.lastError { Text(error).foregroundStyle(Theme.stressText) }
                     if let calendarID = model.calendar.demoCalendarID, model.calendar.demoCalendarName != nil {
-                        slots(calendarID: calendarID)
+                        slots(calendarID: calendarID).disabled(booking)
+                    } else {
+                        DoulaButton(title: "Choose calendar") { choosingCalendar = true }
                     }
                 }
             }
             .foregroundStyle(Theme.ink)
             .padding(.horizontal, 22).padding(.top, 32).padding(.bottom, 20)
         }
+        .sheet(isPresented: $choosingCalendar) {
+            CalendarView(store: model.calendar) { Task { await model.refresh() } }
+        }
         .presentationBackground(Theme.sand)
         .presentationDragIndicator(.visible)
-        .presentationDetents([.height(377), .large], selection: $detent)
-        .onAppear { if typeSize.isAccessibilitySize { detent = .large } }
+        .presentationDetents([compactDetent, .large], selection: Binding(
+            get: { expanded || typeSize.isAccessibilitySize ? .large : compactDetent },
+            set: { expanded = $0 == .large }))
+    }
+
+    private var compactDetent: PresentationDetent {
+        .height(model.calendar.demoCalendarName == nil ? 200 : 377)
     }
 
     @ViewBuilder private func slots(calendarID: String) -> some View {
@@ -388,9 +413,12 @@ struct ScheduleSheet: View {
                     ForEach(slots, id: \.start) { slot in
                         if slot.start != slots.first?.start { Divider() }
                         Button {
+                            guard !booking else { return }
+                            booking = true
                             Task {
+                                defer { booking = false }
                                 if await model.book(activity.name, at: slot, calendarID: calendarID) {
-                                    withAnimation { done = slot; detent = .large }
+                                    withAnimation { done = slot; expanded = true }
                                 }
                             }
                         } label: {

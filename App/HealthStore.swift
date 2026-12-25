@@ -170,9 +170,11 @@ actor HealthStore {
                 active.append(sorted[next])
                 next += 1
             }
-            if let stage = active.first(where: { $0.stage != .unspecified })?.stage ?? active.first?.stage {
-                result.append(SleepSegment(start: start, end: end, stage: stage))
-            }
+            guard !active.isEmpty else { continue }
+            // Conflicting sources must not double-count a wake interval as sleep.
+            let stages = Set(active.map(\.stage)).subtracting([.unspecified])
+            let stage: SleepStage = stages.contains(.awake) ? .awake : (stages.count == 1 ? stages.first! : .unspecified)
+            result.append(SleepSegment(start: start, end: end, stage: stage))
         }
         return result
     }
@@ -186,14 +188,12 @@ actor HealthStore {
         return try await quantityQuery(.heartRateVariabilitySDNN, unit: Self.milliseconds, predicate: predicate, latest: true)
     }
 
-    func restingTrend(days: Int) async throws -> [(Date, Double)] {
-        let now = Date()
-        guard days > 0, let start = Calendar.current.date(byAdding: .day, value: -days, to: now) else { return [] }
-        return try await readings(.restingHeartRate, unit: Self.beatsPerMinute, from: start, to: now)
+    func restingTrend(from: Date, to: Date) async throws -> [(Date, Double)] {
+        try await readings(.restingHeartRate, unit: Self.beatsPerMinute, from: from, to: to)
     }
 
-    func latestSpO2() async throws -> Double? {
-        guard let predicate = activePredicate else { return nil }
+    func latestSpO2(from: Date, to: Date) async throws -> Double? {
+        guard from < to, let predicate = queryPredicate(from: from, to: to, options: .strictStartDate) else { return nil }
         let samples = try await quantityQuery(.oxygenSaturation, unit: .percent(), predicate: predicate, latest: true)
         return samples.first.map { $0.1 * 100 }
     }

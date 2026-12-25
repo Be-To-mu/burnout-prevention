@@ -17,6 +17,15 @@ struct HealthStoreTests {
         #expect(sleepMinutesByNight(segments).values.reduce(0, +) == 50)
     }
 
+    @Test func conflictingSleepSourcesAgreeOnDurationRegardlessOfOrder() {
+        let t = Date()
+        let sleep = SleepSegment(start: t, end: t + 900, stage: .core)
+        let awake = SleepSegment(start: t, end: t + 300, stage: .awake)
+        let a = HealthStore.distinctSleep([sleep, awake])
+        #expect(a == HealthStore.distinctSleep([awake, sleep]))
+        #expect(sleepMinutesByNight(a).values.reduce(0, +) == 10)
+    }
+
     @Test func writesAndResetsOnlyDemoSamples() async throws {
         let store = HKHealthStore()
         let health = HealthStore(store: store)
@@ -49,7 +58,8 @@ struct HealthStoreTests {
             #expect(try await personal.sleep(from: start, to: end) == expectedSleep)
             await #expect(throws: HealthStore.Failure.readOnly) { try await personal.deleteDemoSamples() }
             await #expect(throws: HealthStore.Failure.readOnly) { try await personal.write(bundle, profile: .walker) }
-            let oxygen = try #require(try await health.latestSpO2())
+            let oxygen = try #require(try await health.latestSpO2(from: start, to: end))
+            #expect(try await health.latestSpO2(from: end, to: end + 3600) == nil)
             #expect(abs(oxygen - (bundle.spo2.last?.1 ?? 0)) < 0.0001)
             #expect(try await health.sleep(from: start, to: end) == bundle.sleep)
 

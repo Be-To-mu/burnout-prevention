@@ -89,3 +89,5 @@ schemes:
         Burnout: all
     test:
       targets: [AppTests]
+      environmentVariables:
+        DOULA_OFFLINE_TESTS: "1"

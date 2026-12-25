@@ -7,6 +7,7 @@ struct TrendsView: View {
     @State private var date: Date?
     @State private var peakTime: Date?
     @State private var showingInfo = false
+    @State private var choosingCalendar = false
 
     var body: some View {
         NavigationStack {
@@ -28,6 +29,10 @@ struct TrendsView: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .tabScrollBackground()
+            .refreshable { await model.refresh() }
+            .sheet(isPresented: $choosingCalendar) {
+                CalendarView(store: model.calendar) { Task { await model.refresh() } }
+            }
         }
     }
 
@@ -35,12 +40,14 @@ struct TrendsView: View {
         let days = week.days
         let day = days.first { $0.id == date } ?? days[6]
         let peak = day.peaks.first { $0.time == peakTime } ?? day.high
+        let hasReadings = weekly ? days.contains { !$0.points.isEmpty } : !day.points.isEmpty
         let total = weekly ? days.compactMap(\.load).reduce(0, +) : (day.load ?? 0)
         return VStack(spacing: 8) {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Stress estimate").font(.doulaTitle(.title)).tracking(-0.8)
-                    Text((days[0].id..<now).formatted(.interval.month(.abbreviated).day()))
+                    Text(weekly ? (days[0].id..<now).formatted(.interval.month(.abbreviated).day())
+                                : day.id.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)))
                         .font(.subheadline).foregroundStyle(Theme.muted)
                 }
                 Spacer()
@@ -72,27 +79,35 @@ struct TrendsView: View {
                 }
             }
             VStack(spacing: 6) {
-                if weekly {
+                if weekly && hasReadings {
                     HStack {
                         Text("Daily high").font(.doulaTitle(.title3))
                         Spacer()
                         Text("08:00–18:00").font(.footnote.monospacedDigit()).foregroundStyle(Theme.muted)
                     }.padding(.horizontal, 18)
                 }
-                StressRibbon(days: weekly ? days : [day], selected: weekly ? nil : peak?.time)
-                    .frame(height: weekly ? 180 : 198)
-                HStack {
-                    Text("Meeting load").font(.doulaTitle(.title3)).background(Theme.card)
-                    Spacer()
-                    if day.load != nil {
+                if hasReadings {
+                    StressRibbon(days: weekly ? days : [day], selected: weekly ? nil : peak?.time)
+                        .frame(height: weekly ? 180 : 198)
+                } else {
+                    Label("No comparable readings", systemImage: "waveform.path.ecg")
+                        .font(.subheadline).foregroundStyle(Theme.muted)
+                        .frame(maxWidth: .infinity, minHeight: 78)
+                }
+                if day.load != nil {
+                    HStack {
+                        Text("Meeting load").font(.doulaTitle(.title3)).background(Theme.card)
+                        Spacer()
                         Text(duration(total)).font(.subheadline.monospacedDigit()).foregroundStyle(Theme.moss)
-                    }
-                }.padding(.horizontal, 18)
-                MeetingField(days: weekly ? days : [day])
-                    .frame(height: weekly ? 139 : 106)
+                    }.padding(.horizontal, 18)
+                    MeetingField(days: weekly ? days : [day])
+                        .frame(height: weekly ? 139 : 106)
+                } else if !weekly {
+                    timeAxis.padding(.bottom, 4)
+                }
             }
             .background {
-                if !weekly {
+                if !weekly && hasReadings {
                     Canvas { context, size in
                         for i in 0...5 {
                             let x = 20 + (size.width - 40) * Double(i) / 5
@@ -106,7 +121,9 @@ struct TrendsView: View {
                 }
             }
             .overlay {
-                if weekly { dates(days, current: day, expanded: true).accessibilityHidden(true) }
+                if weekly && (hasReadings || day.load != nil) {
+                    dates(days, current: day, expanded: true).accessibilityHidden(true)
+                }
             }
             if !weekly && !day.peaks.isEmpty {
                 ViewThatFits {
@@ -114,12 +131,26 @@ struct TrendsView: View {
                     VStack { peakButtons(day, peak: peak) }
                 }.padding(.horizontal, 14)
             }
-            HStack(spacing: 10) {
-                Circle().fill(Theme.stressText).frame(width: 9, height: 9)
-                Text(summary(days: days, day: day, peak: peak)).font(.subheadline)
-                Spacer(minLength: 0)
+            if day.load == nil {
+                Button { choosingCalendar = true } label: {
+                    HStack {
+                        Label("Choose calendar", systemImage: "calendar.badge.plus")
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption)
+                    }
+                    .font(.subheadline.weight(.medium)).foregroundStyle(Theme.moss)
+                    .frame(minHeight: 48).contentShape(Rectangle())
+                }
+                .padding(.horizontal, 18).padding(.bottom, hasReadings ? 0 : 10)
             }
-            .padding(16).foregroundStyle(Theme.moss).background { Theme.pale }
+            if hasReadings {
+                HStack(spacing: 10) {
+                    Image(systemName: "waveform.path.ecg").accessibilityHidden(true)
+                    Text(summary(days: days, day: day, peak: peak)).font(.subheadline)
+                    Spacer(minLength: 0)
+                }
+                .padding(16).foregroundStyle(Theme.moss).background { Theme.pale }
+            }
         }
         .foregroundStyle(Theme.ink).tint(Theme.moss)
         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
@@ -194,7 +225,7 @@ struct TrendsView: View {
         }
         guard let peak else { return "No stress readings this day" }
         let time = clock(peak.time) + "–" + clock(peak.time + 1800)
-        guard let overlap = day.overlaps(peak) else { return "\(time) · Calendar unavailable" }
+        guard let overlap = day.overlaps(peak) else { return "Selected peak · \(time)" }
         return time + (overlap ? " · Overlaps a meeting" : " · No meeting scheduled")
     }
 }
@@ -335,12 +366,17 @@ private struct StressRibbon: View {
                 caption.draw(label, at: .zero)
             }
         }
-        .overlay {
-            if days.allSatisfy({ $0.points.isEmpty }) {
-                Text("No readings").font(.subheadline).offset(y: -20)
-            }
-        }
         .accessibilityHidden(true)
+    }
+}
+
+private var timeAxis: some View {
+    HStack(spacing: 0) {
+        ForEach(0..<6) { i in
+            if i > 0 { Spacer(minLength: 0) }
+            Text(String(format: "%02d:00", 8 + 2*i)).font(.system(size: 12).monospacedDigit())
+                .foregroundStyle(Theme.muted).frame(width: 40)
+        }
     }
 }
 
@@ -382,17 +418,9 @@ private struct MeetingField: View {
         }
         .overlay {
             if days.count == 1 {
-                HStack(spacing: 0) {
-                    ForEach(0..<6) { i in
-                        if i > 0 { Spacer(minLength: 0) }
-                        Text(String(format: "%02d:00", 8 + 2*i)).font(.system(size: 12).monospacedDigit())
-                            .foregroundStyle(Theme.muted).frame(width: 40)
-                    }
-                }.frame(maxHeight: .infinity, alignment: .bottom)
+                timeAxis.frame(maxHeight: .infinity, alignment: .bottom)
             }
-            if days.first?.load == nil {
-                Text("Calendar unavailable").font(.subheadline)
-            } else if days.count == 1 && days.first?.load == 0 {
+            if days.count == 1 && days.first?.load == 0 {
                 Text("No meetings").font(.subheadline).background(Theme.card).offset(y: -13)
             }
         }

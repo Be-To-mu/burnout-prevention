@@ -4,6 +4,7 @@ import SwiftUI
 /// Person summary in a dark card, then two tabs: what calms them, and the stressful moments Doula recorded.
 struct ProfileView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
     @Environment(ActivityLibrary.self) private var library
     @State private var tab = Tab.calming
     @State private var showingSettings = false
@@ -20,6 +21,7 @@ struct ProfileView: View {
                         Text("Profile").font(.doulaTitle().weight(.medium)).accessibilityAddTraits(.isHeader)
                         Spacer()
                         RoundIcon(symbol: "gearshape", label: "Settings") { showingSettings = true }
+                        RoundIcon(symbol: "xmark", label: "Close profile") { dismiss() }
                     }.padding(.bottom, 17)
                     summary(calmCount: calm.count)
                     Picker("Activities", selection: $tab) {

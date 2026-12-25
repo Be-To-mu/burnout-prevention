@@ -8,6 +8,8 @@ import Testing
 /// In-memory Apple Health stand-in.
 actor FakeHealth: HealthSource {
     var bundle = SampleBundle()
+    private let failSleep: Bool
+    init(failSleep: Bool = false) { self.failSleep = failSleep }
     func requestAuthorization() async throws {}
     func write(_ b: SampleBundle, profile: ProfileID, replacingHistory: Bool) async throws {
         if replacingHistory { bundle = b } else { bundle.heartRate += b.heartRate }
@@ -15,15 +17,76 @@ actor FakeHealth: HealthSource {
     func deleteDemoSamples() async throws { bundle = SampleBundle() }
     func heartRate(from: Date, to: Date) async throws -> [HRPoint] { bundle.heartRate.filter { $0.date >= from && $0.date < to } }
     func steps(from: Date, to: Date) async throws -> [(Date, Double)] { bundle.steps }
-    func sleep(from: Date, to: Date) async throws -> [SleepSegment] { bundle.sleep }
+    func sleep(from: Date, to: Date) async throws -> [SleepSegment] {
+        if failSleep { throw HealthStore.Failure.unavailable }
+        return bundle.sleep
+    }
     func hrv(from: Date, to: Date) async throws -> [(Date, Double)] { bundle.hrv }
-    func restingTrend(days: Int) async throws -> [(Date, Double)] { bundle.restingHR }
-    func latestSpO2() async throws -> Double? { bundle.spo2.last?.1 }
+    func restingTrend(from: Date, to: Date) async throws -> [(Date, Double)] { bundle.restingHR.filter { $0.0 >= from && $0.0 < to } }
+    func latestSpO2(from: Date, to: Date) async throws -> Double? { bundle.spo2.last { $0.0 >= from && $0.0 < to }?.1 }
 }
 
 @MainActor
 @Suite(.serialized)
 struct AppModelTests {
+    @Test func intermittentAppleHealthReadingsAskWithoutAssumingStress() async throws {
+        let cal = Calendar.current
+        let start = cal.date(bySettingHour: 10, minute: 0, second: 0, of: .now)!
+        let meeting = CalEvent(id: "sync", title: "Team sync", notes: "", start: start, end: start + 1800,
+                               organizerEmail: nil, organizerIsSelf: true, attendeeEmails: [],
+                               isOnline: true, calendarID: "test")
+        let rest = (1...3).map { HRPoint(date: cal.date(byAdding: .day, value: -$0, to: start)!, bpm: 60) }
+        func analyze(_ minutes: [Int], answer: Answer? = nil) async -> DashboardAnalysis {
+            let hr = rest + minutes.map { HRPoint(date: start + Double($0 * 60), bpm: 78) }
+            let history = HealthHistory(hr: hr, steps: [], sleep: [], resting: [], hrv: [], oxygen: nil, failed: false)
+            let ratings = answer.map { [BurnoutCore.Confirmation(eventID: meeting.id, answer: $0)] } ?? []
+            return await DashboardAnalysis.compute(history: history, events: [meeting], now: start + 1800,
+                embedder: NLTextEmbedder(), confirmations: ratings, threshold: StressThreshold(),
+                profile: .walker, demoMode: false, personal: true)
+        }
+        let sparse = await analyze([2, 10, 21])
+        let question = try #require(sparse.past.first)
+        #expect(question.needsCheckIn && question.evidence.elevation == .repeated)
+        #expect(question.lift == nil && question.evidence.observedZ == nil)
+        #expect(sparse.stress.isEmpty && sparse.status == .unknown)
+        let declined = await analyze([2, 10, 21], answer: .notReally)
+        #expect(declined.stress.isEmpty && declined.past.first?.needsCheckIn == false)
+        let confirmed = await analyze([2, 10, 21], answer: .aBit)
+        #expect(confirmed.stress.first?.answer == .aBit && confirmed.past.first?.needsCheckIn == false)
+        let isolated = await analyze([-10, -5, 0, 30])
+        #expect(isolated.past.first?.evidence == .insufficient && isolated.stress.isEmpty)
+        let manual = await analyze([], answer: .very)
+        #expect(manual.stress.first?.answer == .very && manual.stress.first?.lift == nil)
+        let regular = await analyze([0, 5, 10, 15, 20, 25])
+        #expect(regular.stress.first?.evidence.elevation == .sustained)
+        #expect(regular.stress.first?.lift != nil && regular.status == .unknown)
+    }
+
+    @Test func failedSleepQueryKeepsOtherHealthReadings() async throws {
+        let reader = FakeHealth(failSleep: true)
+        let now = Date()
+        let point = HRPoint(date: now - 60, bpm: 75)
+        try await reader.write(SampleBundle(heartRate: [point], spo2: [(now - 7200, 98)]),
+                               profile: .walker, replacingHistory: true)
+        let history = await HealthHistory.load(from: reader, start: now - 3600, end: now)
+        #expect(history.failed && history.sleep.isEmpty)
+        #expect(history.oxygen == nil)
+        #expect(history.hr == [point])
+    }
+
+    @Test func trendDatesAndSparseHoursArePreserved() async throws {
+        let now = Calendar.current.startOfDay(for: .now) + 12 * 3600
+        #expect(AppModel.Trend(hrv: [(now, 32)]) != AppModel.Trend(hrv: [(now - 86400, 32)]))
+        let history = HealthHistory(hr: [1, 2, 3, 61].map {
+            HRPoint(date: now - Double($0 * 60), bpm: 70)
+        }, steps: [], sleep: [], resting: [], hrv: [], oxygen: nil, failed: false)
+        let result = await DashboardAnalysis.compute(history: history, events: [], now: now,
+            embedder: NLTextEmbedder(), confirmations: [], threshold: StressThreshold(),
+            profile: .walker, demoMode: false, personal: true)
+        #expect(result.series.count == 1)
+        #expect(result.latest?.date == now - 60)
+    }
+
     @Test func appleHealthIsIndependentOfDemoAndSupportsPartialResults() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

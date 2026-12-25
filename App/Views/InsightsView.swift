@@ -28,7 +28,15 @@ struct InsightsView: View {
                     SectionTitle(text: "Protecting your week").padding(.top, 9)
                     let flagged = model.flaggedUpcoming
                     if flagged.isEmpty {
-                        Card { Text("Nothing this week looks like a known stressor.").foregroundStyle(Theme.muted) }
+                        Card {
+                            if model.meetingIntervals == nil {
+                                Label("Calendar unavailable", systemImage: "calendar.badge.exclamationmark")
+                            } else if model.snapshot?.factorScores.isEmpty != false {
+                                Text("Not enough meeting history to compare yet.")
+                            } else {
+                                Text("No matching stress patterns this week.")
+                            }
+                        }.foregroundStyle(Theme.muted)
                     }
                     ForEach(flagged) { f in FlaggedRow(flagged: f) }
 
@@ -134,17 +142,18 @@ extension String {
 
 /// Stress level over time in 30-minute steps. Scrolls back through the history, never past now.
 struct StressLineChart: View {
-    @Environment(AppModel.self) private var model
     let points: [AppModel.StressPoint]
     @State private var scrollX: Date = .now
+    @Environment(\.dynamicTypeSize) private var typeSize
     private let window: TimeInterval = 12 * 3600
     private let stress = Color(hex: 0xA45C3C, dark: 0xF2B597)
     private let calm = Color(hex: 0x657B3B, dark: 0xBED293)
 
     var body: some View {
         VStack(spacing: 13) {
-            HStack(alignment: .firstTextBaseline) {
-                SectionTitle(text: "Stress vs calm")
+            let layout = typeSize >= .xLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+            layout {
+                SectionTitle(text: "Heart rate vs usual")
                 Spacer()
                 if !points.isEmpty {
                     Text(dateLabel).font(.subheadline.weight(.medium)).foregroundStyle(Theme.muted)
@@ -153,23 +162,34 @@ struct StressLineChart: View {
             Card {
                 if let first = points.first, let last = points.last {
                     HStack(spacing: 16) {
-                        key("Stressed", color: stress)
-                        key("Calm", color: calm)
+                        key("Above", color: stress)
+                        key("Below", color: calm)
                         Spacer(minLength: 0)
                         Text("12 hours").foregroundStyle(Theme.muted)
                     }.font(.footnote.weight(.medium))
                     chart(from: first.time, to: max(Date(), last.time))
+                    HStack {
+                        Text(scrollX.time)
+                        Spacer()
+                        if !typeSize.isAccessibilitySize {
+                            Text((scrollX + window / 2).time)
+                            Spacer()
+                        }
+                        Text((scrollX + window).time)
+                    }
+                    .font(.caption.monospacedDigit()).foregroundStyle(Theme.muted)
+                    .accessibilityElement(children: .combine)
                     Divider()
                     if let percent = calmPercent {
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
                             Text("\(percent)%").fontWeight(.semibold).foregroundStyle(Theme.calmText)
-                            Text("of readings were calmer than usual.")
+                            Text("of readings were below your usual heart rate.")
                         }.font(.subheadline).accessibilityElement(children: .combine)
                     } else {
                         Text("No readings in this period.").font(.subheadline).foregroundStyle(Theme.muted)
                     }
                 } else {
-                    Text(model.usesAppleHealth ? "Not enough heart rate readings to estimate a trend." : "Load sample data to see your stress level.").foregroundStyle(Theme.muted)
+                    Text("Not enough heart rate readings to estimate a trend.").foregroundStyle(Theme.muted)
                 }
             }
         }
@@ -192,18 +212,23 @@ struct StressLineChart: View {
     }
 
     private func chart(from start: Date, to end: Date) -> some View {
-        Chart {
+        let segments = StressWindow(points: points, start: scrollX, duration: window)
+        return Chart {
             RuleMark(y: .value("Usual", 0)).foregroundStyle(Theme.muted.opacity(0.55))
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 4]))
-            ForEach(points) { p in
-                AreaMark(x: .value("Time", p.time), y: .value("Level", p.level))
-                    .interpolationMethod(.monotone).foregroundStyle(fill).alignsMarkStylesWithPlotArea()
-                LineMark(x: .value("Time", p.time), y: .value("Level", p.level))
-                    .interpolationMethod(.monotone).foregroundStyle(line).alignsMarkStylesWithPlotArea()
-                    .lineStyle(StrokeStyle(lineWidth: 2.2))
-                if p.time == points.last?.time {
-                    PointMark(x: .value("Time", p.time), y: .value("Level", p.level))
-                        .foregroundStyle(p.level < 0 ? calm : stress).symbolSize(36)
+            ForEach(segments.runs, id: \.startIndex) { run in
+                ForEach(run) { p in
+                    AreaMark(x: .value("Time", p.time), y: .value("Level", p.level),
+                             series: .value("Run", run.startIndex))
+                        .interpolationMethod(.monotone).foregroundStyle(fill).alignsMarkStylesWithPlotArea()
+                    LineMark(x: .value("Time", p.time), y: .value("Level", p.level),
+                             series: .value("Run", run.startIndex))
+                        .interpolationMethod(.monotone).foregroundStyle(line).alignsMarkStylesWithPlotArea()
+                        .lineStyle(StrokeStyle(lineWidth: 2.2))
+                    if run.count == 1 || p.time == points.last?.time {
+                        PointMark(x: .value("Time", p.time), y: .value("Level", p.level))
+                            .foregroundStyle(p.level < 0 ? calm : stress).symbolSize(36)
+                    }
                 }
             }
         }
@@ -211,19 +236,16 @@ struct StressLineChart: View {
         .chartYAxis(.hidden)
         .chartXScale(domain: min(start, end - window)...end)
         .chartXAxis {
-            AxisMarks(values: .stride(by: .hour, count: 3)) { v in
+            AxisMarks(values: .stride(by: .hour, count: 3)) { _ in
                 AxisGridLine().foregroundStyle(Theme.line)
-                AxisValueLabel(centered: false, anchor: .top) {
-                    if let d = v.as(Date.self) { Text(d.time).font(.caption).foregroundStyle(Theme.muted) }
-                }
             }
         }
         .chartScrollableAxes(.horizontal)
         .chartXVisibleDomain(length: window)
         .chartScrollPosition(x: $scrollX)
-        .frame(height: 166)
+        .frame(height: 145)
         .onAppear { scrollX = end.addingTimeInterval(-window) }
-        .accessibilityLabel("Stress level over time. High is stressed, low is calm. Scroll back to see earlier.")
+        .accessibilityLabel("Heart rate relative to your usual level. Scroll back to see earlier readings.")
     }
 
     private var dateLabel: String {
@@ -235,7 +257,7 @@ struct StressLineChart: View {
     }
 
     private var calmPercent: Int? {
-        let shown = points.filter { $0.time >= scrollX && $0.time <= scrollX.addingTimeInterval(window) }
+        let shown = StressWindow(points: points, start: scrollX, duration: window).visible
         guard !shown.isEmpty else { return nil }
         return Int((Double(shown.filter { $0.level < 0 }.count) / Double(shown.count) * 100).rounded())
     }
@@ -254,14 +276,14 @@ struct HealthAverages: View {
             Divider().padding(.horizontal, 17)
             pair {
                 tile("Sleep", avg(trend.sleepHours, digits: 1), "h a night", "moon.stars.fill", Theme.sleep)
-                tile("Latest blood oxygen", trend.latestSpO2.map { "\(Int(($0 > 1 ? $0 : $0 * 100).rounded()))" },
+                tile("Latest blood oxygen", trend.latestSpO2.map { "\(Int($0.rounded()))" },
                      "%", "drop.fill", Theme.oxygen)
             }
         }.gardenSurface()
     }
 
     private func pair(@ViewBuilder content: () -> some View) -> some View {
-        let stack = typeSize >= .xxLarge
+        let stack = typeSize >= .xLarge
         let layout = stack ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
         return layout { content() }
             .overlay {
@@ -307,13 +329,17 @@ struct StressorCard: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(model.label(score.factor).capitalizedFirst).font(.headline).foregroundStyle(Theme.ink)
                 Spacer()
-                Text(score.lift.formatted(.percent.precision(.fractionLength(0)).sign(strategy: .always()))).font(.subheadline.monospacedDigit().weight(.semibold)).foregroundStyle(Theme.stressText)
+                if let lift = score.lift {
+                    Text(lift.formatted(.percent.precision(.fractionLength(0)).sign(strategy: .always())))
+                        .font(.subheadline.monospacedDigit().weight(.semibold)).foregroundStyle(Theme.stressText)
+                        .accessibilityLabel("Heart rate change, \(lift.formatted(.percent)) across \(score.measuredCount ?? score.samples) events")
+                }
             }
             Text("\(score.samples) events" + (score.answeredCount > 0 ? " · you said \(score.confirmedCount) of \(score.answeredCount) very stressful" : ""))
                 .font(.caption).foregroundStyle(Theme.muted)
             ForEach(Array(past)) { m in
                 EventLine(title: m.event.title, date: m.event.start,
-                          value: m.lift.map { "+\(Int($0 * 100))%" } ?? "", color: Theme.stressText, symbol: "waveform.path.ecg")
+                          value: m.lift.map { $0.formatted(.percent.precision(.fractionLength(0)).sign(strategy: .always())) } ?? "", color: Theme.stressText, symbol: "waveform.path.ecg")
             }
             ForEach(Array(next)) { f in
                 EventLine(title: f.event.title, date: f.event.start, value: "coming up", color: Theme.umber, symbol: "calendar")

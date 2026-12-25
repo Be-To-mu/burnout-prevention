@@ -51,7 +51,7 @@ struct SettingsView: View {
                 }
                 Section("Calendar") {
                     Button("Open calendar") { showingCalendar = true }
-                    Picker("Demo calendar", selection: Binding(
+                    Picker(model.usesAppleHealth ? "Calendar" : "Demo calendar", selection: Binding(
                         get: { model.calendar.demoCalendarID ?? "" },
                         set: { model.calendar.demoCalendarID = $0.isEmpty ? nil : $0; Task { await model.refresh() } })) {
                         Text("Choose calendar").tag("")

@@ -42,3 +42,12 @@ import Foundation
     #expect(Factor.person("jan@acme.com").label == "meetings with jan@acme.com")
     #expect(Factor.backToBack.label == "back-to-back meetings")
 }
+
+@Test func adjacentMeetingAcrossMidnightDoesNotInflateDayLoad() {
+    let overnight = ev("a", "Workshop", 19, 0, 23, 55)
+    let first = ev("b", "Review", 0, 5, 0, 30, day: 1)
+    let later = ev("c", "Planning", 9, 0, 14, 0, day: 1)
+    let result = factors(for: first, in: [later, first, overnight], groupOf: { _ in nil }, calendar: testCal)
+    #expect(result.contains(.backToBack))
+    #expect(!result.contains(.heavyDay))
+}
