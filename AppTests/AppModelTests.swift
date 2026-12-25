@@ -22,6 +22,7 @@ actor FakeHealth: HealthSource {
         return bundle.sleep
     }
     func hrv(from: Date, to: Date) async throws -> [(Date, Double)] { bundle.hrv }
+    func workouts(from: Date, to: Date) async throws -> [DateInterval] { [] }
     func restingTrend(from: Date, to: Date) async throws -> [(Date, Double)] { bundle.restingHR.filter { $0.0 >= from && $0.0 < to } }
     func latestSpO2(from: Date, to: Date) async throws -> Double? { bundle.spo2.last { $0.0 >= from && $0.0 < to }?.1 }
 }
@@ -29,7 +30,8 @@ actor FakeHealth: HealthSource {
 @MainActor
 @Suite(.serialized)
 struct AppModelTests {
-    @Test func intermittentAppleHealthReadingsAskWithoutAssumingStress() async throws {
+    /// Check-ins follow the stress timeline's spike rules; Alexei's analyzer still measures the lift.
+    @Test func meetingCheckInsFollowTheStressTimeline() async throws {
         let cal = Calendar.current
         let start = cal.date(bySettingHour: 10, minute: 0, second: 0, of: .now)!
         let meeting = CalEvent(id: "sync", title: "Team sync", notes: "", start: start, end: start + 1800,
@@ -44,17 +46,21 @@ struct AppModelTests {
                 embedder: NLTextEmbedder(), confirmations: ratings, threshold: StressThreshold(),
                 profile: .walker, demoMode: false, personal: true)
         }
+        // Readings 8–11 minutes apart, like a watch at rest: the gaps are bridged, so it is a sustained stretch.
         let sparse = await analyze([2, 10, 21])
         let question = try #require(sparse.past.first)
-        #expect(question.needsCheckIn && question.evidence.elevation == .repeated)
-        #expect(question.lift == nil && question.evidence.observedZ == nil)
-        #expect(sparse.stress.isEmpty && sparse.status == .unknown)
+        #expect(question.needsCheckIn && question.evidence.elevation == .sustained)
+        #expect(question.lift == nil && question.evidence.observedZ == 3)
+        #expect(sparse.status == .unknown)
         let declined = await analyze([2, 10, 21], answer: .notReally)
         #expect(declined.stress.isEmpty && declined.past.first?.needsCheckIn == false)
         let confirmed = await analyze([2, 10, 21], answer: .aBit)
         #expect(confirmed.stress.first?.answer == .aBit && confirmed.past.first?.needsCheckIn == false)
-        let isolated = await analyze([-10, -5, 0, 30])
-        #expect(isolated.past.first?.evidence == .insufficient && isolated.stress.isEmpty)
+        // One high reading at the start, then 30 minutes without readings: asked, not assumed.
+        let isolated = await analyze([0, 30])
+        #expect(isolated.past.first?.evidence.elevation == .repeated && isolated.stress.isEmpty)
+        let quiet = await analyze([])
+        #expect(quiet.past.first?.evidence.elevation == MeetingEvidence.Elevation.none && quiet.past.first?.needsCheckIn == false)
         let manual = await analyze([], answer: .very)
         #expect(manual.stress.first?.answer == .very && manual.stress.first?.lift == nil)
         let regular = await analyze([0, 5, 10, 15, 20, 25])
@@ -83,7 +89,10 @@ struct AppModelTests {
         let result = await DashboardAnalysis.compute(history: history, events: [], now: now,
             embedder: NLTextEmbedder(), confirmations: [], threshold: StressThreshold(),
             profile: .walker, demoMode: false, personal: true)
-        #expect(result.series.count == 1)
+        // Hours without a personal baseline are not plotted.
+        let timeline = try #require(result.timeline)
+        #expect(timeline.windows.contains { $0.level != nil && $0.start >= now - 300 })
+        #expect(timeline.windows.allSatisfy { !($0.start <= now - 3660 && now - 3660 < $0.start + 300) || $0.level == nil })
         #expect(result.latest?.date == now - 60)
     }
 
@@ -106,7 +115,7 @@ struct AppModelTests {
         await model.useAppleHealth(true)
         #expect(model.usesAppleHealth && model.laptop == nil)
         #expect(model.currentHR == nil && model.activityRatings.isEmpty && model.lastError == nil)
-        #expect(model.stressSeries.isEmpty)
+        #expect(model.timeline == nil)
         #expect(model.permissionProblems.allSatisfy { !$0.contains("Health") })
         try await personal.write(SampleBundle(hrv: [(now - 60, 35)], steps: [(now - 900, 240)]),
                              profile: .walker, replacingHistory: true)
@@ -115,7 +124,7 @@ struct AppModelTests {
         #expect(model.trend.hrv.last?.1 == 35)
         try await personal.write(SampleBundle(heartRate: [HRPoint(date: now - 120, bpm: 76)]), profile: .walker, replacingHistory: false)
         await model.refresh()
-        #expect(model.currentHR == 76 && model.stressSeries.isEmpty)
+        #expect(model.currentHR == 76)
         await model.receive(LaptopState(stress: "spike", hr: 110, profile: .walker, at: now - 10, reading: true, commands: []))
         await model.loadSamples()
         await model.reset()
@@ -207,7 +216,16 @@ struct AppModelTests {
         #expect(SnapshotStore.read(from: groupFile, now: now) != nil)
         #expect(snap.factorScores.contains { $0.factor == .backToBack && $0.isStressor })
         #expect(snap.recovery.first?.activity == .movie)
+        let timeline = try #require(model.timeline)
+        #expect(timeline.windows.contains { $0.state == .stress })
+        #expect(timeline.windows.contains { $0.state == .recovery })
+        #expect(!timeline.peaks.isEmpty)
+        #expect(model.timelineStart == now.addingTimeInterval(-Double(AppModel.historyDays) * 86400))
+        // A meeting with a timeline peak inside asks the question.
+        #expect(model.pastMeetings.contains { m in timeline.peaks.contains { m.event.interval.contains($0.time) } && m.evidence.elevation != .none })
         #expect(!model.confirmations.isEmpty)
+        // Meetings with a peak carry trigger flags (these test events have no attendees, so only meetings).
+        #expect(model.triggers.contains { $0.flags > 0 })
 
         let plan = model.plan(afterEventID: nil)
         #expect(plan.current?.title == "Client demo – rehearsal")
@@ -226,7 +244,8 @@ struct AppModelTests {
         #expect(model.confirmations.isEmpty)
         #expect(model.activityRatings.isEmpty)
         #expect(model.trend == AppModel.Trend())
-        #expect(model.stressSeries.isEmpty)
+        #expect(model.timeline == nil)
+        #expect(model.triggers.isEmpty)
         #expect(model.snapshot?.recovery.isEmpty == true)
         #expect(model.openCheckIns.isEmpty)
         #expect(model.currentHR == nil)

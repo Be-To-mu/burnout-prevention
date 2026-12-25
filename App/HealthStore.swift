@@ -13,7 +13,7 @@ actor HealthStore {
             switch self {
             case .readOnly: "Apple Health is read-only."
             case .unavailable: "Apple Health is unavailable on this device."
-            case .sharingDenied: "Allow Doula to write sample data in Apple Health."
+            case .sharingDenied: "Doula can’t write sample heart rate. In the Health app, open your profile → Apps → Doula and turn on Heart Rate (Turn On All is easiest)."
             case .sampleUpdateInProgress: "A sample data update is already running."
             case .invalidSample: "The sample health data contains an invalid reading."
             case .inactiveProfile: "Load sample data for this profile first."
@@ -43,9 +43,18 @@ actor HealthStore {
     func requestAuthorization() async throws {
         guard HKHealthStore.isHealthDataAvailable() else { throw Failure.unavailable }
         let types = sampleTypes
-        try await store.requestAuthorization(toShare: source == .demo ? Set(types) : [], read: Set(types.map { $0 as HKObjectType }))
+        // Workouts are read only, so exercise isn't read as stress. Sample data has none, and the
+        // simulator can't answer a new permission prompt, so only Apple Health on an iPhone asks.
+        #if targetEnvironment(simulator)
+        let extra: [HKObjectType] = []
+        #else
+        let extra: [HKObjectType] = source == .appleHealth ? [HKObjectType.workoutType()] : []
+        #endif
+        try await store.requestAuthorization(toShare: source == .demo ? Set(types) : [], read: Set(types.map { $0 as HKObjectType } + extra))
         guard source == .demo else { return }
-        guard types.allSatisfy({ store.authorizationStatus(for: $0) == .sharingAuthorized }) else {
+        // The graph needs heart rate. Other types are written only when allowed, so one switched-off
+        // type (an earlier "Don't Allow", say) doesn't block the whole demo.
+        guard store.authorizationStatus(for: HKQuantityType(.heartRate)) == .sharingAuthorized else {
             throw Failure.sharingDenied
         }
     }
@@ -75,6 +84,7 @@ actor HealthStore {
         var samples: [HKSample] = []
         for (identifier, unit, readings) in quantities {
             let type = HKQuantityType(identifier)
+            guard store.authorizationStatus(for: type) == .sharingAuthorized else { continue }
             for (date, value) in readings {
                 guard value.isFinite, value >= 0, identifier != .oxygenSaturation || value <= 1 else {
                     throw Failure.invalidSample
@@ -85,7 +95,7 @@ actor HealthStore {
                 ))
             }
         }
-        for segment in bundle.sleep {
+        for segment in bundle.sleep where store.authorizationStatus(for: Self.sleepType) == .sharingAuthorized {
             guard segment.start < segment.end else { throw Failure.invalidSample }
             samples.append(HKCategorySample(
                 type: Self.sleepType, value: healthStage(segment.stage).rawValue, start: segment.start, end: segment.end,
@@ -115,7 +125,7 @@ actor HealthStore {
         guard !updatingSamples else { throw Failure.sampleUpdateInProgress }
         updatingSamples = true
         defer { updatingSamples = false }
-        for type in sampleTypes {
+        for type in sampleTypes where store.authorizationStatus(for: type) == .sharingAuthorized {
             _ = try await store.deleteObjects(of: type, predicate: demoPredicate)
         }
         UserDefaults.standard.removeObject(forKey: Self.activeGenerationKey)
@@ -138,6 +148,15 @@ actor HealthStore {
         let collection = try await query.result(for: store)
         return collection.statistics().compactMap { interval in
             interval.sumQuantity().map { (interval.startDate, $0.doubleValue(for: .count())) }
+        }
+    }
+
+    func workouts(from: Date, to: Date) async throws -> [DateInterval] {
+        guard source == .appleHealth, from < to, let predicate = queryPredicate(from: from, to: to, options: []) else { return [] }
+        let query = HKSampleQueryDescriptor(predicates: [.workout(predicate)], sortDescriptors: [SortDescriptor(\.startDate)])
+        return try await query.result(for: store).compactMap { w in
+            let start = max(from, w.startDate), end = min(to, w.endDate)
+            return start < end ? DateInterval(start: start, end: end) : nil
         }
     }
 

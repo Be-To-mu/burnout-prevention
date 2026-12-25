@@ -29,6 +29,7 @@ enum SimulatorDemo {
         func steps(from: Date, to: Date) async throws -> [(Date, Double)] { b.steps }
         func sleep(from: Date, to: Date) async throws -> [SleepSegment] { b.sleep }
         func hrv(from: Date, to: Date) async throws -> [(Date, Double)] { b.hrv }
+        func workouts(from: Date, to: Date) async throws -> [DateInterval] { [] }
         func restingTrend(from: Date, to: Date) async throws -> [(Date, Double)] { b.restingHR.filter { $0.0 >= from && $0.0 < to } }
         func latestSpO2(from: Date, to: Date) async throws -> Double? { b.spo2.last { $0.0 >= from && $0.0 < to }?.1 }
     }

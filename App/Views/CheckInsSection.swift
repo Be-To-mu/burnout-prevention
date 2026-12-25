@@ -16,7 +16,7 @@ struct CheckInsSection: View {
             NavigationLink { EventHistoryView() } label: {
                 let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
                 layout {
-                    if !model.stressSeries.isEmpty {
+                    if model.timeline != nil {
                         Label("All caught up", systemImage: "checkmark.circle")
                     }
                     HStack {

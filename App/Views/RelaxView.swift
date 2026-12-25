@@ -1,17 +1,13 @@
 import BurnoutCore
 import SwiftUI
 
-struct TodayView: View {
+/// The Relax tab: define what relaxes you and plan it in quickly.
+struct RelaxView: View {
     @Environment(AppModel.self) private var model
     @Environment(ActivityLibrary.self) private var library
     @State private var showingCatalog = false
-    @State private var showingProfile = false
-    @State private var showingCalendar = false
-    @State private var showingSettings = false
     @State private var scheduling: CalmingActivity?
-    @State private var showingTrends = false
     @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .largeTitle) private var statusSize = 44
 
     var body: some View {
         let list = library.calmList(recovery: model.snapshot?.recovery ?? [], found: model.calendarCalmers)
@@ -19,20 +15,13 @@ struct TodayView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: 10) {
-                        PageTitle(text: "Doula")
-                        Spacer()
-                        RoundIcon(symbol: "calendar", label: "Calendar") { showingCalendar = true }
-                        RoundIcon(symbol: "person", label: "Profile") { showingProfile = true }
-                    }
-                    .padding(.bottom, 20)
-                    TimelineView(.everyMinute) { _ in
-                        let rhythm = WeeklyRhythm(points: model.stressSeries, now: model.currentTime)
-                        if rhythm.days.contains(where: { $0.count > 0 }) {
-                            WeeklyRhythmView(rhythm: rhythm).padding(.bottom, 16)
+                    PageTitle(text: "Relax").padding(.bottom, 20)
+                    if let d = model.proposedDowntime, model.calendar.demoCalendarName != nil {
+                        DoulaButton(title: "Review \(d.activity.label.lowercased()) · \(d.slot.start.short)") {
+                            model.notificationSheet = .init(content: .proposal(.init(downtime: d,
+                                calendarID: model.calendar.demoCalendarID, calendarName: model.calendar.demoCalendarName)))
                         }
                     }
-                    today
                     if !favourites.isEmpty {
                         SectionTitle(text: "Your favourites").padding(.top, 25).padding(.bottom, 13)
                         let count = typeSize.isAccessibilitySize || favourites.count == 1 ? 1 : 2
@@ -66,155 +55,21 @@ struct TodayView: View {
                         }
                         .contentMargins(.horizontal, 20, for: .scrollContent).padding(.horizontal, -20)
                     }
-                    VStack(alignment: .leading, spacing: 13) {
-                        let flagged = model.flaggedUpcoming
-                        if !flagged.isEmpty {
-                            SectionTitle(text: "This week")
-                            ForEach(flagged) { f in FlaggedRow(flagged: f) }
-                        }
-                        history
-                    }.padding(.top, 32)
+                    VStack(alignment: .leading, spacing: 13) { history }.padding(.top, 32)
                 }
                 .padding(.horizontal, 20).padding(.top, 11).padding(.bottom, 20)
             }
             .toolbar(.hidden, for: .navigationBar)
             .tabScrollBackground()
             .refreshable { await model.refresh() }
-            .sheet(isPresented: $showingCalendar) { CalendarView(store: model.calendar) { Task { await model.refresh() } } }
-            .sheet(isPresented: $showingSettings) { SettingsView() }
             .sheet(isPresented: $showingCatalog) { ActivitiesView(isSheet: true) }
-            .sheet(isPresented: $showingProfile) { ProfileView().presentationDragIndicator(.visible) }
             .sheet(item: $scheduling) { a in ScheduleSheet(activity: a) }
         }
     }
 
-    private var today: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if let hr = model.currentHR {
-                reading(hr)
-            } else {
-                HStack(spacing: 8) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        if model.isWorking || model.snapshot == nil {
-                            ProgressView().accessibilityLabel("Loading health data")
-                        } else if model.usesAppleHealth {
-                            todayLabel
-                            Text("No heart rate readings in 4 weeks")
-                                .font(.doulaTitle(.title3)).fixedSize(horizontal: false, vertical: true)
-                            DoulaButton(title: "Health settings") { showingSettings = true }
-                        } else {
-                            Text("Today").font(.doulaTitle(.title)).accessibilityAddTraits(.isHeader)
-                            DoulaButton(title: "Connect Apple Health") { Task { await model.useAppleHealth(true) } }
-                                .disabled(!model.canSwitchHealthSource)
-                            if model.calendar.demoCalendarName == nil {
-                                Button("Choose demo calendar") { showingCalendar = true }
-                                    .font(.subheadline.weight(.medium)).frame(minHeight: 44)
-                            } else {
-                                Button("Load sample data") { Task { await model.loadSamples() } }
-                                    .font(.subheadline.weight(.medium)).frame(minHeight: 44)
-                            }
-                        }
-                    }
-                    Spacer(minLength: 0)
-                    if typeSize <= .xLarge {
-                        BalanceStones(ripples: false).frame(width: 102, height: 76)
-                            .accessibilityHidden(true)
-                    }
-                }.padding(20)
-            }
-            if model.usesAppleHealth, let steps = model.todaySteps {
-                LabeledContent("Steps today", value: steps.formatted())
-                    .font(.subheadline.weight(.medium)).padding(.horizontal, 20).padding(.bottom, 14)
-            }
-            if model.trend.hasData {
-                Button {
-                    withAnimation { showingTrends.toggle() }
-                } label: {
-                    HStack(spacing: 10) {
-                        Label("Four-week trends", systemImage: "chart.xyaxis.line")
-                        Spacer()
-                        Image(systemName: showingTrends ? "chevron.up" : "chevron.down").font(.footnote.weight(.semibold))
-                    }
-                    .font(.subheadline.weight(.medium)).foregroundStyle(Theme.moss)
-                    .frame(maxWidth: .infinity, minHeight: 49).contentShape(Rectangle())
-                    .overlay(alignment: .top) { Theme.moss.opacity(0.14).frame(height: 0.7) }
-                    .padding(.horizontal, 20)
-                }
-                .buttonStyle(.plain)
-                .accessibilityValue(showingTrends ? "Expanded" : "Collapsed")
-                if showingTrends {
-                    VStack(spacing: 0) {
-                        Spark(title: "Resting heart rate", unit: "bpm", points: model.trend.restingHR, color: Theme.moss)
-                        Divider()
-                        Spark(title: "Heart rate variability", unit: "ms", points: model.trend.hrv, color: Theme.calmText)
-                        Divider()
-                        Spark(title: "Sleep", unit: "h", points: model.trend.sleepHours, color: Theme.sleep)
-                        if let oxygen = model.trend.latestSpO2 {
-                            Divider()
-                            LabeledContent("Blood oxygen", value: "\(Int(oxygen.rounded()))%")
-                                .font(.subheadline.weight(.medium)).frame(minHeight: 51)
-                        }
-                    }.padding(.horizontal, 20).background(Theme.card)
-                }
-            }
-            if let d = model.proposedDowntime, model.calendar.demoCalendarName != nil {
-                DoulaButton(title: "Review \(d.activity.label.lowercased()) · \(d.slot.start.short)") {
-                    model.notificationSheet = .init(content: .proposal(.init(downtime: d,
-                        calendarID: model.calendar.demoCalendarID, calendarName: model.calendar.demoCalendarName)))
-                }.padding([.horizontal, .bottom], 18).padding(.top, showingTrends ? 16 : 0)
-            }
-            if let issue = model.permissionProblems.first(where: { $0 != CalendarStore.Failure.noDemoCalendar.localizedDescription }) ?? model.lastError {
-                Button(issue) { showingSettings = true }.foregroundStyle(Theme.stressText)
-                    .padding(.horizontal, 20).padding(.bottom, 18)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .foregroundStyle(Theme.ink).background(Theme.pale)
-        .clipShape(RoundedRectangle(cornerRadius: 25, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 25, style: .continuous).strokeBorder(Theme.moss.opacity(0.06), lineWidth: 0.7))
-    }
-
-    private var todayLabel: some View {
-        HStack(spacing: 9) {
-            Text("Today").font(.callout.weight(.semibold)).accessibilityAddTraits(.isHeader)
-            Rectangle().fill(Theme.calmText.opacity(0.33)).frame(width: 1, height: 12)
-            Text(model.sourceLabel).font(.caption.weight(.medium)).foregroundStyle(Theme.calmText)
-        }
-    }
-
-    private func reading(_ hr: Double) -> some View {
-        let showStatus = !model.usesAppleHealth && model.status != .unknown && model.hasRecentReading
-        let elevated = showStatus && model.status != .calm
-        let state = showStatus ? (elevated ? "Spike" : "Calm") : "Last reading"
-        return HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 0) {
-                todayLabel
-                Text(state).font(.system(size: showStatus ? statusSize : statusSize * 0.7, design: .serif))
-                    .tracking(-1).padding(.top, 10)
-                Label("\(Int(hr.rounded())) bpm", systemImage: "waveform.path.ecg")
-                    .font(.body.weight(.medium)).padding(.top, 3)
-                if model.usesAppleHealth, let time = model.latestSampleTime {
-                    Text(time.formatted(date: .abbreviated, time: .shortened)).font(.caption).foregroundStyle(Theme.muted)
-                }
-            }
-            .foregroundStyle(elevated ? Theme.stressText : Theme.moss)
-            .padding(.leading, 20).padding(.vertical, 15).layoutPriority(1)
-            Spacer(minLength: 0)
-            if typeSize <= .xLarge {
-                BalanceStones().aspectRatio(4 / 3, contentMode: .fit).frame(maxWidth: 186)
-                    .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .white, location: 0.2)],
-                                         startPoint: .leading, endPoint: .trailing))
-                    .offset(y: 6)
-            }
-        }
-        .frame(maxWidth: .infinity, minHeight: 146, alignment: .leading).clipped()
-        .background(LinearGradient(colors: [Theme.pale, Color(hex: 0xDCE4C9, dark: 0x3B472F)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing))
-    }
-
     @ViewBuilder private var history: some View {
         let recent = model.calmHistory.prefix(6)
-        SectionTitle(text: "Calm over time").padding(.top, model.flaggedUpcoming.isEmpty ? 0 : 12)
+        SectionTitle(text: "Calm over time")
         Card {
             if recent.isEmpty { Text("Nothing yet — book something you love.").foregroundStyle(Theme.muted) }
             ForEach(Array(recent.enumerated()), id: \.element.id) { i, m in

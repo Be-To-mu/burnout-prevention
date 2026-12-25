@@ -43,6 +43,8 @@ final class AppModel {
         }
     }
     private(set) var stressMoments: [StressMoment] = []
+    /// Who or what triggers stress (people and meetings, by flags), from the timeline's peaks.
+    private(set) var triggers: [TriggerFlags] = []
     /// Every past meeting (last 4 weeks) with its measured heart-rate lift and the person's own rating.
     private(set) var pastMeetings: [StressMoment] = []
 
@@ -55,15 +57,10 @@ final class AppModel {
     }
     private(set) var calmHistory: [CalmMoment] = []
 
-    /// Stress level per 30 minutes: mean heart-rate deviation from the person's own normal (z-score, clamped ±3).
-    /// Above 0 = more stressed than usual, below 0 = calmer.
-    struct StressPoint: Identifiable, Equatable, Sendable {
-        var time: Date
-        var level: Double
-        var id: Date { time }
-    }
-    private(set) var stressSeries: [StressPoint] = []
-    private(set) var meetingIntervals: [DateInterval]?
+    /// Stress, recovery, activity and meetings over the history, five minutes at a time. Nil without heart rate.
+    private(set) var timeline: StressTimeline?
+    /// The earliest moment the home graph can scroll back to.
+    var timelineStart: Date { now().addingTimeInterval(-Double(Self.historyDays) * 86400) }
 
     /// Downtime activities in the calendar that brought heart rate down at least once (demo: no minimum count).
     var calendarCalmers: [Activity] {
@@ -164,7 +161,7 @@ final class AppModel {
     private(set) var latestSampleTime: Date?
     var currentTime: Date { now() }
 
-    static let historyDays = 28
+    nonisolated static let historyDays = 28
 
     init(health: any HealthSource = HealthStore(), appleHealth: any HealthReader = HealthStore(source: .appleHealth),
          calendar: CalendarStore = CalendarStore(),
@@ -232,8 +229,8 @@ final class AppModel {
         snapshot = nil
         status = .unknown
         trend = Trend()
-        stressSeries = []
-        meetingIntervals = nil
+        timeline = nil
+        triggers = []
         weekPlan = [:]
         flaggedEvents = []
         stressMoments = []
@@ -248,7 +245,8 @@ final class AppModel {
             try await health.requestAuthorization()
             healthPermissionProblem = nil
         } catch {
-            healthPermissionProblem = "Health access is off. Open Settings → Health → Data Access to allow Doula."
+            healthPermissionProblem = (error as? HealthStore.Failure)?.errorDescription
+                ?? "Health access is off. In the Health app, open your profile → Apps → Doula and turn on all categories."
         }
     }
 
@@ -279,13 +277,13 @@ final class AppModel {
         latestSampleTime = result.latest?.date
         if let lastLiveAt, t.timeIntervalSince(lastLiveAt) >= 1800 { liveHR = nil }
         if liveHR == nil { status = result.status }
-        meetingIntervals = calendar.demoCalendarName == nil ? nil : result.meetings
         if !usesAppleHealth {
             do { try SnapshotStore.write(result.snapshot, to: groupFileURL("snapshot.json")) }
             catch { lastError = "Couldn't save the snapshot: \(error.localizedDescription)" }
         }
         snapshot = result.snapshot
-        stressSeries = result.series
+        timeline = result.timeline
+        triggers = result.triggers
         calmHistory = result.calm
         pastMeetings = result.past
         stressMoments = result.stress
@@ -531,7 +529,10 @@ final class AppModel {
     struct Flagged: Identifiable, Equatable, Sendable {
         var event: CalEvent
         var factor: Factor
-        var reason: String { factor.label }
+        var reason: String {
+            if case .person(let p) = factor { return "meetings with \(AppModel.personName(p))" }
+            return factor.label
+        }
         var id: String { event.id }
     }
 
@@ -552,7 +553,27 @@ final class AppModel {
     }
 
     /// Human label for a factor; event groups are named after their most common title.
+    /// "jan.de-vries@x.com" → "Jan De-vries": a readable name from an email address.
+    nonisolated static func personName(_ email: String) -> String {
+        let local = email.split(separator: "@").first.map(String.init) ?? email
+        return local.split(whereSeparator: { $0 == "." || $0 == "_" }).map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
+    }
+
+    /// The flagged people in the meeting going on at `time`: "with Jan · 2 flags".
+    func peopleNote(at time: Date) -> String? {
+        guard let snap = snapshot else { return nil }
+        let byPerson = Dictionary(triggers.compactMap { t -> (String, TriggerFlags)? in
+            if case .person(let p) = t.subject, t.flags > 0 { (p, t) } else { nil }
+        }, uniquingKeysWith: { a, _ in a })
+        guard let event = snap.events.first(where: { $0.start <= time && time < $0.end && activity(for: $0) == nil && $0.isAllDay != true })
+        else { return nil }
+        let flagged = meetingPeople(event).compactMap { byPerson[$0] }.sorted { $0.flags > $1.flags }.prefix(2)
+        guard !flagged.isEmpty else { return nil }
+        return "with " + flagged.map { "\(Self.personName($0.name)) · \($0.flags) flag\($0.flags == 1 ? "" : "s")" }.joined(separator: ", ")
+    }
+
     func label(_ f: Factor) -> String {
+        if case .person(let p) = f { return "meetings with \(Self.personName(p))" }
         guard case .group(let g) = f, let snap = snapshot else { return f.label }
         let titles = snap.events.filter { snap.groups[$0.id] == g }.map(\.title)
         let common = Dictionary(grouping: titles, by: { $0 }).max { $0.value.count < $1.value.count }?.key

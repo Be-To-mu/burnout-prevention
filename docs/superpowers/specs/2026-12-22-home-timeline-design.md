@@ -99,3 +99,23 @@ Alexei's `main` (d6ae272) added real Apple Health, a weekly rhythm diagram, an i
 ## Left to the builder
 
 Colours from `Theme` plus the stress gradient in the mock-up; filament count and line widths; tick spacing per zoom level; how far back to load (28 days).
+
+## Update 25 Dec (evening): peaks, bands, scale and who triggers stress
+
+Graph (Tom decided):
+
+- **Peak categories** under the graph, every peak in view listed under its own: *Most stressful* (1.645 or more above usual, the top 5% of a normal curve), *Stressful* (1.0–1.645, top 16%), *Might require attention* (the other peaks, 0.7–1.0). Each has its own red; an empty one says "None". Tapping a row or a peak selects it.
+- **Bands** (option A of the canvas): three red tints above the centre line at those thresholds, and three teal tints below it at the mirrored ones (-0.7, -1.0, -1.645), darker further out.
+- **Scale:** fixed for the whole 4-week history, so the graph never re-scales while scrolling. Top = the highest point in that history (no peak is cut); bottom = where recovery stays 99% of the time (lower dips sit on the edge). Never tighter than -1.2…1.8. Reason: heart rate falls much less below usual than it rises above it, so a symmetric ±3 scale left the bottom quarter empty.
+- Tiles pulse their part of the graph once over 1.5 s. Above the graph: "Now →" (a button) when looking back, plain "Now" at the live edge; no label on the graph itself. "←" at the bottom left when there is older data.
+
+Who triggers stress, people or the meeting (Tom's rules, confirmed):
+
+- A completed meeting is **stressful** when a timeline peak falls inside it, unless the person answered its check-in "Not really".
+- **A stressful meeting** gives +1 flag to the meeting (every occurrence of a recurring or similar meeting is one meeting) and +1 to each person in it (organizer and attendees, not the person themself or rooms).
+- **A flagged person or meeting without a peak** counts a calm sighting; every 3 calm sightings remove 1 flag, down to 0. A new stressful sighting starts the calm count again.
+- **A person is the trigger** at 3 or more flags that came from **at least 2 different meetings**. Without that condition everyone in one recurring meeting would reach 3 flags together with the meeting, and people could not be told from the meeting.
+- **A meeting is the trigger** at 3 or more flags when none of its people is a trigger.
+- **How strongly it lines up** is shown as "peaked in 4 of 5 meetings with them".
+- This **replaces the people part** of Alexei's stressor learning: person factors no longer come from the heart-rate regression; the other factors (back-to-back, heavy days, topics, …) stay his. Domains stay too.
+- Shown in Profile under "What stresses you", and on a peak's row ("with Jan · 2 flags").

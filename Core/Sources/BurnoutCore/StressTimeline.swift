@@ -15,6 +15,40 @@ public struct TimelinePeak: Sendable, Equatable {
     public let level: Double
 }
 
+/// How far above usual a peak went, read off the normal curve: the top 5% (1.645 standard
+/// deviations) is "most stressful", the top 16% (1.0) "stressful", any other peak "might require attention".
+public enum PeakTier: Int, Sendable, CaseIterable, Comparable {
+    case most, more, stressful
+
+    public init(level: Double) {
+        self = level >= 1.645 ? .most : (level >= 1.0 ? .more : .stressful)
+    }
+
+    public var label: String {
+        switch self {
+        case .most: "Most stressful"
+        case .more: "Stressful"
+        case .stressful: "Might require attention"
+        }
+    }
+
+    public static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
+}
+
+public struct PeakTierSummary: Sendable, Equatable {
+    public let tier: PeakTier
+    public let count: Int
+    /// The highest peak of this tier in the range.
+    public let top: TimelinePeak?
+    /// Every peak of this tier in the range, highest first.
+    public let peaks: [TimelinePeak]
+}
+
+public struct TimelinePoint: Sendable, Equatable {
+    public let time: Date
+    public let level: Double?
+}
+
 public struct TimelineMeeting: Sendable, Equatable {
     public let interval: DateInterval
     public let title: String
@@ -45,6 +79,8 @@ public struct StressTimeline: Sendable {
     public let meetings: [TimelineMeeting]
     /// Merged active stretches (workouts, step bursts, walks and runs in the calendar), for grey bands.
     public let active: [DateInterval]
+    /// Merged sleep (every stage but awake), for the sleep band with a moon.
+    public let asleep: [DateInterval]
 
     public init(hr: [HRPoint], hrv: [(Date, Double)], steps: [(Date, Double)], sleep: [SleepSegment],
                 workouts: [DateInterval], events: [CalEvent], baseline: Baseline, hrvBaseline: Baseline,
@@ -84,6 +120,7 @@ public struct StressTimeline: Sendable {
             return max(-3, min(3, near.reduce(0, +) / Double(near.count)))
         }
         let rest = sleep.filter { $0.stage != .awake }
+        asleep = Self.merge(rest.map { DateInterval(start: $0.start, end: $0.end) }, within: DateInterval(start: from, end: max(from, to)))
         let sortedHRV = hrv.sorted { $0.0 < $1.0 }
 
         let built = (0..<count).map { i -> TimelineWindow in
@@ -122,6 +159,68 @@ public struct StressTimeline: Sendable {
             topPeak: top,
             topMeeting: top.flatMap { t in meetings.first { $0.interval.start <= t.time && t.time < $0.interval.end }?.title },
             calmBy: calmBy)
+    }
+
+    /// The three peak categories for a range, most stressful first; a category with no peaks has count 0.
+    public func tiers(in range: DateInterval) -> [PeakTierSummary] {
+        let shown = peaks.filter { range.start <= $0.time && $0.time < range.end }
+        return PeakTier.allCases.map { tier in
+            let mine = shown.filter { PeakTier(level: $0.level) == tier }
+            return PeakTierSummary(tier: tier, count: mine.count, top: mine.max { $0.level < $1.level },
+                                   peaks: mine.sorted { $0.level > $1.level })
+        }
+    }
+
+    /// When the level first settled back near usual after a peak.
+    public func calm(after peak: TimelinePeak) -> Date? {
+        windows.first { $0.start > peak.time && ($0.level ?? .infinity) <= 0.3 }?.start
+    }
+
+    /// The graph's fixed vertical scale: up to the highest point in the whole history, so no peak is cut,
+    /// and down to where recovery stays 99% of the time (lower dips sit on the bottom edge). In quarters,
+    /// never tighter than -1.2…1.8, so a quiet stretch doesn't make small bumps look dramatic.
+    public var scale: ClosedRange<Double> {
+        let levels = windows.compactMap(\.level).sorted()
+        guard !levels.isEmpty else { return -1.2...1.8 }
+        let top = min(3, max(1.8, (levels.last! * 4).rounded(.up) / 4))
+        let low = levels[Int(Double(levels.count) * 0.01)]
+        let bottom = max(-3, min(-1.2, (low * 4).rounded(.down) / 4))
+        return bottom...top
+    }
+
+    /// One stretch per night: sleep pieces less than an hour apart belong together, so a night
+    /// broken by waking still gets a single moon.
+    public var nights: [DateInterval] {
+        var out: [DateInterval] = []
+        for z in asleep {
+            if let last = out.last, z.start.timeIntervalSince(last.end) < 3600 {
+                out[out.count - 1] = DateInterval(start: last.start, end: max(last.end, z.end))
+            } else { out.append(z) }
+        }
+        return out
+    }
+
+    /// The level averaged per `bucket` (a multiple of five minutes), so a week stays readable.
+    /// Buckets line up with the clock, so they don't shift while the graph scrolls. Nil = no reading.
+    public func smoothed(in range: DateInterval, bucket: TimeInterval) -> [TimelinePoint] {
+        let size = max(Self.step, (bucket / Self.step).rounded() * Self.step)
+        let first = (range.start.timeIntervalSinceReferenceDate / size).rounded(.down) * size
+        var sums: [Double: (Double, Int)] = [:]
+        for w in windows where w.start >= Date(timeIntervalSinceReferenceDate: first) && w.start < range.end {
+            let key = (w.start.timeIntervalSinceReferenceDate / size).rounded(.down) * size
+            guard let level = w.level else { sums[key] = sums[key] ?? (0, 0); continue }
+            let v = sums[key] ?? (0, 0)
+            sums[key] = (v.0 + level, v.1 + 1)
+        }
+        return stride(from: first, to: range.end.timeIntervalSinceReferenceDate, by: size).map { key in
+            let v = sums[key] ?? (0, 0)
+            return TimelinePoint(time: Date(timeIntervalSinceReferenceDate: key), level: v.1 > 0 ? v.0 / Double(v.1) : nil)
+        }
+    }
+
+    /// The meeting going on at `time`, for tapping the graph.
+    public func meeting(at time: Date) -> TimelineMeeting? {
+        meetings.first { $0.interval.start <= time && time < $0.interval.end }
     }
 
     /// How a completed meeting looked on the timeline, for the "Was it stressful?" check-in.

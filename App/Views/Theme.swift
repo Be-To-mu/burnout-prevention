@@ -17,6 +17,9 @@ enum Theme {
     static let moss = Color(hex: 0x374729, dark: 0xDDEDBD)
     static let calmText = Color(hex: 0x485931, dark: 0xC5D598)
     static let stressText = Color(hex: 0x90462A, dark: 0xF2B597)
+    /// The deepest of the three peak reds ("Most stressful") and the lightest ("Might require attention").
+    static let mostStressed = Color(hex: 0x7A2E1C, dark: 0xF4A48A)
+    static let attention = Color(hex: 0xA65A3C, dark: 0xF2C7B0)
     static let sleep = Color(hex: 0x565D80, dark: 0xC0C7F0)
     static let oxygen = Color(hex: 0x35696C, dark: 0xA6DADA)
     static let accent = moss

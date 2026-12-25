@@ -1,16 +1,14 @@
 import BurnoutCore
 import SwiftUI
 
-/// Person summary in a dark card, then two tabs: what calms them, and the stressful moments Doula recorded.
+/// The Profile tab: the person, their Apple Health connection, what Doula has learned, stressful moments and demo setup.
 struct ProfileView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     @Environment(ActivityLibrary.self) private var library
-    @State private var tab = Tab.calming
     @State private var showingSettings = false
+    @State private var showingCalendar = false
+    @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var typeSize
-
-    enum Tab: String, CaseIterable { case calming = "Calming", stressful = "Stressful" }
 
     var body: some View {
         let calm = library.calmList(recovery: model.snapshot?.recovery ?? [], found: model.calendarCalmers)
@@ -18,26 +16,34 @@ struct ProfileView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     HStack {
-                        Text("Profile").font(.doulaTitle().weight(.medium)).accessibilityAddTraits(.isHeader)
+                        PageTitle(text: "Profile")
                         Spacer()
                         RoundIcon(symbol: "gearshape", label: "Settings") { showingSettings = true }
-                        RoundIcon(symbol: "xmark", label: "Close profile") { dismiss() }
                     }.padding(.bottom, 17)
                     summary(calmCount: calm.count)
-                    Picker("Activities", selection: $tab) {
-                        ForEach(Tab.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                    }
-                    .pickerStyle(.segmented).controlSize(.large).padding(.vertical, 20)
-                    switch tab {
-                    case .calming: calmingList(calm)
-                    case .stressful: stressList
-                    }
+                    VStack(alignment: .leading, spacing: 13) {
+                        if model.usesAppleHealth {
+                            SectionTitle(text: "Apple Health")
+                            appleHealth
+                        }
+                    }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 25)
+                    ProfileSections().frame(maxWidth: .infinity, alignment: .leading).padding(.top, 24)
+                    VStack(alignment: .leading, spacing: 13) {
+                        SectionTitle(text: "Stressful moments")
+                        Card { stressList }
+                        if !model.usesAppleHealth {
+                            SectionTitle(text: "Demo setup").padding(.top, 12)
+                            demoSetup
+                        }
+                    }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 25)
                 }
-                .foregroundStyle(Theme.ink).padding(.horizontal, 20).padding(.vertical, 24)
+                .foregroundStyle(Theme.ink).padding(.horizontal, 20).padding(.top, 11).padding(.bottom, 20)
             }
             .toolbar(.hidden, for: .navigationBar)
-            .doulaBackground()
+            .tabScrollBackground()
+            .refreshable { await model.refresh() }
             .sheet(isPresented: $showingSettings) { SettingsView() }
+            .sheet(isPresented: $showingCalendar) { CalendarView(store: model.calendar) { Task { await model.refresh() } } }
         }
     }
 
@@ -93,39 +99,36 @@ struct ProfileView: View {
         }.padding(.horizontal, 20)
     }
 
-    @ViewBuilder private func calmingList(_ calm: [ActivityLibrary.CalmItem]) -> some View {
-        if calm.isEmpty { Card { Text("Nothing yet. Add what helps you unwind.").foregroundStyle(Theme.muted) } }
-        ForEach(calm, id: \.activity.id) { item in
-            if item.activity.id != calm.first?.activity.id { Divider().padding(.leading, 84) }
-            let liked = library.isLiked(item.activity)
-            HStack(spacing: 16) {
-                ActivityPhoto(activity: item.activity).frame(width: 68, height: 68)
-                    .clipShape(RoundedRectangle(cornerRadius: 17))
-                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
-                layout {
-                    VStack(alignment: .leading, spacing: 5) {
-                        HStack(spacing: 7) {
-                            Text(item.activity.name).font(.headline)
-                            if liked {
-                                Image(systemName: "heart.fill").font(.footnote).foregroundStyle(Theme.calmText)
-                                    .accessibilityLabel("Liked")
-                            }
-                        }
-                        Text(item.score.map { "\($0.samples) sessions" } ?? (item.source == .calendar ? "Found in your calendar" : "Added by you"))
-                            .font(.subheadline).foregroundStyle(Theme.muted)
-                    }
-                    Spacer(minLength: 0)
-                    if let score = item.score {
-                        VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 4) {
-                            Text("↓ \(Int(score.drop * 100))%").font(.title3.weight(.semibold)).foregroundStyle(Theme.calmText)
-                            Text("Avg. heart rate").font(.footnote).foregroundStyle(Theme.muted)
-                        }
-                        .accessibilityElement(children: .ignore).accessibilityLabel("Heart rate averaged \(Int(score.drop * 100)) percent lower")
-                    }
+    /// Shown once Apple Health is connected; before that, "Connect Apple Health" is on the home screen.
+    private var appleHealth: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                Label("Connected", systemImage: "heart.fill").font(.headline).foregroundStyle(Theme.calmText)
+                if let steps = model.todaySteps {
+                    LabeledContent("Steps today", value: steps.formatted()).font(.subheadline.weight(.medium))
+                }
+                DoulaButton(title: "Switch to sample data", prominent: false) { Task { await model.useAppleHealth(false) } }
+                    .disabled(!model.canSwitchHealthSource)
+            }
+        }
+    }
+
+    private var demoSetup: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(model.calendar.demoCalendarName.map { "Calendar: \($0)" } ?? "No demo calendar chosen")
+                    .font(.subheadline).foregroundStyle(Theme.muted)
+                DoulaButton(title: "Choose demo calendar", prominent: model.calendar.demoCalendarName == nil) { showingCalendar = true }
+                if model.calendar.demoCalendarName != nil {
+                    DoulaButton(title: model.isWorking ? "Loading…" : "Load sample data") { Task { await model.loadSamples() } }
+                        .disabled(model.isWorking)
+                }
+                if let issue = model.permissionProblems.first(where: { $0.contains("Health") }) {
+                    Text(issue).font(.subheadline).foregroundStyle(Theme.stressText).fixedSize(horizontal: false, vertical: true)
+                    Button("Open the Health app") { openURL(URL(string: "x-apple-health://")!) }
+                        .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
                 }
             }
-            .frame(maxWidth: .infinity, minHeight: 95, alignment: .leading)
-            .accessibilityElement(children: .combine)
         }
     }
 

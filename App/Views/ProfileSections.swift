@@ -2,18 +2,12 @@ import BurnoutCore
 import Charts
 import SwiftUI
 
-struct InsightsView: View {
+/// What Doula has learned, shown on the Profile tab.
+struct ProfileSections: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    HStack {
-                        PageTitle(text: "Insights")
-                        Spacer()
-                        HealthSourceBadge()
-                    }
                     CheckInsSection()
                     VStack(spacing: 13) {
                         HStack(alignment: .firstTextBaseline) {
@@ -23,13 +17,12 @@ struct InsightsView: View {
                         }
                         HealthAverages(trend: model.trend)
                     }.padding(.top, 8)
-                    StressLineChart(points: model.stressSeries).padding(.top, 9)
 
                     SectionTitle(text: "Protecting your week").padding(.top, 9)
                     let flagged = model.flaggedUpcoming
                     if flagged.isEmpty {
                         Card {
-                            if model.meetingIntervals == nil {
+                            if model.calendar.demoCalendarName == nil && !model.usesAppleHealth {
                                 Label("Calendar unavailable", systemImage: "calendar.badge.exclamationmark")
                             } else if model.snapshot?.factorScores.isEmpty != false {
                                 Text("Not enough meeting history to compare yet.")
@@ -42,7 +35,9 @@ struct InsightsView: View {
 
                     SectionTitle(text: "What stresses you")
                     let stressors = (model.snapshot?.factorScores ?? []).filter(\.isStressor).prefix(4)
-                    if stressors.isEmpty { Card { Text("No clear stressors yet.").foregroundStyle(Theme.muted) } }
+                    let flaggedTriggers = model.triggers.filter { $0.flags > 0 }.prefix(5)
+                    if !flaggedTriggers.isEmpty { Card { TriggerList(triggers: Array(flaggedTriggers)) } }
+                    if stressors.isEmpty && flaggedTriggers.isEmpty { Card { Text("No clear stressors yet.").foregroundStyle(Theme.muted) } }
                     ForEach(Array(stressors), id: \.self) { f in StressorCard(score: f) }
 
                     SectionTitle(text: "What helps you recover")
@@ -61,12 +56,6 @@ struct InsightsView: View {
                         }
                     }
                 }
-                .foregroundStyle(Theme.ink)
-                .padding(.horizontal, 20).padding(.top, 11).padding(.bottom, 20)
-            }
-            .toolbar(.hidden, for: .navigationBar)
-            .tabScrollBackground()
-        }
     }
 }
 
@@ -140,128 +129,6 @@ extension String {
     var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
 }
 
-/// Stress level over time in 30-minute steps. Scrolls back through the history, never past now.
-struct StressLineChart: View {
-    let points: [AppModel.StressPoint]
-    @State private var scrollX: Date = .now
-    @Environment(\.dynamicTypeSize) private var typeSize
-    private let window: TimeInterval = 12 * 3600
-    private let stress = Color(hex: 0xA45C3C, dark: 0xF2B597)
-    private let calm = Color(hex: 0x657B3B, dark: 0xBED293)
-
-    var body: some View {
-        VStack(spacing: 13) {
-            let layout = typeSize >= .xLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
-            layout {
-                SectionTitle(text: "Heart rate vs usual")
-                Spacer()
-                if !points.isEmpty {
-                    Text(dateLabel).font(.subheadline.weight(.medium)).foregroundStyle(Theme.muted)
-                }
-            }
-            Card {
-                if let first = points.first, let last = points.last {
-                    HStack(spacing: 16) {
-                        key("Above", color: stress)
-                        key("Below", color: calm)
-                        Spacer(minLength: 0)
-                        Text("12 hours").foregroundStyle(Theme.muted)
-                    }.font(.footnote.weight(.medium))
-                    chart(from: first.time, to: max(Date(), last.time))
-                    HStack {
-                        Text(scrollX.time)
-                        Spacer()
-                        if !typeSize.isAccessibilitySize {
-                            Text((scrollX + window / 2).time)
-                            Spacer()
-                        }
-                        Text((scrollX + window).time)
-                    }
-                    .font(.caption.monospacedDigit()).foregroundStyle(Theme.muted)
-                    .accessibilityElement(children: .combine)
-                    Divider()
-                    if let percent = calmPercent {
-                        HStack(alignment: .firstTextBaseline, spacing: 4) {
-                            Text("\(percent)%").fontWeight(.semibold).foregroundStyle(Theme.calmText)
-                            Text("of readings were below your usual heart rate.")
-                        }.font(.subheadline).accessibilityElement(children: .combine)
-                    } else {
-                        Text("No readings in this period.").font(.subheadline).foregroundStyle(Theme.muted)
-                    }
-                } else {
-                    Text("Not enough heart rate readings to estimate a trend.").foregroundStyle(Theme.muted)
-                }
-            }
-        }
-    }
-
-    private func key(_ label: String, color: Color) -> some View {
-        HStack(spacing: 6) {
-            Circle().fill(color).frame(width: 8, height: 8)
-            Text(label)
-        }
-    }
-
-    // Both gradients share the same fixed y domain, so the colours meet at the person's baseline.
-    private var line: LinearGradient {
-        LinearGradient(stops: [.init(color: stress, location: 0.499), .init(color: calm, location: 0.501)],
-                       startPoint: .top, endPoint: .bottom)
-    }
-    private var fill: LinearGradient {
-        LinearGradient(colors: [stress.opacity(0.31), .clear, calm.opacity(0.31)], startPoint: .top, endPoint: .bottom)
-    }
-
-    private func chart(from start: Date, to end: Date) -> some View {
-        let segments = StressWindow(points: points, start: scrollX, duration: window)
-        return Chart {
-            RuleMark(y: .value("Usual", 0)).foregroundStyle(Theme.muted.opacity(0.55))
-                .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 4]))
-            ForEach(segments.runs, id: \.startIndex) { run in
-                ForEach(run) { p in
-                    AreaMark(x: .value("Time", p.time), y: .value("Level", p.level),
-                             series: .value("Run", run.startIndex))
-                        .interpolationMethod(.monotone).foregroundStyle(fill).alignsMarkStylesWithPlotArea()
-                    LineMark(x: .value("Time", p.time), y: .value("Level", p.level),
-                             series: .value("Run", run.startIndex))
-                        .interpolationMethod(.monotone).foregroundStyle(line).alignsMarkStylesWithPlotArea()
-                        .lineStyle(StrokeStyle(lineWidth: 2.2))
-                    if run.count == 1 || p.time == points.last?.time {
-                        PointMark(x: .value("Time", p.time), y: .value("Level", p.level))
-                            .foregroundStyle(p.level < 0 ? calm : stress).symbolSize(36)
-                    }
-                }
-            }
-        }
-        .chartYScale(domain: -3...3)
-        .chartYAxis(.hidden)
-        .chartXScale(domain: min(start, end - window)...end)
-        .chartXAxis {
-            AxisMarks(values: .stride(by: .hour, count: 3)) { _ in
-                AxisGridLine().foregroundStyle(Theme.line)
-            }
-        }
-        .chartScrollableAxes(.horizontal)
-        .chartXVisibleDomain(length: window)
-        .chartScrollPosition(x: $scrollX)
-        .frame(height: 145)
-        .onAppear { scrollX = end.addingTimeInterval(-window) }
-        .accessibilityLabel("Heart rate relative to your usual level. Scroll back to see earlier readings.")
-    }
-
-    private var dateLabel: String {
-        let end = scrollX + window
-        if Calendar.current.isDate(scrollX, inSameDayAs: end) {
-            return end.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-        }
-        return (scrollX..<end).formatted(.interval.day().month(.abbreviated))
-    }
-
-    private var calmPercent: Int? {
-        let shown = StressWindow(points: points, start: scrollX, duration: window).visible
-        guard !shown.isEmpty else { return nil }
-        return Int((Double(shown.filter { $0.level < 0 }.count) / Double(shown.count) * 100).rounded())
-    }
-}
 
 struct HealthAverages: View {
     let trend: AppModel.Trend
@@ -319,6 +186,40 @@ struct HealthAverages: View {
 }
 
 /// A stress factor with the calendar events behind it: recent ones and what's coming up.
+/// People and meetings with trigger flags. Three flags (a person: from two different meetings) make a trigger.
+struct TriggerList: View {
+    var triggers: [TriggerFlags]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(triggers, id: \.subject) { t in
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: isPerson(t) ? "person.fill" : "calendar").font(.caption).foregroundStyle(Theme.muted)
+                            .accessibilityHidden(true)
+                        Text(isPerson(t) ? AppModel.personName(t.name) : t.name).font(.headline).foregroundStyle(Theme.ink)
+                        Spacer()
+                        Text(t.isTrigger ? "Trigger" : "\(t.flags) of 3 flags").font(.caption.weight(.semibold))
+                            .foregroundStyle(t.isTrigger ? Theme.card : Theme.stressText)
+                            .padding(.horizontal, 8).padding(.vertical, 3)
+                            .background(t.isTrigger ? Theme.stressText : Theme.stressText.opacity(0.1), in: Capsule())
+                    }
+                    Text(detail(t)).font(.caption).foregroundStyle(Theme.muted)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    private func isPerson(_ t: TriggerFlags) -> Bool { if case .person = t.subject { true } else { false } }
+
+    private func detail(_ t: TriggerFlags) -> String {
+        let lined = "peaked in \(t.peaked) of \(t.seen) meeting\(t.seen == 1 ? "" : "s")" + (isPerson(t) ? " with them" : "")
+        guard !t.isTrigger else { return (t.flags > 3 ? "\(t.flags) flags · " : "") + lined }
+        if isPerson(t), t.flags >= 3 { return lined + " · all in one meeting, so far" }
+        return lined
+    }
+}
+
 struct StressorCard: View {
     @Environment(AppModel.self) private var model
     var score: FactorScore

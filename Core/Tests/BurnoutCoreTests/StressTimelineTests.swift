@@ -149,3 +149,75 @@ private func states(_ t: StressTimeline, _ h1: Int, _ m1: Int, _ h2: Int, _ m2: 
     #expect(none.elevation == .none)
     #expect(none.lift == 0.05)
 }
+
+@Test func sleepStretchesMergeStagesAndSkipAwake() {
+    let night = [SleepSegment(start: at(0, 1, 0), end: at(0, 2, 0), stage: .core),
+                 SleepSegment(start: at(0, 2, 0), end: at(0, 3, 0), stage: .deep),
+                 SleepSegment(start: at(0, 3, 0), end: at(0, 3, 10), stage: .awake),
+                 SleepSegment(start: at(0, 3, 10), end: at(0, 5, 0), stage: .rem)]
+    let t = timeline(sleep: night, from: (0, 0), to: (6, 0))
+    #expect(t.asleep == [DateInterval(start: at(0, 1, 0), end: at(0, 3, 0)), DateInterval(start: at(0, 3, 10), end: at(0, 5, 0))])
+}
+
+@Test func oneNightAcrossShortAwakeBreaks() {
+    let night = [SleepSegment(start: at(0, 1, 0), end: at(0, 3, 0), stage: .core),
+                 SleepSegment(start: at(0, 3, 0), end: at(0, 3, 40), stage: .awake),
+                 SleepSegment(start: at(0, 3, 40), end: at(0, 6, 0), stage: .rem),
+                 SleepSegment(start: at(0, 14, 0), end: at(0, 14, 30), stage: .core)]   // a nap is its own
+    let t = timeline(sleep: night, from: (0, 0), to: (18, 0))
+    #expect(t.nights == [DateInterval(start: at(0, 1, 0), end: at(0, 6, 0)), DateInterval(start: at(0, 14, 0), end: at(0, 14, 30))])
+}
+
+@Test func smoothedAveragesBucketsAndKeepsGaps() {
+    // 10:00–10:30 at z +2, 10:30–11:00 nothing, 11:00–11:30 at z 0.
+    let t = timeline(hr: beats(10, 0, 10, 30, bpm: 70) + beats(11, 0, 11, 30, bpm: 60), from: (10, 0), to: (11, 30))
+    let points = t.smoothed(in: DateInterval(start: at(0, 10, 0), end: at(0, 11, 30)), bucket: 1800)
+    #expect(points.map(\.time) == [at(0, 10, 0), at(0, 10, 30), at(0, 11, 0)])
+    #expect(points[0].level == 2)
+    #expect(points[1].level == nil)
+    #expect(points[2].level == 0)
+    // A five-minute bucket is the timeline itself.
+    #expect(t.smoothed(in: DateInterval(start: at(0, 10, 0), end: at(0, 10, 30)), bucket: 300).compactMap(\.level).count == 6)
+}
+
+@Test func meetingAtMoment() {
+    let t = timeline(events: [ev("a", "Design review", 14, 0, 15, 0)], from: (13, 0), to: (16, 0))
+    #expect(t.meeting(at: at(0, 14, 20))?.title == "Design review")
+    #expect(t.meeting(at: at(0, 15, 0)) == nil)
+    #expect(t.meeting(at: at(0, 13, 59)) == nil)
+}
+
+@Test func peakTiersByDeviation() {
+    #expect(PeakTier(level: 2.0) == .most)
+    #expect(PeakTier(level: 1.645) == .most)
+    #expect(PeakTier(level: 1.2) == .more)
+    #expect(PeakTier(level: 1.0) == .more)
+    #expect(PeakTier(level: 0.8) == .stressful)
+    // Bumps at z 4 (smoothed 1.33: more) and z 9 (smoothed 3: most), two hours apart; none merely "stressful".
+    let hr = beats(9, 0, 14, 0, bpm: 60).filter { !(at(0, 10, 0)..<at(0, 10, 5)).contains($0.date) && !(at(0, 12, 0)..<at(0, 12, 15)).contains($0.date) }
+        + beats(10, 0, 10, 5, bpm: 80) + beats(12, 0, 12, 15, bpm: 105)
+    let t = timeline(hr: hr, events: [ev("r", "Review", 12, 0, 13, 0)], from: (9, 0), to: (14, 0))
+    let tiers = t.tiers(in: DateInterval(start: at(0, 9, 0), end: at(0, 14, 0)))
+    #expect(tiers.map(\.tier) == [.most, .more, .stressful])
+    #expect(tiers[0].count == 1 && tiers[0].top?.level == 3)
+    #expect(tiers[1].count == 1)
+    #expect(tiers[2].count == 0 && tiers[2].top == nil)
+    #expect(t.calm(after: tiers[0].top!) != nil)
+}
+
+@Test func scaleCoversHighestPointAndNinetyNinePercentOfLows() {
+    // One bump to z 9 (smoothed 3) on an otherwise usual morning: top is 3, bottom stays at the floor.
+    let hr = beats(9, 0, 14, 0, bpm: 60).filter { !(at(0, 12, 0)..<at(0, 12, 15)).contains($0.date) } + beats(12, 0, 12, 15, bpm: 105)
+    let t = timeline(hr: hr, from: (9, 0), to: (14, 0))
+    #expect(t.scale == -1.2...3)
+    // A quiet day keeps the minimum room, so small bumps don't look dramatic.
+    let flat = timeline(hr: beats(9, 0, 14, 0, bpm: 60), from: (9, 0), to: (14, 0))
+    #expect(flat.scale == -1.2...1.8)
+}
+
+@Test func scaleBottomIgnoresTheRarestOnePercent() {
+    // 200 windows at z -2 then one at -3: the bottom follows the -2 bulk (rounded down to a quarter).
+    let low = beats(0, 0, 16, 40, bpm: 50) + beats(16, 40, 16, 45, bpm: 45)
+    let t = timeline(hr: low, from: (0, 0), to: (16, 45))
+    #expect(t.scale.lowerBound == -2)
+}
