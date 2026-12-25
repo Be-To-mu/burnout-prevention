@@ -120,9 +120,9 @@ const Calms: React.FC = () => {
           <Fill s={{transform: `scale(${1.05 + t * 0.025})`}}><Photo name="walk" /></Fill>
           <Fill s={{background: 'linear-gradient(180deg,rgba(20,24,14,.9),rgba(20,24,14,.5) 42%,rgba(20,24,14,.72))'}} />
           <Say lines={[0, 1]} whole color={C.platinum} mark="#5C7340" hi={['walk']} out={R - 0.3} dim={0.55} size={122} />
-          {[['your coworker', 0.15, 1, C.olive, 870], ['you', y2, 0.04, '#F2A688', 1230]].map(([who, a, fall, c, y]) => (
+          {[['coworker', 0.15, 1, C.olive, 870], ['you', y2, 0.04, '#F2A688', 1230]].map(([who, a, fall, c, y]) => (
             <Abs key={who as string} x={80} y={y as number} w={880} h={300} s={{opacity: who === 'you' ? go(t, (a as number) - 0.1, 0.3) : 1}}>
-              <div style={{fontFamily: SANS, fontWeight: 600, fontSize: 50, letterSpacing: '-0.02em', color: '#fff', marginBottom: 22}}>{who as string}</div>
+              <div style={{fontFamily: SANS, fontWeight: 600, fontSize: 50, letterSpacing: '-0.02em', color: '#fff', marginBottom: 22}}>{who === 'you' ? 'you' : <User size={64} strokeWidth={2.4} style={{display: 'block'}} />}</div>
               <Trace w={860} h={190} k={go(t, a as number, 1.200, ease.soft)} fall={fall as number} color={c as string} />
             </Abs>
           ))}
