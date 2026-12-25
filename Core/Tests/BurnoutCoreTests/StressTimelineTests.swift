@@ -116,3 +116,36 @@ private func states(_ t: StressTimeline, _ h1: Int, _ m1: Int, _ h2: Int, _ m2: 
     #expect(zoomed.span == 2 * day)
     #expect(abs(zoomed.range.start.timeIntervalSince(anchorTime) + 0.25 * zoomed.span) < 1)
 }
+
+@Test func fillsGapsUpToFifteenMinutes() {
+    let hr = [HRPoint(date: at(0, 10, 0), bpm: 60), HRPoint(date: at(0, 10, 10), bpm: 60)]
+    let t = timeline(hr: hr, from: (10, 0), to: (10, 15))
+    #expect(states(t, 10, 0, 10, 15) == [.steady, .steady, .steady])
+}
+
+@Test func leavesLongerGapsUnknown() {
+    let hr = [HRPoint(date: at(0, 10, 0), bpm: 60), HRPoint(date: at(0, 10, 20), bpm: 60)]
+    let t = timeline(hr: hr, from: (10, 0), to: (10, 25))
+    #expect(states(t, 10, 5, 10, 20) == [.unknown, .unknown, .unknown])
+    #expect(states(t, 10, 0, 10, 5) == [.steady])
+}
+
+@Test func evidenceFromTimeline() throws {
+    let allHands = ev("a", "All-hands", 15, 0, 16, 0)
+    // Twenty minutes clearly raised inside the meeting: a peak and four stress windows in a row.
+    let sustainedHR = beats(14, 0, 17, 0, bpm: 60).filter { !(at(0, 15, 20)..<at(0, 15, 40)).contains($0.date) } + beats(15, 20, 15, 40, bpm: 75)
+    let sustained = timeline(hr: sustainedHR, events: [allHands], from: (14, 0), to: (17, 0))
+    let e = sustained.evidence(for: allHands.interval, lift: 0.12)
+    #expect(e.elevation == .sustained)
+    #expect(e.lift == 0.12)
+    #expect(e.observedZ == sustained.windows.filter { allHands.interval.contains($0.start) }.compactMap(\.level).max())
+
+    let bumpHR = beats(14, 0, 17, 0, bpm: 60).filter { !(at(0, 15, 20)..<at(0, 15, 25)).contains($0.date) } + beats(15, 20, 15, 25, bpm: 80)
+    let bump = timeline(hr: bumpHR, events: [allHands], from: (14, 0), to: (17, 0))
+    #expect(bump.evidence(for: allHands.interval, lift: nil).elevation == .repeated)
+
+    let empty = timeline(events: [allHands], from: (14, 0), to: (17, 0))
+    let none = empty.evidence(for: allHands.interval, lift: 0.05)
+    #expect(none.elevation == .none)
+    #expect(none.lift == 0.05)
+}

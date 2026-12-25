@@ -36,6 +36,9 @@ public struct StressTimeline: Sendable {
     public static let step: TimeInterval = 300
     static let peakLevel = 0.7
     static let peakGap: TimeInterval = 3600
+    static let maxGap: TimeInterval = 900
+    /// More than 15 minutes of stress in a row: smoothing alone spreads a single bump over 15.
+    static let sustainedWindows = 4
 
     public let windows: [TimelineWindow]
     public let peaks: [TimelinePeak]
@@ -66,7 +69,15 @@ public struct StressTimeline: Sendable {
             sums[i] += baseline.z(p, calendar: calendar); counts[i] += 1
         }
         let isActive = starts.map { s in stretches.contains { $0.start < s + step && $0.end > s } }
-        let raw: [Double?] = (0..<count).map { counts[$0] > 0 && !isActive[$0] ? sums[$0] / Double(counts[$0]) : nil }
+        var raw: [Double?] = (0..<count).map { counts[$0] > 0 && !isActive[$0] ? sums[$0] / Double(counts[$0]) : nil }
+        // A watch at rest records every few minutes. Bridge gaps of up to 15 minutes; longer ones stay unknown.
+        var previous: Int?
+        for i in 0..<count where raw[i] != nil {
+            if let p = previous, i - p > 1, Double(i - p) * step <= Self.maxGap, let a = raw[p], let b = raw[i] {
+                for j in (p + 1)..<i where !isActive[j] { raw[j] = a + (b - a) * Double(j - p) / Double(i - p) }
+            }
+            previous = i
+        }
         let smooth: [Double?] = (0..<count).map { i in
             guard raw[i] != nil else { return nil }
             let near = (max(0, i - 1)...min(count - 1, i + 1)).compactMap { raw[$0] }
@@ -111,6 +122,21 @@ public struct StressTimeline: Sendable {
             topPeak: top,
             topMeeting: top.flatMap { t in meetings.first { $0.interval.start <= t.time && t.time < $0.interval.end }?.title },
             calmBy: calmBy)
+    }
+
+    /// How a completed meeting looked on the timeline, for the "Was it stressful?" check-in.
+    /// The heart-rate lift used for learning is measured elsewhere and passed through.
+    public func evidence(for interval: DateInterval, lift: Double?) -> MeetingEvidence {
+        let inside = windows.filter { interval.start <= $0.start && $0.start + Self.step <= interval.end }
+        var run = 0, longest = 0
+        for w in inside {
+            run = w.state == .stress ? run + 1 : 0
+            longest = max(longest, run)
+        }
+        let peaked = peaks.contains { interval.start <= $0.time && $0.time < interval.end }
+        let high = inside.contains { $0.state == .stress && ($0.level ?? 0) > Self.peakLevel }
+        let elevation: MeetingEvidence.Elevation = peaked && longest >= Self.sustainedWindows ? .sustained : (high ? .repeated : .none)
+        return MeetingEvidence(elevation: elevation, lift: lift, observedZ: inside.compactMap(\.level).max())
     }
 
     /// Local highs among stress windows, the higher one kept when two fall within an hour.
