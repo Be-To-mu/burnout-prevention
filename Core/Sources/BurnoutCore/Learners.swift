@@ -2,7 +2,7 @@ import Foundation
 
 public struct FactorScore: Codable, Sendable, Hashable {
     public var factor: Factor
-    public var lift: Double            // mean HR lift of events with this factor, vs baseline
+    public var lift: Double?           // nil for a pattern learned from answers alone
     public var coefficient: Double     // ridge coefficient: lift attributable to this factor alone
     public var confirmedShare: Double? // share of answered events called "very stressful"
     public var confirmedCount: Int
@@ -10,6 +10,7 @@ public struct FactorScore: Codable, Sendable, Hashable {
     public var samples: Int
     public var isStressor: Bool
     public var strength: Double
+    public var measuredCount: Int? = nil // older snapshots only stored the total
 }
 
 public func meanHeartRate(_ hr: [HRPoint], in iv: DateInterval) -> Double? { meanHR(hr, in: iv) }
@@ -17,6 +18,36 @@ public func meanHeartRate(_ hr: [HRPoint], in iv: DateInterval) -> Double? { mea
 func meanHR(_ hr: [HRPoint], in iv: DateInterval) -> Double? {
     let xs = hr.filter { iv.start <= $0.date && $0.date < iv.end && $0.bpm.isFinite && $0.bpm > 0 }.map(\.bpm)
     return xs.isEmpty ? nil : xs.reduce(0, +) / Double(xs.count)
+}
+
+/// Reuse a sorted series for all meeting and recovery windows in a refresh.
+/// Preserve half-open intervals and count distinct readings with equal timestamps.
+public struct HeartRateIndex: Sendable {
+    private let samples: [HRPoint]
+
+    public init(_ readings: [HRPoint]) {
+        samples = readings.filter { $0.bpm.isFinite && $0.bpm > 0 }.sorted { $0.date < $1.date }
+    }
+
+    private func lowerBound(_ date: Date) -> Int {
+        var lower = 0, upper = samples.count
+        while lower < upper {
+            let mid = lower + (upper - lower) / 2
+            if samples[mid].date < date { lower = mid + 1 } else { upper = mid }
+        }
+        return lower
+    }
+
+    func readings(in interval: DateInterval) -> ArraySlice<HRPoint> {
+        samples[lowerBound(interval.start)..<lowerBound(interval.end)]
+    }
+
+    public var perMinute: [HRPoint] { minuteReadings(samples[...]) }
+
+    public func mean(in interval: DateInterval) -> Double? {
+        let points = readings(in: interval)
+        return points.isEmpty ? nil : points.reduce(0) { $0 + $1.bpm } / Double(points.count)
+    }
 }
 
 /// Solves (XᵀX + λI)β = Xᵀy by Gaussian elimination.
@@ -46,6 +77,15 @@ func ridge(_ X: [[Double]], _ y: [Double], lambda: Double) -> [Double] {
 public func learnFactors(events: [CalEvent], factorsOf: (CalEvent) -> Set<Factor>, hr: [HRPoint],
                          baseline: Baseline, confirmations: [Confirmation], hrv: [(Date, Double)] = [],
                          calendar: Calendar = .current) -> [FactorScore] {
+    let analyzer = MeetingAnalyzer(readings: HeartRateIndex(hr), baseline: baseline, calendar: calendar)
+    return learnFactors(events: events, factorsOf: factorsOf, confirmations: confirmations, hrv: hrv,
+                        calendar: calendar, liftFor: { analyzer.analyze($0.interval).lift })
+}
+
+/// Use the same supported, time-weighted measurements as meeting history.
+public func learnFactors(events: [CalEvent], factorsOf: (CalEvent) -> Set<Factor>,
+                         confirmations: [Confirmation], hrv: [(Date, Double)] = [],
+                         calendar: Calendar = .current, liftFor: (CalEvent) -> Double?) -> [FactorScore] {
     // Lower-than-usual daily HRV can support an elevated reading, never create one on its own.
     let days = Dictionary(grouping: hrv.filter { $0.1 > 0 && $0.1.isFinite }) { calendar.startOfDay(for: $0.0) }
         .mapValues { $0.map(\.1).reduce(0, +) / Double($0.count) }
@@ -55,7 +95,7 @@ public func learnFactors(events: [CalEvent], factorsOf: (CalEvent) -> Set<Factor
     var rows: [(Set<Factor>, Double?, Answer?)] = []
     for e in events where activity(for: e) == nil {
         let fs = factorsOf(e); guard !fs.isEmpty else { continue }
-        let lift = meanHR(hr, in: e.interval).map { $0 / baseline.mean(at: e.start, calendar: calendar) - 1 }
+        let lift = liftFor(e)
         if lift == nil && answers[e.id] == nil { continue }
         if let value = days[calendar.startOfDay(for: e.start)], value < typical * 0.9, (lift ?? 0) > 0 {
             for f in fs { supported[f, default: 0] += 1 }
@@ -87,12 +127,13 @@ public func learnFactors(events: [CalEvent], factorsOf: (CalEvent) -> Set<Factor
         let share = answered.isEmpty ? nil : Double(very) / Double(answered.count)
         let coef = beta.isEmpty ? 0 : beta[columnOf[f]!]
         let samples = rs.count
-        let isStressor = samples >= 3 && (coef >= 0.10 || (share ?? 0) >= 0.6)
+        let isStressor = (lifts.count >= 3 && coef >= 0.10) || (answered.count >= 3 && (share ?? 0) >= 0.6)
         let support = Double(supported[f, default: 0]) / Double(samples)
         let strength = 0.6 * max(0, coef) / maxBeta * (1 + 0.1 * support) + 0.4 * (share ?? 0)
-        return FactorScore(factor: f, lift: lifts.isEmpty ? 0 : lifts.reduce(0, +) / Double(lifts.count),
+        return FactorScore(factor: f, lift: lifts.isEmpty ? nil : lifts.reduce(0, +) / Double(lifts.count),
                            coefficient: coef, confirmedShare: share, confirmedCount: very,
-                           answeredCount: answered.count, samples: samples, isStressor: isStressor, strength: strength)
+                           answeredCount: answered.count, samples: samples, isStressor: isStressor,
+                           strength: strength, measuredCount: lifts.count)
     }.sorted { $0.strength != $1.strength ? $0.strength > $1.strength : specificity($0.factor) > specificity($1.factor) }
 }
 
@@ -122,13 +163,14 @@ public struct RecoveryScore: Codable, Sendable, Hashable {
 
 /// Ranks downtime activities by how much they bring heart rate down, best first; needs ≥ 3 samples.
 public func learnRecovery(events: [CalEvent], hr: [HRPoint], sleep: [SleepSegment], calendar: Calendar = .current) -> [RecoveryScore] {
+    let heartRate = HeartRateIndex(hr)
     let nightly = sleepMinutesByNight(sleep, calendar: calendar)
     let avgSleep = nightly.isEmpty ? 0 : nightly.values.reduce(0, +) / Double(nightly.count)
     var drops: [Activity: [Double]] = [:], bonus: [Activity: [Double]] = [:]
     for e in events {
         guard let a = activity(for: e) else { continue }
-        guard let before = meanHR(hr, in: DateInterval(start: e.start.addingTimeInterval(-3600), end: e.start)),
-              let after = meanHR(hr, in: DateInterval(start: e.start, end: e.end.addingTimeInterval(3600))) else { continue }
+        guard let before = heartRate.mean(in: DateInterval(start: e.start.addingTimeInterval(-3600), end: e.start)),
+              let after = heartRate.mean(in: DateInterval(start: e.start, end: e.end.addingTimeInterval(3600))) else { continue }
         drops[a, default: []].append((before - after) / before)
         if let n = nightly[calendar.startOfDay(for: e.start)] { bonus[a, default: []].append(n - avgSleep) }
     }
@@ -140,7 +182,7 @@ public func learnRecovery(events: [CalEvent], hr: [HRPoint], sleep: [SleepSegmen
     }.sorted { $0.rank != $1.rank ? $0.rank > $1.rank : $0.activity.rawValue < $1.activity.rawValue }
 }
 
-public enum SleepStage: String, Codable, Sendable { case core, deep, rem, awake }
+public enum SleepStage: String, Codable, Sendable { case core, deep, rem, awake, unspecified }
 
 public struct SleepSegment: Codable, Sendable, Hashable {
     public var start: Date

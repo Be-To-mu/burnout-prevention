@@ -3,11 +3,15 @@ import Foundation
 import HealthKit
 
 actor HealthStore {
+    enum Source { case demo, appleHealth }
+    private let source: Source
+
     enum Failure: LocalizedError {
-        case unavailable, sharingDenied, sampleUpdateInProgress, invalidSample, inactiveProfile
+        case readOnly, unavailable, sharingDenied, sampleUpdateInProgress, invalidSample, inactiveProfile
 
         var errorDescription: String? {
             switch self {
+            case .readOnly: "Apple Health is read-only."
             case .unavailable: "Apple Health is unavailable on this device."
             case .sharingDenied: "Allow Doula to write sample data in Apple Health."
             case .sampleUpdateInProgress: "A sample data update is already running."
@@ -31,14 +35,16 @@ actor HealthStore {
     private let store: HKHealthStore
     private var updatingSamples = false
 
-    init(store: HKHealthStore = HKHealthStore()) {
+    init(store: HKHealthStore = HKHealthStore(), source: Source = .demo) {
+        self.source = source
         self.store = store
     }
 
     func requestAuthorization() async throws {
         guard HKHealthStore.isHealthDataAvailable() else { throw Failure.unavailable }
         let types = sampleTypes
-        try await store.requestAuthorization(toShare: Set(types), read: Set(types.map { $0 as HKObjectType }))
+        try await store.requestAuthorization(toShare: source == .demo ? Set(types) : [], read: Set(types.map { $0 as HKObjectType }))
+        guard source == .demo else { return }
         guard types.allSatisfy({ store.authorizationStatus(for: $0) == .sharingAuthorized }) else {
             throw Failure.sharingDenied
         }
@@ -46,6 +52,7 @@ actor HealthStore {
 
     /// Replaces the demo history. Set `replacingHistory` to false when appending a live reading.
     func write(_ bundle: SampleBundle, profile: ProfileID, replacingHistory: Bool = true) async throws {
+        guard source == .demo else { throw Failure.readOnly }
         guard !updatingSamples else { throw Failure.sampleUpdateInProgress }
         updatingSamples = true
         defer { updatingSamples = false }
@@ -104,6 +111,7 @@ actor HealthStore {
     }
 
     func deleteDemoSamples() async throws {
+        guard source == .demo else { throw Failure.readOnly }
         guard !updatingSamples else { throw Failure.sampleUpdateInProgress }
         updatingSamples = true
         defer { updatingSamples = false }
@@ -119,7 +127,18 @@ actor HealthStore {
     }
 
     func steps(from: Date, to: Date) async throws -> [(Date, Double)] {
-        try await readings(.stepCount, unit: .count(), from: from, to: to)
+        if source == .demo { return try await readings(.stepCount, unit: .count(), from: from, to: to) }
+        guard from < to, let predicate = queryPredicate(from: from, to: to, options: []) else { return [] }
+        // HealthKit combines overlapping devices. The movement filter expects 15-minute totals.
+        let query = HKStatisticsCollectionQueryDescriptor(
+            predicate: .quantitySample(type: HKQuantityType(.stepCount), predicate: predicate),
+            options: .cumulativeSum, anchorDate: Calendar.current.startOfDay(for: from),
+            intervalComponents: DateComponents(minute: 15)
+        )
+        let collection = try await query.result(for: store)
+        return collection.statistics().compactMap { interval in
+            interval.sumQuantity().map { (interval.startDate, $0.doubleValue(for: .count())) }
+        }
     }
 
     func sleep(from: Date, to: Date) async throws -> [SleepSegment] {
@@ -128,12 +147,36 @@ actor HealthStore {
             predicates: [.categorySample(type: Self.sleepType, predicate: predicate)],
             sortDescriptors: [SortDescriptor(\.startDate)]
         )
-        return try await query.result(for: store).compactMap { sample in
+        let segments: [SleepSegment] = try await query.result(for: store).compactMap { sample in
             let start = max(from, sample.startDate)
             let end = min(to, sample.endDate)
             guard start < end, let stage = sampleStage(sample.value) else { return nil }
             return SleepSegment(start: start, end: end, stage: stage)
         }
+        return source == .demo ? segments : Self.distinctSleep(segments)
+    }
+
+    // A tracker and a sleep app may record the same night. Prefer staged sleep
+    // over generic asleep intervals and count each instant only once.
+    static func distinctSleep(_ segments: [SleepSegment]) -> [SleepSegment] {
+        let sorted = segments.sorted { $0.start < $1.start }
+        let boundaries = Set(sorted.flatMap { [$0.start, $0.end] }).sorted()
+        var active: [SleepSegment] = []
+        var next = 0
+        var result: [SleepSegment] = []
+        for (start, end) in zip(boundaries, boundaries.dropFirst()) {
+            active.removeAll { $0.end <= start }
+            while next < sorted.count, sorted[next].start == start {
+                active.append(sorted[next])
+                next += 1
+            }
+            guard !active.isEmpty else { continue }
+            // Conflicting sources must not double-count a wake interval as sleep.
+            let stages = Set(active.map(\.stage)).subtracting([.unspecified])
+            let stage: SleepStage = stages.contains(.awake) ? .awake : (stages.count == 1 ? stages.first! : .unspecified)
+            result.append(SleepSegment(start: start, end: end, stage: stage))
+        }
+        return result
     }
 
     func hrv(from: Date, to: Date) async throws -> [(Date, Double)] {
@@ -145,14 +188,12 @@ actor HealthStore {
         return try await quantityQuery(.heartRateVariabilitySDNN, unit: Self.milliseconds, predicate: predicate, latest: true)
     }
 
-    func restingTrend(days: Int) async throws -> [(Date, Double)] {
-        let now = Date()
-        guard days > 0, let start = Calendar.current.date(byAdding: .day, value: -days, to: now) else { return [] }
-        return try await readings(.restingHeartRate, unit: Self.beatsPerMinute, from: start, to: now)
+    func restingTrend(from: Date, to: Date) async throws -> [(Date, Double)] {
+        try await readings(.restingHeartRate, unit: Self.beatsPerMinute, from: from, to: to)
     }
 
-    func latestSpO2() async throws -> Double? {
-        guard let predicate = activePredicate else { return nil }
+    func latestSpO2(from: Date, to: Date) async throws -> Double? {
+        guard from < to, let predicate = queryPredicate(from: from, to: to, options: .strictStartDate) else { return nil }
         let samples = try await quantityQuery(.oxygenSaturation, unit: .percent(), predicate: predicate, latest: true)
         return samples.first.map { $0.1 * 100 }
     }
@@ -170,6 +211,7 @@ actor HealthStore {
     }
 
     private var activePredicate: NSPredicate? {
+        if source == .appleHealth { return NSCompoundPredicate(notPredicateWithSubpredicate: demoPredicate) }
         guard let generation = activeGeneration else { return nil }
         return NSCompoundPredicate(andPredicateWithSubpredicates: [
             demoPredicate,
@@ -221,6 +263,7 @@ actor HealthStore {
 
     private func healthStage(_ stage: SleepStage) -> HKCategoryValueSleepAnalysis {
         switch stage {
+        case .unspecified: .asleepUnspecified
         case .core: .asleepCore
         case .deep: .asleepDeep
         case .rem: .asleepREM
@@ -230,6 +273,7 @@ actor HealthStore {
 
     private func sampleStage(_ value: Int) -> SleepStage? {
         switch HKCategoryValueSleepAnalysis(rawValue: value) {
+        case .asleepUnspecified: .unspecified
         case .asleepCore: .core
         case .asleepDeep: .deep
         case .asleepREM: .rem

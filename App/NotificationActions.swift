@@ -7,6 +7,17 @@ import UserNotifications
 @MainActor
 final class NotificationActions: NSObject, UNUserNotificationCenterDelegate {
     static let shared = NotificationActions()
+    private nonisolated static let personalPrefix = "personal."
+
+    private nonisolated static func source(of request: UNNotificationRequest) -> HealthStore.Source {
+        // Remote controller pushes always belong to the demo, regardless of payload.
+        request.trigger is UNPushNotificationTrigger || !request.identifier.hasPrefix(personalPrefix)
+            ? .demo : .appleHealth
+    }
+
+    private func identifier(_ id: String) -> String {
+        model?.usesAppleHealth == true ? Self.personalPrefix + id : id
+    }
     override init() { super.init() }
     weak var model: AppModel?
 
@@ -34,12 +45,15 @@ final class NotificationActions: NSObject, UNUserNotificationCenterDelegate {
     // Show banners while the app is open too (the demo often has it on screen).
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async
         -> UNNotificationPresentationOptions {
-        notification.request.content.interruptionLevel == .passive ? [.list] : [.banner, .list, .sound]
+        let personal = Self.source(of: notification.request) == .appleHealth
+        guard await model?.usesAppleHealth == personal else { return [] }
+        return notification.request.content.interruptionLevel == .passive ? [.list] : [.banner, .list, .sound]
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
                                             didReceive response: UNNotificationResponse,
                                             withCompletionHandler completionHandler: @escaping @Sendable () -> Void) {
+        let source = Self.source(of: response.notification.request)
         let action = response.actionIdentifier
         let content = response.notification.request.content
         let category = content.categoryIdentifier
@@ -48,7 +62,7 @@ final class NotificationActions: NSObject, UNUserNotificationCenterDelegate {
             if let k = kv.key as? String { r[k] = kv.value as? String ?? (kv.value as? NSNumber)?.stringValue }
         }
         Task { @MainActor in
-            await handle(action: action, info: info, category: category, passive: passive)
+            await handle(action: action, info: info, category: category, passive: passive, source: source)
             // UIKit completes the notification’s scene update on this thread.
             completionHandler()
         }
@@ -56,10 +70,12 @@ final class NotificationActions: NSObject, UNUserNotificationCenterDelegate {
 
     // MARK: Actions
 
-    func handle(action: String, info: [String: String], category: String = "", passive: Bool = false) async {
-        guard let model else { return }
+    func handle(action: String, info: [String: String], category: String = "", passive: Bool = false,
+                source: HealthStore.Source = .demo) async {
+        guard let model, model.usesAppleHealth == (source == .appleHealth) else { return }
         if action == UNNotificationDefaultActionIdentifier && passive { return }
         if model.snapshot == nil { await model.refresh() }
+        guard model.usesAppleHealth == (source == .appleHealth) else { return }
         if let profile = info["profile"], profile != model.profile.rawValue {
             await post(id: "profile-changed", title: "Sample profile changed", body: "Open Doula to review the active profile.")
             return
@@ -186,10 +202,21 @@ final class NotificationActions: NSObject, UNUserNotificationCenterDelegate {
     /// After the check-in: learn from the answer, then (unless "not really") always try to move first.
     private func answered(_ answer: Answer, info: [String: String], model: AppModel) async {
         let eventID = info["eventID"]
+        if model.usesAppleHealth {
+            guard let moment = model.pastMeetings.first(where: { $0.id == eventID }) else { return }
+            await model.answer(moment, answer)
+            guard model.usesAppleHealth, answer != .notReally else { return }
+            // Personal explanations stay inside Doula.
+            let plan = model.plan(afterEventID: eventID)
+            if plan.move != nil || plan.downtime != nil {
+                model.notificationSheet = .init(content: .proposal(plan))
+            }
+            return
+        }
         if let eventID { cancel("checkin-\(eventID)") }
         model.record(answer: answer, eventID: eventID, observedHR: info["hr"].flatMap(Double.init), at: info.date("at"))
         await model.refresh()
-        guard answer != .notReally else { return }
+        guard !model.usesAppleHealth, answer != .notReally else { return }
         // Never attach a context-free or deleted meeting to an unrelated event at answer time.
         guard let eventID else { return await offerDowntime(model: model, prefix: nil) }
         let plan = model.plan(afterEventID: eventID)
@@ -239,8 +266,8 @@ final class NotificationActions: NSObject, UNUserNotificationCenterDelegate {
     }
 
     private func cancelFallback(for eventID: String) {
-        cancel("fallback-\(eventID)")
-        cancel("headsup-\(eventID)")
+        cancel(identifier("fallback-\(eventID)"))
+        cancel(identifier("headsup-\(eventID)"))
     }
 
     /// A kept stressor gets a heads-up at 19:00 the evening before, offering prep + recovery.
@@ -272,7 +299,7 @@ final class NotificationActions: NSObject, UNUserNotificationCenterDelegate {
         let c = UNMutableNotificationContent()
         c.title = title; c.body = body; c.categoryIdentifier = category; c.userInfo = info
         c.sound = .default; c.interruptionLevel = .timeSensitive
-        send(UNNotificationRequest(identifier: id, content: c, trigger: trigger))
+        send(UNNotificationRequest(identifier: identifier(id), content: c, trigger: trigger))
     }
 
     private func mailURL(_ info: [String: String]) -> URL? {

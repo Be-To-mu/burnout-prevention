@@ -60,3 +60,32 @@ struct StressWeek {
         }
     }
 }
+
+/// Binary search the sorted half-hour series. Buffer one screen on each side
+/// for scrolling, keeping chart marks bounded and gaps between runs visible.
+struct StressWindow {
+    typealias Point = AppModel.StressPoint
+    let visible: ArraySlice<Point>
+    let runs: [ArraySlice<Point>]
+
+    init(points: [Point], start: Date, duration: TimeInterval) {
+        func lowerBound(_ time: Date) -> Int {
+            var lo = 0, hi = points.count
+            while lo < hi {
+                let mid = lo + (hi - lo) / 2
+                if points[mid].time < time { lo = mid + 1 } else { hi = mid }
+            }
+            return lo
+        }
+        visible = points[lowerBound(start)..<lowerBound(start + duration)]
+        let buffered = points[lowerBound(start - duration)..<lowerBound(start + 2 * duration)]
+        var result: [ArraySlice<Point>] = []
+        var first = buffered.startIndex
+        for i in buffered.indices.dropFirst() where buffered[i].time.timeIntervalSince(buffered[i-1].time) > 1800 {
+            result.append(points[first..<i])
+            first = i
+        }
+        if first < buffered.endIndex { result.append(points[first..<buffered.endIndex]) }
+        runs = result
+    }
+}

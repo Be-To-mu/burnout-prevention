@@ -75,3 +75,14 @@ func janFixture() -> (events: [CalEvent], hr: [HRPoint]) {
     #expect(scores.map(\.activity) == [.movie, .walk])
     #expect(abs((scores.first?.drop ?? 0) - 0.1) < 1e-9)
 }
+
+@Test func indexedHeartRateHandlesUnsortedSparseAndInvalidSamples() {
+    let start = at(0, 9, 0)
+    let readings = [HRPoint(date: start + 60, bpm: 92), HRPoint(date: start, bpm: 71),
+                    HRPoint(date: start, bpm: 75), HRPoint(date: start, bpm: .nan),
+                    HRPoint(date: start + 30, bpm: 0), HRPoint(date: start - 1, bpm: 111)]
+    let index = HeartRateIndex(readings)
+    #expect(index.mean(in: DateInterval(start: start, duration: 60)) == 73)
+    #expect(index.mean(in: DateInterval(start: start + 1, duration: 59)) == nil)
+    #expect(index.mean(in: DateInterval(start: start + 61, duration: 60)) == nil)
+}

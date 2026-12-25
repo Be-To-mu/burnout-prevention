@@ -12,11 +12,13 @@ struct CheckInsSection: View {
         let open = model.openCheckIns
         let stress = open.compactMap { if case .stress(let m) = $0 { m } else { nil } }
         let calm = open.compactMap { if case .calm(let m) = $0 { m } else { nil } }
-        if open.isEmpty {
+        if open.isEmpty && !model.pastMeetings.isEmpty {
             NavigationLink { EventHistoryView() } label: {
                 let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
                 layout {
-                    Label("All caught up", systemImage: "checkmark.circle")
+                    if !model.stressSeries.isEmpty {
+                        Label("All caught up", systemImage: "checkmark.circle")
+                    }
                     HStack {
                         Spacer(minLength: 0)
                         Text("All past events")
@@ -27,7 +29,7 @@ struct CheckInsSection: View {
                 .padding(.horizontal, 16).padding(.vertical, 10).frame(minHeight: 49)
                 .background(Theme.pale, in: RoundedRectangle(cornerRadius: 17))
             }
-        } else {
+        } else if !open.isEmpty {
             VStack(spacing: 12) {
                 HStack(alignment: .firstTextBaseline) {
                     SectionTitle(text: "Recent events")
@@ -40,8 +42,13 @@ struct CheckInsSection: View {
                 }
                 ForEach(stress.prefix(showAllStress ? stress.count : 4)) { m in
                     CheckInCard(event: m.event, activity: nil, change: m.lift,
-                                question: "How stressful was it?", choices: ["Very", "A bit", "Not really"]) { i in
-                        Task { await NotificationActions.shared.handle(action: ["very", "abit", "notreally"][i], info: ["eventID": m.id]) }
+                                question: m.evidence.elevation == .repeated ? "Did you feel stressed?" : "How stressful was it?",
+                                choices: ["Very", "A bit", "Not really"]) { i in
+                        let source: HealthStore.Source = model.usesAppleHealth ? .appleHealth : .demo
+                        Task {
+                            await NotificationActions.shared.handle(action: ["very", "abit", "notreally"][i],
+                                                                    info: ["eventID": m.id], source: source)
+                        }
                     }
                 }
                 if stress.count > 4 && !showAllStress { ShowMore(count: stress.count - 4) { showAllStress = true } }
@@ -87,8 +94,10 @@ private struct HistoryRow: View {
                 HStack(spacing: 6) {
                     Text(moment.event.start.time).monospacedDigit()
                     if let l = moment.lift {
-                        Text("· heart rate \(l >= 0 ? "+" : "−")\(Int(abs(l) * 100))%")
+                        Text("· heart rate \(l.formatted(.percent.precision(.fractionLength(0)).sign(strategy: .always())))")
                             .foregroundStyle(l >= 0.15 ? Theme.stressText : Theme.muted)
+                    } else if moment.evidence.elevation == .repeated {
+                        Text("· Limited readings")
                     }
                 }
                 .font(.subheadline).foregroundStyle(Theme.muted)
@@ -163,7 +172,7 @@ private struct CheckInCard: View {
                     }
                     Spacer(minLength: 0)
                     if let change {
-                        let percent = Int(abs(change) * 100)
+                        let percent = Int((abs(change) * 100).rounded())
                         HStack(spacing: 3) {
                             Image(systemName: "heart.fill").font(.footnote)
                             Text("\(change < 0 ? "↓" : "↑") \(percent)%").font(.subheadline.weight(.semibold))

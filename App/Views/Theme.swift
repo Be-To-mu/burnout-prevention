@@ -68,11 +68,12 @@ struct SectionTitle: View {
     }
 }
 
-struct SampleDataBadge: View {
+struct HealthSourceBadge: View {
+    @Environment(AppModel.self) private var model
     var body: some View {
         HStack(spacing: 5) {
             Circle().frame(width: 5, height: 5).accessibilityHidden(true)
-            Text("Sample data").font(.caption.weight(.medium))
+            Text(model.sourceLabel).font(.caption.weight(.medium))
         }
         .foregroundStyle(Theme.calmText)
     }

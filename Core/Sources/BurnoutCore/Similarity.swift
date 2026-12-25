@@ -44,10 +44,6 @@ private func words(_ s: String) -> Set<String> {
     Set(s.lowercased().split(whereSeparator: { !$0.isLetter }).map(String.init).filter { $0.count >= 4 })
 }
 
-private func titleWords(_ e: CalEvent) -> Set<String> {
-    Set(e.title.lowercased().split(whereSeparator: { !$0.isLetter }).map(String.init).filter { $0.count >= 4 })
-}
-
 private func people(_ e: CalEvent) -> Set<String> {
     Set(e.attendeeEmails.map { $0.lowercased() }.filter { $0 != selfEmail })
 }
@@ -57,33 +53,39 @@ public func groupEvents(_ events: [CalEvent], embedder: TextEmbedder, threshold:
     let items = events.filter { activity(for: $0) == nil }.sorted { $0.start < $1.start }
     let boilerplate = commonLines(items.map(\.notes))
     var cache: [String: [Double]?] = [:]
-    func vec(_ e: CalEvent) -> [Double]? {
-        let text = (e.title + " " + meaningfulNotes(e.notes, boilerplate: boilerplate)).trimmingCharacters(in: .whitespacesAndNewlines)
-        if let v = cache[text] { return v }
-        let v = embedder.vector(text); cache[text] = v; return v
+    struct Features {
+        let vector: [Double]?
+        let title, notes, attendees: Set<String>
+        let organizer: String?
+    }
+    let features = items.map { event in
+        let notes = meaningfulNotes(event.notes, boilerplate: boilerplate)
+        let text = (event.title + " " + notes).trimmingCharacters(in: .whitespacesAndNewlines)
+        if cache[text] == nil { cache[text] = .some(embedder.vector(text)) }
+        return Features(vector: cache[text] ?? nil, title: words(event.title), notes: words(notes),
+                        attendees: people(event), organizer: event.organizerEmail?.lowercased())
     }
 
-    func score(_ a: CalEvent, _ b: CalEvent) -> Double {
+    func score(_ a: Features, _ b: Features) -> Double {
         var s: Double
-        if let va = vec(a), let vb = vec(b) { s = cosine(va, vb) }
+        if let va = a.vector, let vb = b.vector { s = cosine(va, vb) }
         else {
-            // No embeddings (model not downloaded): shared title word, or mostly the same meaningful description.
-            let da = words(meaningfulNotes(a.notes, boilerplate: boilerplate)), db = words(meaningfulNotes(b.notes, boilerplate: boilerplate))
+            let da = a.notes, db = b.notes
             let sameDescription = da.count >= 4 && db.count >= 4 && Double(da.intersection(db).count) / Double(da.union(db).count) >= 0.6
-            s = (sameDescription || !titleWords(a).isDisjoint(with: titleWords(b))) ? threshold : 0
+            s = (sameDescription || !a.title.isDisjoint(with: b.title)) ? threshold : 0
         }
-        if let oa = a.organizerEmail?.lowercased(), oa == b.organizerEmail?.lowercased(), oa != selfEmail { s += 0.1 }
-        let pa = people(a), pb = people(b)
+        if let oa = a.organizer, oa == b.organizer, oa != selfEmail { s += 0.1 }
+        let pa = a.attendees, pb = b.attendees
         if !pa.isEmpty, !pb.isEmpty, Double(pa.intersection(pb).count) / Double(min(pa.count, pb.count)) >= 0.5 { s += 0.05 }
         return s
     }
 
-    // Single-link clustering with union-find. Identical titles are compared once.
+    // Single-link clustering with union-find.
     var parent = Array(items.indices)
     func find(_ i: Int) -> Int { var i = i; while parent[i] != i { parent[i] = parent[parent[i]]; i = parent[i] }; return i }
     for i in items.indices {
         for j in items.indices where j > i && find(i) != find(j) {
-            if score(items[i], items[j]) >= threshold { parent[find(j)] = find(i) }
+            if score(features[i], features[j]) >= threshold { parent[find(j)] = find(i) }
         }
     }
     var ids: [Int: Int] = [:], out: [String: Int] = [:]

@@ -97,6 +97,7 @@ struct ProposalView: View {
     }
 
     private func act(_ action: String, _ info: [String: String]) {
-        Task { await NotificationActions.shared.handle(action: action, info: info); dismiss() }
+        let source: HealthStore.Source = model.usesAppleHealth ? .appleHealth : .demo
+        Task { await NotificationActions.shared.handle(action: action, info: info, source: source); dismiss() }
     }
 }

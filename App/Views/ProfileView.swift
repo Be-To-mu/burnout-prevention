@@ -4,6 +4,7 @@ import SwiftUI
 /// Person summary in a dark card, then two tabs: what calms them, and the stressful moments Doula recorded.
 struct ProfileView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
     @Environment(ActivityLibrary.self) private var library
     @State private var tab = Tab.calming
     @State private var showingSettings = false
@@ -20,6 +21,7 @@ struct ProfileView: View {
                         Text("Profile").font(.doulaTitle().weight(.medium)).accessibilityAddTraits(.isHeader)
                         Spacer()
                         RoundIcon(symbol: "gearshape", label: "Settings") { showingSettings = true }
+                        RoundIcon(symbol: "xmark", label: "Close profile") { dismiss() }
                     }.padding(.bottom, 17)
                     summary(calmCount: calm.count)
                     Picker("Activities", selection: $tab) {
@@ -56,7 +58,7 @@ struct ProfileView: View {
                 stat(model.stressMoments.count, "Stress moments")
             }
             Text(model.personName).font(.doulaTitle(.title).weight(.medium)).padding(.top, 14)
-            Text("Sample data").font(.footnote.weight(.medium)).foregroundStyle(Theme.onDarkSecondary).padding(.top, 4)
+            Text(model.sourceLabel).font(.footnote.weight(.medium)).foregroundStyle(Theme.onDarkSecondary).padding(.top, 4)
             if let best = model.snapshot?.recovery.first(where: { $0.drop > 0 }) {
                 detail("Top recovery activity", best.activity.label, symbol: CalmingActivity.matching(best.activity)?.symbol ?? "leaf")
             }

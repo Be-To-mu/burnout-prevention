@@ -51,11 +51,19 @@ public func factors(for e: CalEvent, in all: [CalEvent], groupOf: (String) -> In
     if e.duration > 3600 { f.insert(.longMeeting) }
     if e.isOnline { f.insert(.online) }
 
-    let meetings = all.filter { $0.id != e.id && $0.isAllDay != true && $0.duration > 0 && activity(for: $0) == nil }
-    if meetings.contains(where: { $0.end <= e.start && e.start.timeIntervalSince($0.end) <= backToBackGap }) {
-        f.insert(.backToBack)
+    // Classifying a title is relatively expensive. Only same-day events and
+    // meetings that just ended can affect these two factors.
+    let midnight = calendar.startOfDay(for: e.start)
+    let earliestEnd = e.start.addingTimeInterval(-backToBackGap)
+    var duration = e.duration
+    for other in all where other.start <= e.start && other.end >= min(midnight, earliestEnd) {
+        let sameDay = other.start >= midnight
+        let adjacent = other.end >= earliestEnd && other.end <= e.start
+        guard sameDay || adjacent, other.id != e.id, other.isAllDay != true,
+              other.duration > 0, activity(for: other) == nil else { continue }
+        if adjacent { f.insert(.backToBack) }
+        if sameDay { duration += other.duration }
     }
-    let sameDay = (meetings + [e]).filter { $0.start <= e.start && calendar.isDate($0.start, inSameDayAs: e.start) }
-    if sameDay.reduce(0, { $0 + $1.duration }) >= 240 * 60 { f.insert(.heavyDay) }
+    if duration >= 240 * 60 { f.insert(.heavyDay) }
     return f
 }

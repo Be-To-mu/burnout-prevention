@@ -214,15 +214,19 @@ public func proposeDowntime(at t: Date, events: [CalEvent], recovery: [RecoveryS
     return DowntimeProposal(activity: best.activity, slot: slot)
 }
 
-/// Names the real cause, e.g. "It's not demos, it's meetings with jan@acme.com: +28% heart rate across 6 meetings.
-/// You called 5 of 6 very stressful."
+/// Describe the association using only meetings that contributed to each measure.
 public func explanation(for current: CalEvent, factorsOf: (CalEvent) -> Set<Factor>, scores: [FactorScore]) -> String? {
     let mine = factorsOf(current)
     guard let top = scores.first(where: { $0.isStressor && mine.contains($0.factor) }) else { return nil }
     var parts: [String] = []
-    let lift = Int((top.lift * 100).rounded())
-    let what = "\(top.factor.label): \(lift >= 0 ? "+" : "")\(lift)% heart rate across \(top.samples) meetings."
-    parts.append("A pattern in \(what)")
+    if let value = top.lift {
+        let lift = Int((value * 100).rounded())
+        let count = top.measuredCount ?? top.samples
+        let unit = count == 1 ? "meeting" : "meetings"
+        parts.append("A pattern in \(top.factor.label): \(lift >= 0 ? "+" : "")\(lift)% heart rate across \(count) \(unit).")
+    } else {
+        parts.append("A pattern in \(top.factor.label).")
+    }
     if top.answeredCount > 0 { parts.append("You called \(top.confirmedCount) of \(top.answeredCount) very stressful.") }
     return parts.joined(separator: " ")
 }

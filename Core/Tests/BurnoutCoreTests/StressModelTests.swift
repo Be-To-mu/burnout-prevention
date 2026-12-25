@@ -42,3 +42,11 @@ import Foundation
     #expect(isSpike(hr: hr, baseline: b, threshold: low, calendar: testCal))
     #expect(!isSpike(hr: hr, baseline: b, threshold: low, steps: [(at(0, 10, 0), 1500)], calendar: testCal))
 }
+
+@Test func unsortedBaselineSkipsOverlappingIntervalsAndInvalidReadings() {
+    let events = [ev("a", "Planning", 10, 0, 10, 30), ev("b", "Review", 10, 20, 10, 40)]
+    let points = [0, 20, 40, 42, 46, 48].map { HRPoint(date: at(0, 10, $0), bpm: $0 > 40 ? 65 : 95) }
+    let invalid = HRPoint(date: at(0, 10, 50), bpm: .nan)
+    let baseline = learnBaseline(hr: [invalid] + points.reversed(), steps: [], busy: events, calendar: testCal)
+    #expect(baseline.mean[10] == 65)
+}
