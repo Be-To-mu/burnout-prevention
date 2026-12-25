@@ -1,0 +1,5 @@
+node_modules/
+out/
+kit/
+# Rebuilt by `npm run assets` and audio/build_voice.py
+public/

@@ -9,6 +9,7 @@
 | Decision logic and synthetic fixtures | [Swift package](Core/Package.swift), [Core tests](Core/Tests/BurnoutCoreTests) |
 | Platform integrations | [HealthKit](App/HealthStore.swift), [EventKit](App/CalendarStore.swift), [Simulator tests](AppTests) |
 | Laptop controller | [Server](laptop/server.py), [APNs](laptop/apns.py), [tests](laptop/tests) |
+| Marketing videos | [Remotion project](marketing/videos/README.md) |
 
 ## Product and platform
 
