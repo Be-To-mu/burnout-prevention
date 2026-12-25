@@ -83,6 +83,19 @@ HRV: Series 12 and Ultra 4 record HRV about every 5 minutes, which is fine enoug
 - The home screen has no buttons next to "Doula": the calendar choice and the profile both live in the Profile tab.
 - Planning a relax moment still writes to the calendar when the person confirms it; only the calendar button and wording leave the Relax tab.
 
+## Update 25 Dec: on top of Alexei's Apple Health work
+
+Alexei's `main` (d6ae272) added real Apple Health, a weekly rhythm diagram, an improved usual-heart-rate baseline and meeting analysis. Tom decided:
+
+- **Data:** use Alexei's Apple Health connection and data pull (`HealthReader`, `HealthHistory`, sample data kept separate). Workouts are added to it. All of it feeds our timeline.
+- **Stress:** the timeline (the Garmin/Firstbeat-style rules above) is the one stress calculation. It uses Alexei's improved `learnBaseline` as "usual".
+- **Gaps:** a real watch records heart rate every few minutes. A window without a reading takes the level of the readings around it when those are at most 15 minutes apart; only longer gaps are hatched as no data.
+- **HRV:** a real Apple Watch records HRV far less often than every 5 minutes, so most windows fall back to heart rate alone. Accepted; to be checked on a device.
+- **Check-ins:** "That meeting looked stressful. Was it?" comes from the timeline. A completed meeting is *sustained* when a peak falls inside it and stress lasts at least 15 minutes in a row, *repeated* when it has a stress window above 0.7 but not that, otherwise *none*. The heart-rate lift used for learning stays Alexei's. The laptop's live push demo is unchanged.
+- **Removed:** the Trends tab, the weekly rhythm diagram, the Insights stress line chart and the 30-minute stress series. The home graph replaces them all.
+- **No heart rate:** when Apple Health isn't connected, the home screen shows "Connect Apple Health" (with the sample data option). When it is connected but has no heart rate, it shows "No heart rate readings in 4 weeks" with a link to Health settings.
+- **Profile:** shows the Apple Health connection when connected (status, steps today, switch to sample data).
+
 ## Left to the builder
 
 Colours from `Theme` plus the stress gradient in the mock-up; filament count and line widths; tick spacing per zoom level; how far back to load (28 days).
