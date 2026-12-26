@@ -36,6 +36,15 @@ private func flags(_ r: [TriggerFlags], _ s: TriggerSubject) -> TriggerFlags? { 
     #expect(jan.flags == 3 && jan.meetings == 1 && !jan.isTrigger)
 }
 
+@Test func badgeNeverShowsMoreFlagsThanTheTarget() {
+    func standups(_ n: Int) -> [TriggerFlags] {
+        learnTriggers((0..<n).map { _ in occ("standup", ["jan@x.com"], peaked: true) })
+    }
+    let badges = (1...4).map { flags(standups($0), .person("jan@x.com"))?.badge }
+    #expect(badges == ["1 of 3 flags", "2 of 3 flags", "3 flags", "4 flags"])
+    #expect(flags(standups(4), .meeting("standup"))?.badge == "Trigger")
+}
+
 @Test func meetingIsNotTheTriggerWhenOneOfItsPeopleIs() {
     let r = learnTriggers([occ("standup", ["jan@x.com"], peaked: true),
                            occ("standup", ["jan@x.com"], peaked: true),

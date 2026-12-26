@@ -32,6 +32,12 @@ public struct TriggerFlags: Sendable, Equatable {
     public let peaked: Int
     public let seen: Int
     public let isTrigger: Bool
+
+    /// Short badge text. At 3 flags without being the trigger, the count stands alone: "4 of 3" makes no sense.
+    public var badge: String {
+        if isTrigger { return "Trigger" }
+        return flags < 3 ? "\(flags) of 3 flags" : "\(flags) flags"
+    }
 }
 
 /// Who or what triggers stress. Every stressful meeting flags the meeting and each person in it; every

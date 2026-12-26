@@ -198,7 +198,7 @@ struct TriggerList: View {
                             .accessibilityHidden(true)
                         Text(isPerson(t) ? AppModel.personName(t.name) : t.name).font(.headline).foregroundStyle(Theme.ink)
                         Spacer()
-                        Text(t.isTrigger ? "Trigger" : "\(t.flags) of 3 flags").font(.caption.weight(.semibold))
+                        Text(t.badge).font(.caption.weight(.semibold))
                             .foregroundStyle(t.isTrigger ? Theme.card : Theme.stressText)
                             .padding(.horizontal, 8).padding(.vertical, 3)
                             .background(t.isTrigger ? Theme.stressText : Theme.stressText.opacity(0.1), in: Capsule())
