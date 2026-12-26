@@ -43,6 +43,8 @@ export const mix = (a: string, b: string, k: number) => {
 // ---------- the script's own clock ----------
 type Word = [string, number, number];
 export type Line = {text: string; hook: boolean; words: Word[]};
+/** Straight quotes in the scripts, proper ones on screen. */
+export const curly = (s: string) => s.replace(/^'/, '‘').replace(/'/g, '’');
 export type Tm = {name: string; beat: number; reveal: number; voEnd: number; logo: number; end: number; lines: Line[]; voice: boolean};
 export const TIMING = timing as unknown as Record<string, Tm>;
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9'-]/g, '').replace(/^'|'$/g, '');
@@ -53,11 +55,12 @@ export const atFor = (tm: Tm): At => (word, nth = 0, edge = 0) => {
   if (!hits[nth]) throw new Error(`"${word}" #${nth} is not in ${tm.name}`);
   return hits[nth][1 + edge] as number;
 };
-const Ctx = createContext<Tm>(TIMING['1.1']);
-export const TmProvider = Ctx.Provider;
+export const TmCtx = createContext<{tm: Tm; by: number}>({tm: Object.values(TIMING)[0], by: 0});
+export const TmProvider: React.FC<React.PropsWithChildren<{value: Tm}>> = ({value, children}) => <TmCtx.Provider value={{tm: value, by: 0}}>{children}</TmCtx.Provider>;
+/** t, at(), R and L all count from the start of the current <Local>. */
 export const useVid = () => {
-  const tm = useContext(Ctx), f = useCurrentFrame(), {fps} = useVideoConfig();
-  return {t: f / fps, tm, at: atFor(tm), beat: tm.beat, R: tm.reveal, L: tm.logo};
+  const {tm, by} = useContext(TmCtx), f = useCurrentFrame(), {fps} = useVideoConfig(), a = atFor(tm);
+  return {t: f / fps - by, tm, at: ((w, n, e) => a(w, n, e) - by) as At, beat: tm.beat, R: tm.reveal - by, L: tm.logo - by};
 };
 
 // ---------- layout ----------
@@ -102,7 +105,7 @@ export const Say: React.FC<SayProps> = ({lines, color = C.ink, mark = C.olive, s
                 <React.Fragment key={j}>
                   <span style={{display: 'inline-block', position: 'relative', opacity: k, transform: `translateY(${(1 - k) * size * 0.42 + hop}px)`}}>
                     {m > 0 && <span style={{position: 'absolute', left: -size * 0.07, right: -size * 0.07, top: '16%', bottom: '4%', background: mark, borderRadius: size * 0.1, transform: `scaleX(${m})`, transformOrigin: 'left', zIndex: 0}} />}
-                    <span style={{position: 'relative', zIndex: 1}}>{word}</span>
+                    <span style={{position: 'relative', zIndex: 1}}>{curly(word)}</span>
                   </span>{' '}
                 </React.Fragment>
               );

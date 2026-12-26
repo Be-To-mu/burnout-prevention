@@ -1,28 +1,341 @@
 {
-  "_doc": "One entry per video. hook/vo are lists of spoken or silent lines. silent: shown as text only, timed by `at` (seconds). mood picks the music.",
-  "1.1": {"name": "the-explainer", "hook": ["your watch knows you're stressed.", "your calendar doesn't."], "vo": ["Doula links stress spikes to their meetings,", "then protects your week."], "a": "sparse", "b": "groove", "key": 5, "bpm": 100, "hold": 0.9},
-  "1.2": {"name": "then-what", "hook": ["your watch gives you a stress score.", "then what?"], "vo": ["Doula finds the meeting behind it,", "and changes next week."], "a": "sparse", "b": "groove", "key": 2, "bpm": 104, "hold": 0.8},
-  "1.3": {"name": "tetris", "silent": true, "reveal": 6.6, "logo": 9.0, "a": "blocks", "b": "groove", "key": 9, "bpm": 126},
-  "2.1": {"name": "rest-doesnt-fit", "hook": ["burnout advice says rest.", "your calendar says otherwise."], "vo": ["Doula puts recovery where it actually fits:", "in your week."], "a": "sparse", "b": "groove", "key": 7, "bpm": 98, "hold": 0.8},
-  "2.2": {"name": "too-late", "hook": ["you only notice burnout", "once it's already here"], "vo": ["Doula spots the pattern", "while you can still change it."], "a": "tension", "b": "groove", "key": 0, "bpm": 96, "hold": 0.9},
-  "2.3": {"name": "which-meetings-drain-you", "hook": ["you already know which meetings drain you"], "vo": ["You just can't escape them.", "So Doula protects the time around them."], "gaps": {"2": 0.75}, "a": "pizz", "b": "groove", "key": 4, "bpm": 108, "hold": 0.8},
-  "3.1": {"name": "which-meetings", "hook": ["it's not meetings.", "it's which meetings."], "vo": ["Doula finds what your stressful meetings share,", "and spots the next ones coming."], "a": "sparse", "b": "groove", "key": 2, "bpm": 102, "hold": 0.8},
-  "3.2": {"name": "asks-after", "hook": ["it asks after the meeting,", "never during"], "vo": ["One tap: how stressed did you feel?", "Your answer plus your heart rate."], "gaps": {"2": 0.7, "3": 0.65}, "a": "sparse", "b": "groove", "key": 5, "bpm": 100, "hold": 0.9},
-  "3.3": {"name": "what-calms-you", "hook": ["your coworker's walk", "might not calm you down"], "vo": ["Doula measures what calms you, walk or movie,", "and books it."], "a": "pizz", "b": "groove", "key": 7, "bpm": 102, "hold": 0.9},
-  "3.5": {"name": "cant-move-it", "hook": ["can't move it?", "protect the time around it"], "vo": ["Fifteen minutes of prep before.", "Twenty minutes of recovery after."], "gaps": {"3": 0.45}, "a": "pizz", "b": "groove", "key": 9, "bpm": 100, "hold": 0.9},
-  "3.6": {"name": "your-data-stays", "hook": ["your heart rate is none of your boss's business"], "vo": ["Your health data stays on your phone."], "gaps": {"1": 0.5}, "a": "pizz", "b": "groove", "key": 0, "bpm": 106, "hold": 1.2},
-  "4.1": {"name": "me-at-4pm", "silent": true, "reveal": 5.6, "logo": 8.0, "a": "lazy", "b": "groove", "key": 5, "bpm": 86},
-  "4.2": {"name": "lunch", "silent": true, "reveal": 4.4, "logo": 7.8, "a": "pizz", "b": "groove", "key": 2, "bpm": 108},
-  "4.3": {"name": "sunday-scaries", "hook": ["the sunday scaries", "are just your calendar talking"], "vo": ["What if it told you", "which day is the problem?"], "gaps": {"2": 0.5}, "a": "musicbox", "b": "groove", "key": 9, "bpm": 92, "hold": 1.3},
-  "5.1": {"name": "early-access-2-months", "hook": ["looking for people with way too many meetings"], "vo": ["Doula's in early access.", "Early members get two months free."], "a": "sparse", "b": "groove", "key": 7, "bpm": 104, "hold": 1.0},
-  "5.1b": {"name": "early-access-3-months", "hook": ["looking for people with way too many meetings"], "vo": ["Doula's in early access.", "Early members get three months free."], "a": "sparse", "b": "groove", "key": 7, "bpm": 104, "hold": 1.0},
-  "6.1": {"name": "working-christmas", "hook": ["working christmas", "while everyone posts family photos"], "vo": ["You can't move the shift.", "Doula protects the time after it."], "gaps": {"2": 0.5}, "a": "sleigh", "b": "tender", "key": 5, "bpm": 92, "hold": 1.2},
-  "6.2": {"name": "year-end-review", "hook": ["someone wrote they can't even open their appraisal"], "vo": ["Review week?", "Doula adds prep before", "and recovery after."], "gaps": {"1": 0.55, "2": 0.3, "3": 0.12}, "a": "pizz", "b": "groove", "key": 4, "bpm": 100, "hold": 1.0},
-  "6.3": {"name": "can-we-chat", "silent": true, "reveal": 5.8, "logo": 8.9, "a": "heartbeat", "b": "groove", "key": 0, "bpm": 84},
-  "6.4": {"name": "on-all-day", "hook": ["being good at your job", "isn't the hard part"], "vo": ["It's being 'on' all day.", "Doula adds recovery after back-to-backs."], "gaps": {"3": 0.45}, "a": "sparse", "b": "tender", "key": 2, "bpm": 96, "hold": 1.0},
-  "6.5": {"name": "no-time-to-eat", "hook": ["'no time to eat,", "no time to pee'"], "vo": ["Doula finds the free gaps", "and books you a break."], "gaps": {"2": 0.5}, "a": "rush", "b": "groove", "key": 9, "bpm": 126, "hold": 1.0},
-  "6.6": {"name": "ai-manager", "silent": true, "reveal": 5.8, "logo": 8.8, "a": "muzak", "b": "tender", "key": 5, "bpm": 104},
-  "6.7": {"name": "the-commute", "silent": true, "reveal": 4.0, "logo": 9.4, "a": "tender", "b": "tender", "key": 2, "bpm": 80},
-  "6.8": {"name": "cant-afford-to-stop", "silentHook": 3.3, "hook": [], "vo": ["Doula is for people who have to stay."], "a": "drone", "b": "tender", "key": 0, "bpm": 76, "hold": 1.6},
-  "7.1": {"name": "on-paper-promoted", "silentHook": 5.4, "hook": [], "vo": ["Burnout doesn't check your CV."], "a": "triumph", "b": "tender", "key": 7, "bpm": 100, "hold": 1.8}
+ "_doc": "One entry per video, in posting order. hook = on screen from the first frame, vo = one entry per spoken sentence. ' / ' starts a new caption without a pause. [shown|spoken] when the two differ. gaps = extra silence (seconds) before an entry, counted across hook + vo. a = music under the hook, b = music after it.",
+ "01": {
+  "name": "working-christmas",
+  "from": [
+   "6.1"
+  ],
+  "hook": [
+   "working christmas",
+   "while everyone posts family photos"
+  ],
+  "vo": [
+   "Someone wrote about working the whole holiday weekend, / for zero extra pay.",
+   "You can't move the shift. / So Doula protects what comes after it.",
+   "Twenty minutes to recover, / before anything else gets in.",
+   "Then it finds your next free gap, / for whatever actually calms you down.",
+   "One tap, / and that time is yours."
+  ],
+  "gaps": {
+   "3": 0.5,
+   "4": 0.55,
+   "5": 0.5,
+   "6": 0.45
+  },
+  "a": "sleigh",
+  "b": "tender",
+  "key": 5,
+  "bpm": 92,
+  "hold": 1.1
+ },
+ "02": {
+  "name": "review-week",
+  "from": [
+   "6.2",
+   "6.3"
+  ],
+  "hook": [
+   "someone wrote they can't even open their appraisal"
+  ],
+  "vo": [
+   "Then there's / 'can we chat tomorrow?' / No context. No agenda.",
+   "Doula can't cancel review week.",
+   "But the evening before, you get a heads-up.",
+   "Fifteen minutes to prepare before it. / Twenty minutes to recover after it.",
+   "So you don't walk out / and straight into your next call."
+  ],
+  "gaps": {
+   "1": 0.55,
+   "2": 0.7,
+   "3": 0.4,
+   "4": 0.55,
+   "5": 0.5
+  },
+  "a": "heartbeat",
+  "b": "groove",
+  "key": 4,
+  "bpm": 114,
+  "hold": 1.0
+ },
+ "03": {
+  "name": "meet-doula",
+  "from": [
+   "1.1",
+   "1.2",
+   "2.2"
+  ],
+  "hook": [
+   "your watch knows you're stressed.",
+   "your calendar doesn't."
+  ],
+  "vo": [
+   "Doula connects the two.",
+   "It reads your heart rate and sleep from Apple Health, / and puts your meetings right behind them.",
+   "This peak? / Tuesday, half past two. / The client call.",
+   "After the meeting, it asks you one thing: / how stressed did you feel?",
+   "Give it a few weeks, / and you see what keeps coming back.",
+   "Then it spots the next one, / and offers you a better time.",
+   "You tap once. / It moves.",
+   "People usually notice burnout / once it's already here.",
+   "This is the pattern, / while you can still change it."
+  ],
+  "gaps": {
+   "3": 0.3,
+   "4": 0.45,
+   "5": 0.6,
+   "6": 0.55,
+   "7": 0.45,
+   "8": 0.5,
+   "9": 0.7,
+   "10": 0.3
+  },
+  "a": "sparse",
+  "b": "groove",
+  "key": 5,
+  "bpm": 100,
+  "hold": 1.0
+ },
+ "04": {
+  "name": "which-meetings",
+  "from": [
+   "3.1",
+   "3.2"
+  ],
+  "hook": [
+   "it's not meetings.",
+   "it's which meetings."
+  ],
+  "vo": [
+   "This is one day in Doula. / Up is stress. Down is recovery.",
+   "Tap a peak, / and you see the meeting behind it.",
+   "It never interrupts you during. / It asks right after.",
+   "Your answer, plus your heart rate. / So a fast walk to the coffee machine / doesn't count as a crisis.",
+   "Three flags, / and Doula calls it a trigger.",
+   "Then it shows you / the next ones coming up."
+  ],
+  "gaps": {
+   "3": 0.45,
+   "4": 0.6,
+   "5": 0.55,
+   "6": 0.5,
+   "7": 0.45
+  },
+  "a": "sparse",
+  "b": "groove",
+  "key": 2,
+  "bpm": 102,
+  "hold": 1.1
+ },
+ "05": {
+  "name": "cant-move-it",
+  "from": [
+   "2.3",
+   "3.5"
+  ],
+  "hook": [
+   "you already know which meetings drain you"
+  ],
+  "vo": [
+   "You just can't escape them.",
+   "If the meeting is yours, / Doula finds a free slot next week.",
+   "If someone else runs it, / it writes the email for you.",
+   "Can't move it at all? / Fifteen minutes to prepare before. / Twenty minutes to recover after.",
+   "Or keep it, / and get a reminder the evening before.",
+   "Nothing in your calendar changes / until you tap."
+  ],
+  "gaps": {
+   "2": 0.45,
+   "3": 0.75,
+   "4": 0.8,
+   "5": 0.6,
+   "6": 0.6
+  },
+  "a": "pizz",
+  "b": "groove",
+  "key": 4,
+  "bpm": 106,
+  "hold": 1.0
+ },
+ "06": {
+  "name": "what-calms-you",
+  "from": [
+   "2.1",
+   "3.3",
+   "4.2",
+   "6.5"
+  ],
+  "hook": [
+   "burnout advice says rest.",
+   "your calendar says otherwise."
+  ],
+  "vo": [
+   "And your coworker's walk / might not even calm you down.",
+   "So you tell Doula what you like.",
+   "It compares your heart rate / before, during and after.",
+   "After at least three tries, / it shows what works for you.",
+   "For one person, that's a walk. / For another, it's a movie.",
+   "Then it finds a gap that really exists in your week, / and books it."
+  ],
+  "gaps": {
+   "3": 0.35,
+   "4": 0.7,
+   "5": 0.6,
+   "6": 0.5,
+   "7": 0.5
+  },
+  "a": "rush",
+  "b": "groove",
+  "key": 7,
+  "bpm": 112,
+  "hold": 1.0
+ },
+ "07": {
+  "name": "your-data-stays",
+  "from": [
+   "3.6"
+  ],
+  "hook": [
+   "your heart rate is none of your boss's business"
+  ],
+  "vo": [
+   "Doula only reads from Apple Health.",
+   "You choose what it sees, / and you can switch it off any time.",
+   "Your health data stays on your phone. / No account.",
+   "Your calendar never changes / without your tap.",
+   "And the code is open, / so you can check."
+  ],
+  "gaps": {
+   "2": 0.4,
+   "3": 0.55,
+   "4": 0.5,
+   "5": 0.5
+  },
+  "a": "pizz",
+  "b": "groove",
+  "key": 0,
+  "bpm": 104,
+  "hold": 1.2
+ },
+ "08": {
+  "name": "sunday-scaries",
+  "from": [
+   "4.3",
+   "1.3",
+   "4.1"
+  ],
+  "hook": [
+   "the sunday scaries",
+   "are just your calendar talking"
+  ],
+  "vo": [
+   "Next week already looks like tetris.",
+   "You know the [4pm|four p m] stare, / after six back-to-backs.",
+   "What if it told you / which day is the problem?",
+   "Pinch out, / and see the whole week.",
+   "There it is. / Thursday.",
+   "So you move one meeting, / before Monday even starts."
+  ],
+  "gaps": {
+   "3": 0.6,
+   "4": 0.6,
+   "5": 0.5,
+   "6": 0.7,
+   "7": 0.6
+  },
+  "a": "musicbox",
+  "b": "groove",
+  "key": 9,
+  "bpm": 112,
+  "hold": 1.0
+ },
+ "09": {
+  "name": "what-people-wrote",
+  "from": [
+   "6.4",
+   "6.5",
+   "6.6",
+   "6.7"
+  ],
+  "hook": [
+   "we read [1,450|fourteen hundred and fifty] burnout stories.",
+   "this is what drained people."
+  ],
+  "vo": [
+   "'No time to eat, / no time to pee.' / A doctor wrote that.",
+   "Being good at the job wasn't the hard part. / Being 'on' all day was.",
+   "A manager who used AI / to tell people to work harder.",
+   "[75|Seventy-five] minutes each way. / For five years.",
+   "Doula can't fix your commute. / Or your manager.",
+   "It can show you what drains you, / and protect the time around it.",
+   "Which one is yours?"
+  ],
+  "gaps": {
+   "3": 0.6,
+   "4": 0.65,
+   "5": 0.65,
+   "6": 0.75,
+   "7": 0.45,
+   "8": 0.7
+  },
+  "a": "tender",
+  "b": "tender",
+  "key": 2,
+  "bpm": 84,
+  "hold": 1.4
+ },
+ "10": {
+  "name": "on-paper",
+  "from": [
+   "7.1",
+   "6.8"
+  ],
+  "hook": [
+   "[32.|Thirty-two.] got promoted.",
+   "now earns less per hour, with [20x|twenty times] the stress."
+  ],
+  "vo": [
+   "Burnout doesn't check your CV.",
+   "'I can't afford to stop working. / But I probably should.'",
+   "People kept writing that. / So we didn't build an app that tells you to quit.",
+   "Doula is for people who have to stay.",
+   "It links stress to your calendar, / and protects the time / around the meetings you can't escape."
+  ],
+  "gaps": {
+   "1": 0.45,
+   "3": 0.85,
+   "4": 0.55,
+   "5": 0.6,
+   "6": 0.4
+  },
+  "a": "triumph",
+  "b": "tender",
+  "key": 7,
+  "bpm": 100,
+  "hold": 1.3
+ },
+ "11": {
+  "name": "early-access",
+  "from": [
+   "5.1",
+   "1.3"
+  ],
+  "hook": [
+   "looking for people with way too many meetings"
+  ],
+  "vo": [
+   "Managers. Consultants. Founders. / Anyone who forgot lunch.",
+   "Doula is an iPhone app.",
+   "It reads your heart rate from Apple Health, / finds the meetings behind your stress, / and protects the time around them.",
+   "It's in early access. / Early members get three months free."
+  ],
+  "gaps": {
+   "2": 0.5,
+   "4": 0.6
+  },
+  "a": "sparse",
+  "b": "groove",
+  "key": 7,
+  "bpm": 104,
+  "hold": 1.1
+ }
 }

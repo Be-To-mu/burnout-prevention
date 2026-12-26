@@ -6,6 +6,7 @@ import {C, Fill, TIMING, Tm, TmProvider, atFor, clamp} from './lib';
 import {EndCard} from './brand';
 import {Cue, Def} from './def';
 import {VIDEOS} from './videos';
+import {Preview} from './preview';
 
 const FPS = 60;
 const Sound: React.FC<{id: string; tm: Tm; cues: Cue[]}> = ({id, tm, cues}) => {
@@ -40,6 +41,6 @@ const make = (id: string, {Scene, bg = C.platinum, sfx, from}: Def) => {
       <Sound id={id} tm={tm} cues={cues} />
     </TmProvider>
   );
-  return <Composition key={id} id={`v${id.replace('.', '-')}`} component={Film} width={1080} height={1920} fps={FPS} durationInFrames={Math.round(tm.end * FPS)} />;
+  return <Composition key={id} id={`v${id}`} component={Film} width={1080} height={1920} fps={FPS} durationInFrames={Math.round(tm.end * FPS)} />;
 };
-export const Root: React.FC = () => <>{Object.entries(VIDEOS).map(([id, d]) => make(id, d))}</>;
+export const Root: React.FC = () => <>{Object.entries(VIDEOS).map(([id, d]) => make(id, d))}<Preview /></>;

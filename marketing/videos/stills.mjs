@@ -12,7 +12,7 @@ const jobs = [];
 for (const s of specs) { const [id, ts] = s.split('@'); for (const t of ts.split(',')) jobs.push([id, +t]); }
 const comps = {};
 const browsers = await Promise.all([0, 1, 2, 3].map(() => openBrowser('chrome', {browserExecutable})));
-for (const id of new Set(jobs.map((j) => j[0]))) comps[id] = await selectComposition({serveUrl, id: 'v' + id.replace('.', '-'), puppeteerInstance: browsers[0], browserExecutable});
+for (const id of new Set(jobs.map((j) => j[0]))) comps[id] = await selectComposition({serveUrl, id: 'v' + id, puppeteerInstance: browsers[0], browserExecutable});
 const files = jobs.map((_, i) => path.join(dir, String(i).padStart(3, '0') + '.png'));
 let next = 0;
 await Promise.all(browsers.map(async (b) => { while (next < jobs.length) { const i = next++, [id, t] = jobs[i], c = comps[id]; await renderStill({composition: c, serveUrl, output: files[i], frame: Math.min(c.durationInFrames - 1, Math.round(t * c.fps)), puppeteerInstance: b, browserExecutable, scale: Number(process.env.SCALE ?? 0.35), logLevel: 'error'}); } }));

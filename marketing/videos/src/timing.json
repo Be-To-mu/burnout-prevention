@@ -1,14 +1,761 @@
 {
- "1.1": {
-  "name": "the-explainer",
-  "beat": 0.54829,
-  "reveal": 3.29,
-  "voEnd": 6.789,
-  "logo": 7.676,
-  "end": 9.876,
+ "01": {
+  "name": "working-christmas",
+  "beat": 0.58033,
+  "reveal": 3.482,
+  "voEnd": 21.734,
+  "logo": 23.213,
+  "end": 25.413,
+  "lines": [
+   {
+    "text": "working christmas",
+    "entry": 0,
+    "hook": true,
+    "words": [
+     [
+      "working",
+      0.23,
+      0.61
+     ],
+     [
+      "christmas",
+      0.61,
+      1.17
+     ]
+    ]
+   },
+   {
+    "text": "while everyone posts family photos",
+    "entry": 1,
+    "hook": true,
+    "words": [
+     [
+      "while",
+      1.422,
+      1.532
+     ],
+     [
+      "everyone",
+      1.532,
+      1.942
+     ],
+     [
+      "posts",
+      1.942,
+      2.272
+     ],
+     [
+      "family",
+      2.272,
+      2.572
+     ],
+     [
+      "photos",
+      2.572,
+      3.172
+     ]
+    ]
+   },
+   {
+    "text": "Someone wrote about working the whole holiday weekend,",
+    "entry": 2,
+    "hook": false,
+    "words": [
+     [
+      "Someone",
+      3.612,
+      3.982
+     ],
+     [
+      "wrote",
+      3.982,
+      4.212
+     ],
+     [
+      "about",
+      4.212,
+      4.412
+     ],
+     [
+      "working",
+      4.412,
+      4.772
+     ],
+     [
+      "the",
+      4.772,
+      4.832
+     ],
+     [
+      "whole",
+      4.832,
+      5.152
+     ],
+     [
+      "holiday",
+      5.152,
+      5.652
+     ],
+     [
+      "weekend,",
+      5.652,
+      6.242
+     ]
+    ]
+   },
+   {
+    "text": "for zero extra pay.",
+    "entry": 2,
+    "hook": false,
+    "words": [
+     [
+      "for",
+      6.522,
+      6.662
+     ],
+     [
+      "zero",
+      6.662,
+      7.122
+     ],
+     [
+      "extra",
+      7.122,
+      7.512
+     ],
+     [
+      "pay.",
+      7.512,
+      7.892
+     ]
+    ]
+   },
+   {
+    "text": "You can't move the shift.",
+    "entry": 3,
+    "hook": false,
+    "words": [
+     [
+      "You",
+      8.43,
+      8.53
+     ],
+     [
+      "can't",
+      8.53,
+      8.82
+     ],
+     [
+      "move",
+      8.82,
+      9.04
+     ],
+     [
+      "the",
+      9.04,
+      9.12
+     ],
+     [
+      "shift.",
+      9.12,
+      9.63
+     ]
+    ]
+   },
+   {
+    "text": "So Doula protects what comes after it.",
+    "entry": 3,
+    "hook": false,
+    "words": [
+     [
+      "So",
+      9.87,
+      10.059
+     ],
+     [
+      "Doula",
+      10.059,
+      10.39
+     ],
+     [
+      "protects",
+      10.39,
+      10.87
+     ],
+     [
+      "what",
+      10.87,
+      11.01
+     ],
+     [
+      "comes",
+      11.01,
+      11.29
+     ],
+     [
+      "after",
+      11.29,
+      11.63
+     ],
+     [
+      "it.",
+      11.63,
+      11.73
+     ]
+    ]
+   },
+   {
+    "text": "Twenty minutes to recover,",
+    "entry": 4,
+    "hook": false,
+    "words": [
+     [
+      "Twenty",
+      12.339,
+      12.639
+     ],
+     [
+      "minutes",
+      12.639,
+      12.959
+     ],
+     [
+      "to",
+      12.959,
+      13.049
+     ],
+     [
+      "recover,",
+      13.049,
+      13.609
+     ]
+    ]
+   },
+   {
+    "text": "before anything else gets in.",
+    "entry": 4,
+    "hook": false,
+    "words": [
+     [
+      "before",
+      13.829,
+      14.119
+     ],
+     [
+      "anything",
+      14.119,
+      14.459
+     ],
+     [
+      "else",
+      14.459,
+      14.659
+     ],
+     [
+      "gets",
+      14.659,
+      14.919
+     ],
+     [
+      "in.",
+      14.919,
+      15.169
+     ]
+    ]
+   },
+   {
+    "text": "Then it finds your next free gap,",
+    "entry": 5,
+    "hook": false,
+    "words": [
+     [
+      "Then",
+      15.718,
+      15.828
+     ],
+     [
+      "it",
+      15.828,
+      15.908
+     ],
+     [
+      "finds",
+      15.908,
+      16.268
+     ],
+     [
+      "your",
+      16.268,
+      16.358
+     ],
+     [
+      "next",
+      16.358,
+      16.668
+     ],
+     [
+      "free",
+      16.668,
+      16.868
+     ],
+     [
+      "gap,",
+      16.868,
+      17.258
+     ]
+    ]
+   },
+   {
+    "text": "for whatever actually calms you down.",
+    "entry": 5,
+    "hook": false,
+    "words": [
+     [
+      "for",
+      17.528,
+      17.628
+     ],
+     [
+      "whatever",
+      17.628,
+      18.048
+     ],
+     [
+      "actually",
+      18.048,
+      18.498
+     ],
+     [
+      "calms",
+      18.498,
+      18.908
+     ],
+     [
+      "you",
+      18.908,
+      18.978
+     ],
+     [
+      "down.",
+      18.978,
+      19.368
+     ]
+    ]
+   },
+   {
+    "text": "One tap,",
+    "entry": 6,
+    "hook": false,
+    "words": [
+     [
+      "One",
+      19.878,
+      20.098
+     ],
+     [
+      "tap,",
+      20.098,
+      20.428
+     ]
+    ]
+   },
+   {
+    "text": "and that time is yours.",
+    "entry": 6,
+    "hook": false,
+    "words": [
+     [
+      "and",
+      20.428,
+      20.598
+     ],
+     [
+      "that",
+      20.598,
+      20.768
+     ],
+     [
+      "time",
+      20.768,
+      21.048
+     ],
+     [
+      "is",
+      21.048,
+      21.188
+     ],
+     [
+      "yours.",
+      21.188,
+      21.698
+     ]
+    ]
+   }
+  ],
+  "voice": true
+ },
+ "02": {
+  "name": "review-week",
+  "beat": 0.52341,
+  "reveal": 3.14,
+  "voEnd": 19.105,
+  "logo": 20.413,
+  "end": 22.613,
+  "lines": [
+   {
+    "text": "someone wrote they can't even open their appraisal",
+    "entry": 0,
+    "hook": true,
+    "words": [
+     [
+      "someone",
+      0.23,
+      0.61
+     ],
+     [
+      "wrote",
+      0.61,
+      1.0
+     ],
+     [
+      "they",
+      1.0,
+      1.11
+     ],
+     [
+      "can't",
+      1.11,
+      1.44
+     ],
+     [
+      "even",
+      1.44,
+      1.67
+     ],
+     [
+      "open",
+      1.67,
+      1.97
+     ],
+     [
+      "their",
+      1.97,
+      2.11
+     ],
+     [
+      "appraisal",
+      2.11,
+      2.67
+     ]
+    ]
+   },
+   {
+    "text": "Then there's",
+    "entry": 1,
+    "hook": false,
+    "words": [
+     [
+      "Then",
+      3.26,
+      3.37
+     ],
+     [
+      "there's",
+      3.37,
+      3.55
+     ]
+    ]
+   },
+   {
+    "text": "'can we chat tomorrow?'",
+    "entry": 1,
+    "hook": false,
+    "words": [
+     [
+      "'can",
+      3.55,
+      3.67
+     ],
+     [
+      "we",
+      3.67,
+      3.77
+     ],
+     [
+      "chat",
+      3.77,
+      4.07
+     ],
+     [
+      "tomorrow?'",
+      4.07,
+      4.62
+     ]
+    ]
+   },
+   {
+    "text": "No context. No agenda.",
+    "entry": 1,
+    "hook": false,
+    "words": [
+     [
+      "No",
+      4.79,
+      4.93
+     ],
+     [
+      "context.",
+      4.93,
+      5.65
+     ],
+     [
+      "No",
+      5.83,
+      6.05
+     ],
+     [
+      "agenda.",
+      6.05,
+      6.55
+     ]
+    ]
+   },
+   {
+    "text": "Doula can't cancel review week.",
+    "entry": 2,
+    "hook": false,
+    "words": [
+     [
+      "Doula",
+      7.324,
+      7.584
+     ],
+     [
+      "can't",
+      7.584,
+      7.914
+     ],
+     [
+      "cancel",
+      7.914,
+      8.364
+     ],
+     [
+      "review",
+      8.364,
+      8.694
+     ],
+     [
+      "week.",
+      8.694,
+      9.014
+     ]
+    ]
+   },
+   {
+    "text": "But the evening before, you get a heads-up.",
+    "entry": 3,
+    "hook": false,
+    "words": [
+     [
+      "But",
+      9.465,
+      9.575
+     ],
+     [
+      "the",
+      9.575,
+      9.705
+     ],
+     [
+      "evening",
+      9.705,
+      10.025
+     ],
+     [
+      "before,",
+      10.025,
+      10.515
+     ],
+     [
+      "you",
+      10.665,
+      10.765
+     ],
+     [
+      "get",
+      10.765,
+      10.895
+     ],
+     [
+      "a",
+      10.895,
+      10.925
+     ],
+     [
+      "heads-up.",
+      10.925,
+      11.485
+     ]
+    ]
+   },
+   {
+    "text": "Fifteen minutes to prepare before it.",
+    "entry": 4,
+    "hook": false,
+    "words": [
+     [
+      "Fifteen",
+      12.118,
+      12.548
+     ],
+     [
+      "minutes",
+      12.548,
+      12.898
+     ],
+     [
+      "to",
+      12.898,
+      12.988
+     ],
+     [
+      "prepare",
+      12.988,
+      13.368
+     ],
+     [
+      "before",
+      13.368,
+      13.778
+     ],
+     [
+      "it.",
+      13.778,
+      13.998
+     ]
+    ]
+   },
+   {
+    "text": "Twenty minutes to recover after it.",
+    "entry": 4,
+    "hook": false,
+    "words": [
+     [
+      "Twenty",
+      14.318,
+      14.658
+     ],
+     [
+      "minutes",
+      14.658,
+      14.978
+     ],
+     [
+      "to",
+      14.978,
+      15.058
+     ],
+     [
+      "recover",
+      15.058,
+      15.518
+     ],
+     [
+      "after",
+      15.518,
+      15.878
+     ],
+     [
+      "it.",
+      15.878,
+      16.068
+     ]
+    ]
+   },
+   {
+    "text": "So you don't walk out",
+    "entry": 5,
+    "hook": false,
+    "words": [
+     [
+      "So",
+      16.624,
+      16.754
+     ],
+     [
+      "you",
+      16.754,
+      16.874
+     ],
+     [
+      "don't",
+      16.874,
+      17.074
+     ],
+     [
+      "walk",
+      17.074,
+      17.294
+     ],
+     [
+      "out",
+      17.294,
+      17.644
+     ]
+    ]
+   },
+   {
+    "text": "and straight into your next call.",
+    "entry": 5,
+    "hook": false,
+    "words": [
+     [
+      "and",
+      17.644,
+      17.784
+     ],
+     [
+      "straight",
+      17.784,
+      18.154
+     ],
+     [
+      "into",
+      18.154,
+      18.324
+     ],
+     [
+      "your",
+      18.324,
+      18.414
+     ],
+     [
+      "next",
+      18.414,
+      18.694
+     ],
+     [
+      "call.",
+      18.694,
+      19.054
+     ]
+    ]
+   }
+  ],
+  "voice": true
+ },
+ "03": {
+  "name": "meet-doula",
+  "beat": 0.55496,
+  "reveal": 3.33,
+  "voEnd": 31.921,
+  "logo": 33.297,
+  "end": 35.498,
   "lines": [
    {
     "text": "your watch knows you're stressed.",
+    "entry": 0,
     "hook": true,
     "words": [
      [
@@ -40,495 +787,1097 @@
    },
    {
     "text": "your calendar doesn't.",
+    "entry": 1,
     "hook": true,
     "words": [
      [
       "your",
-      1.834,
-      1.984
+      1.874,
+      2.024
      ],
      [
       "calendar",
-      1.984,
-      2.524
+      2.024,
+      2.564
      ],
      [
       "doesn't.",
-      2.524,
-      2.984
+      2.564,
+      3.024
      ]
     ]
    },
    {
-    "text": "Doula links stress spikes to their meetings,",
+    "text": "Doula connects the two.",
+    "entry": 2,
     "hook": false,
     "words": [
      [
       "Doula",
-      3.41,
-      3.68
+      3.47,
+      3.77
      ],
      [
-      "links",
-      3.68,
-      3.94
-     ],
-     [
-      "stress",
-      3.94,
-      4.24
-     ],
-     [
-      "spikes",
-      4.24,
-      4.61
-     ],
-     [
-      "to",
-      4.61,
-      4.71
-     ],
-     [
-      "their",
-      4.71,
-      4.83
-     ],
-     [
-      "meetings,",
-      4.83,
-      5.33
-     ]
-    ]
-   },
-   {
-    "text": "then protects your week.",
-    "hook": false,
-    "words": [
-     [
-      "then",
-      5.554,
-      5.824
-     ],
-     [
-      "protects",
-      5.824,
-      6.284
-     ],
-     [
-      "your",
-      6.284,
-      6.384
-     ],
-     [
-      "week.",
-      6.384,
-      6.734
-     ]
-    ]
-   }
-  ],
-  "voice": true
- },
- "1.2": {
-  "name": "then-what",
-  "beat": 0.50353,
-  "reveal": 3.021,
-  "voEnd": 6.386,
-  "logo": 7.553,
-  "end": 9.753,
-  "lines": [
-   {
-    "text": "your watch gives you a stress score.",
-    "hook": true,
-    "words": [
-     [
-      "your",
-      0.22,
-      0.39
-     ],
-     [
-      "watch",
-      0.39,
-      0.79
-     ],
-     [
-      "gives",
-      0.79,
-      0.99
-     ],
-     [
-      "you",
-      0.99,
-      1.07
-     ],
-     [
-      "a",
-      1.07,
-      1.11
-     ],
-     [
-      "stress",
-      1.11,
-      1.42
-     ],
-     [
-      "score.",
-      1.42,
-      1.85
-     ]
-    ]
-   },
-   {
-    "text": "then what?",
-    "hook": true,
-    "words": [
-     [
-      "then",
-      2.074,
-      2.334
-     ],
-     [
-      "what?",
-      2.334,
-      2.704
-     ]
-    ]
-   },
-   {
-    "text": "Doula finds the meeting behind it,",
-    "hook": false,
-    "words": [
-     [
-      "Doula",
-      3.141,
-      3.411
-     ],
-     [
-      "finds",
-      3.411,
-      3.831
+      "connects",
+      3.77,
+      4.23
      ],
      [
       "the",
-      3.831,
-      3.911
+      4.23,
+      4.32
      ],
      [
-      "meeting",
-      3.911,
-      4.281
-     ],
-     [
-      "behind",
-      4.281,
-      4.681
-     ],
-     [
-      "it,",
-      4.681,
-      4.881
+      "two.",
+      4.32,
+      4.7
      ]
     ]
    },
    {
-    "text": "and changes next week.",
+    "text": "It reads your heart rate and sleep from Apple Health,",
+    "entry": 3,
+    "hook": false,
+    "words": [
+     [
+      "It",
+      5.065,
+      5.195
+     ],
+     [
+      "reads",
+      5.195,
+      5.475
+     ],
+     [
+      "your",
+      5.475,
+      5.565
+     ],
+     [
+      "heart",
+      5.565,
+      5.905
+     ],
+     [
+      "rate",
+      5.905,
+      6.275
+     ],
+     [
+      "and",
+      6.275,
+      6.425
+     ],
+     [
+      "sleep",
+      6.425,
+      6.805
+     ],
+     [
+      "from",
+      6.805,
+      6.985
+     ],
+     [
+      "Apple",
+      6.985,
+      7.305
+     ],
+     [
+      "Health,",
+      7.305,
+      7.705
+     ]
+    ]
+   },
+   {
+    "text": "and puts your meetings right behind them.",
+    "entry": 3,
     "hook": false,
     "words": [
      [
       "and",
-      5.083,
-      5.223
-     ],
-     [
-      "changes",
-      5.223,
-      5.723
-     ],
-     [
-      "next",
-      5.723,
-      6.013
-     ],
-     [
-      "week.",
-      6.013,
-      6.333
-     ]
-    ]
-   }
-  ],
-  "voice": true
- },
- "1.3": {
-  "name": "tetris",
-  "beat": 0.47143,
-  "reveal": 6.6,
-  "voEnd": 0,
-  "logo": 8.957,
-  "end": 11.157,
-  "lines": [],
-  "voice": false
- },
- "2.1": {
-  "name": "rest-doesnt-fit",
-  "beat": 0.60144,
-  "reveal": 3.609,
-  "voEnd": 7.003,
-  "logo": 7.819,
-  "end": 10.019,
-  "lines": [
-   {
-    "text": "burnout advice says rest.",
-    "hook": true,
-    "words": [
-     [
-      "burnout",
-      0.22,
-      0.55
-     ],
-     [
-      "advice",
-      0.55,
-      0.94
-     ],
-     [
-      "says",
-      0.94,
-      1.16
-     ],
-     [
-      "rest.",
-      1.16,
-      1.56
-     ]
-    ]
-   },
-   {
-    "text": "your calendar says otherwise.",
-    "hook": true,
-    "words": [
-     [
-      "your",
-      1.78,
-      1.92
-     ],
-     [
-      "calendar",
-      1.92,
-      2.46
-     ],
-     [
-      "says",
-      2.46,
-      2.71
-     ],
-     [
-      "otherwise.",
-      2.71,
-      3.3
-     ]
-    ]
-   },
-   {
-    "text": "Doula puts recovery where it actually fits:",
-    "hook": false,
-    "words": [
-     [
-      "Doula",
-      3.729,
-      4.009
+      8.025,
+      8.165
      ],
      [
       "puts",
-      4.009,
-      4.259
-     ],
-     [
-      "recovery",
-      4.259,
-      4.849
-     ],
-     [
-      "where",
-      4.849,
-      5.049
-     ],
-     [
-      "it",
-      5.049,
-      5.109
-     ],
-     [
-      "actually",
-      5.109,
-      5.559
-     ],
-     [
-      "fits:",
-      5.559,
-      6.009
-     ]
-    ]
-   },
-   {
-    "text": "in your week.",
-    "hook": false,
-    "words": [
-     [
-      "in",
-      6.225,
-      6.345
+      8.165,
+      8.385
      ],
      [
       "your",
-      6.345,
-      6.565
+      8.385,
+      8.475
      ],
      [
-      "week.",
-      6.565,
-      6.955
-     ]
-    ]
-   }
-  ],
-  "voice": true
- },
- "2.2": {
-  "name": "too-late",
-  "beat": 0.77358,
-  "reveal": 3.094,
-  "voEnd": 5.96,
-  "logo": 6.962,
-  "end": 9.162,
-  "lines": [
-   {
-    "text": "you only notice burnout",
-    "hook": true,
-    "words": [
-     [
-      "you",
-      0.23,
-      0.38
+      "meetings",
+      8.475,
+      8.955
      ],
      [
-      "only",
-      0.38,
-      0.67
+      "right",
+      8.955,
+      9.255
      ],
      [
-      "notice",
-      0.67,
-      1.0
+      "behind",
+      9.255,
+      9.675
      ],
      [
-      "burnout",
-      1.0,
-      1.49
+      "them.",
+      9.675,
+      9.875
      ]
     ]
    },
    {
-    "text": "once it's already here",
-    "hook": true,
-    "words": [
-     [
-      "once",
-      1.709,
-      2.009
-     ],
-     [
-      "it's",
-      2.009,
-      2.149
-     ],
-     [
-      "already",
-      2.149,
-      2.429
-     ],
-     [
-      "here",
-      2.429,
-      2.789
-     ]
-    ]
-   },
-   {
-    "text": "Doula spots the pattern",
+    "text": "This peak?",
+    "entry": 4,
     "hook": false,
     "words": [
      [
-      "Doula",
-      3.214,
-      3.484
+      "This",
+      10.388,
+      10.578
      ],
      [
-      "spots",
-      3.484,
-      3.854
+      "peak?",
+      10.578,
+      10.998
+     ]
+    ]
+   },
+   {
+    "text": "Tuesday, half past two.",
+    "entry": 4,
+    "hook": false,
+    "words": [
+     [
+      "Tuesday,",
+      10.998,
+      11.388
+     ],
+     [
+      "half",
+      11.388,
+      11.628
+     ],
+     [
+      "past",
+      11.628,
+      11.968
+     ],
+     [
+      "two.",
+      11.968,
+      12.288
+     ]
+    ]
+   },
+   {
+    "text": "The client call.",
+    "entry": 4,
+    "hook": false,
+    "words": [
+     [
+      "The",
+      12.438,
+      12.518
+     ],
+     [
+      "client",
+      12.518,
+      12.898
+     ],
+     [
+      "call.",
+      12.898,
+      13.238
+     ]
+    ]
+   },
+   {
+    "text": "After the meeting, it asks you one thing:",
+    "entry": 5,
+    "hook": false,
+    "words": [
+     [
+      "After",
+      13.882,
+      14.182
      ],
      [
       "the",
-      3.854,
-      3.934
+      14.182,
+      14.262
      ],
      [
-      "pattern",
-      3.934,
-      4.434
+      "meeting,",
+      14.262,
+      14.722
+     ],
+     [
+      "it",
+      14.722,
+      14.852
+     ],
+     [
+      "asks",
+      14.852,
+      15.232
+     ],
+     [
+      "you",
+      15.232,
+      15.332
+     ],
+     [
+      "one",
+      15.332,
+      15.542
+     ],
+     [
+      "thing:",
+      15.542,
+      15.862
+     ]
+    ]
+   },
+   {
+    "text": "how stressed did you feel?",
+    "entry": 5,
+    "hook": false,
+    "words": [
+     [
+      "how",
+      16.102,
+      16.212
+     ],
+     [
+      "stressed",
+      16.212,
+      16.622
+     ],
+     [
+      "did",
+      16.622,
+      16.742
+     ],
+     [
+      "you",
+      16.742,
+      16.842
+     ],
+     [
+      "feel?",
+      16.842,
+      17.202
+     ]
+    ]
+   },
+   {
+    "text": "Give it a few weeks,",
+    "entry": 6,
+    "hook": false,
+    "words": [
+     [
+      "Give",
+      17.814,
+      17.954
+     ],
+     [
+      "it",
+      17.954,
+      18.024
+     ],
+     [
+      "a",
+      18.024,
+      18.064
+     ],
+     [
+      "few",
+      18.064,
+      18.274
+     ],
+     [
+      "weeks,",
+      18.274,
+      18.674
+     ]
+    ]
+   },
+   {
+    "text": "and you see what keeps coming back.",
+    "entry": 6,
+    "hook": false,
+    "words": [
+     [
+      "and",
+      18.674,
+      18.934
+     ],
+     [
+      "you",
+      18.934,
+      19.014
+     ],
+     [
+      "see",
+      19.014,
+      19.224
+     ],
+     [
+      "what",
+      19.224,
+      19.434
+     ],
+     [
+      "keeps",
+      19.434,
+      19.694
+     ],
+     [
+      "coming",
+      19.694,
+      19.964
+     ],
+     [
+      "back.",
+      19.964,
+      20.314
+     ]
+    ]
+   },
+   {
+    "text": "Then it spots the next one,",
+    "entry": 7,
+    "hook": false,
+    "words": [
+     [
+      "Then",
+      20.817,
+      20.937
+     ],
+     [
+      "it",
+      20.937,
+      21.017
+     ],
+     [
+      "spots",
+      21.017,
+      21.407
+     ],
+     [
+      "the",
+      21.407,
+      21.487
+     ],
+     [
+      "next",
+      21.487,
+      21.767
+     ],
+     [
+      "one,",
+      21.767,
+      22.007
+     ]
+    ]
+   },
+   {
+    "text": "and offers you a better time.",
+    "entry": 7,
+    "hook": false,
+    "words": [
+     [
+      "and",
+      22.007,
+      22.387
+     ],
+     [
+      "offers",
+      22.387,
+      22.767
+     ],
+     [
+      "you",
+      22.767,
+      22.847
+     ],
+     [
+      "a",
+      22.847,
+      22.887
+     ],
+     [
+      "better",
+      22.887,
+      23.157
+     ],
+     [
+      "time.",
+      23.157,
+      23.577
+     ]
+    ]
+   },
+   {
+    "text": "You tap once.",
+    "entry": 8,
+    "hook": false,
+    "words": [
+     [
+      "You",
+      24.123,
+      24.243
+     ],
+     [
+      "tap",
+      24.243,
+      24.523
+     ],
+     [
+      "once.",
+      24.523,
+      24.863
+     ]
+    ]
+   },
+   {
+    "text": "It moves.",
+    "entry": 8,
+    "hook": false,
+    "words": [
+     [
+      "It",
+      24.863,
+      25.043
+     ],
+     [
+      "moves.",
+      25.043,
+      25.553
+     ]
+    ]
+   },
+   {
+    "text": "People usually notice burnout",
+    "entry": 9,
+    "hook": false,
+    "words": [
+     [
+      "People",
+      26.304,
+      26.624
+     ],
+     [
+      "usually",
+      26.624,
+      27.084
+     ],
+     [
+      "notice",
+      27.084,
+      27.454
+     ],
+     [
+      "burnout",
+      27.454,
+      27.964
+     ]
+    ]
+   },
+   {
+    "text": "once it's already here.",
+    "entry": 9,
+    "hook": false,
+    "words": [
+     [
+      "once",
+      28.154,
+      28.384
+     ],
+     [
+      "it's",
+      28.384,
+      28.514
+     ],
+     [
+      "already",
+      28.514,
+      28.774
+     ],
+     [
+      "here.",
+      28.774,
+      29.084
+     ]
+    ]
+   },
+   {
+    "text": "This is the pattern,",
+    "entry": 10,
+    "hook": false,
+    "words": [
+     [
+      "This",
+      29.43,
+      29.67
+     ],
+     [
+      "is",
+      29.67,
+      29.81
+     ],
+     [
+      "the",
+      29.81,
+      29.89
+     ],
+     [
+      "pattern,",
+      29.89,
+      30.43
      ]
     ]
    },
    {
     "text": "while you can still change it.",
+    "entry": 10,
     "hook": false,
     "words": [
      [
       "while",
-      4.655,
-      4.765
+      30.61,
+      30.77
      ],
      [
       "you",
-      4.765,
-      4.895
+      30.77,
+      30.91
      ],
      [
       "can",
-      4.895,
-      5.045
+      30.91,
+      31.04
      ],
      [
       "still",
-      5.045,
-      5.325
+      31.04,
+      31.3
      ],
      [
       "change",
-      5.325,
-      5.705
+      31.3,
+      31.69
      ],
      [
       "it.",
-      5.705,
-      5.915
+      31.69,
+      31.88
      ]
     ]
    }
   ],
   "voice": true
  },
- "2.3": {
-  "name": "which-meetings-drain-you",
+ "04": {
+  "name": "which-meetings",
+  "beat": 0.67132,
+  "reveal": 2.685,
+  "voEnd": 23.422,
+  "logo": 24.839,
+  "end": 27.039,
+  "lines": [
+   {
+    "text": "it's not meetings.",
+    "entry": 0,
+    "hook": true,
+    "words": [
+     [
+      "it's",
+      0.23,
+      0.41
+     ],
+     [
+      "not",
+      0.41,
+      0.61
+     ],
+     [
+      "meetings.",
+      0.61,
+      1.16
+     ]
+    ]
+   },
+   {
+    "text": "it's which meetings.",
+    "entry": 1,
+    "hook": true,
+    "words": [
+     [
+      "it's",
+      1.421,
+      1.601
+     ],
+     [
+      "which",
+      1.601,
+      1.821
+     ],
+     [
+      "meetings.",
+      1.821,
+      2.381
+     ]
+    ]
+   },
+   {
+    "text": "This is one day in Doula.",
+    "entry": 2,
+    "hook": false,
+    "words": [
+     [
+      "This",
+      2.805,
+      2.985
+     ],
+     [
+      "is",
+      2.985,
+      3.135
+     ],
+     [
+      "one",
+      3.135,
+      3.345
+     ],
+     [
+      "day",
+      3.345,
+      3.515
+     ],
+     [
+      "in",
+      3.515,
+      3.625
+     ],
+     [
+      "Doula.",
+      3.625,
+      3.985
+     ]
+    ]
+   },
+   {
+    "text": "Up is stress. Down is recovery.",
+    "entry": 2,
+    "hook": false,
+    "words": [
+     [
+      "Up",
+      4.195,
+      4.335
+     ],
+     [
+      "is",
+      4.335,
+      4.435
+     ],
+     [
+      "stress.",
+      4.435,
+      4.955
+     ],
+     [
+      "Down",
+      5.125,
+      5.465
+     ],
+     [
+      "is",
+      5.465,
+      5.635
+     ],
+     [
+      "recovery.",
+      5.635,
+      6.225
+     ]
+    ]
+   },
+   {
+    "text": "Tap a peak,",
+    "entry": 3,
+    "hook": false,
+    "words": [
+     [
+      "Tap",
+      6.732,
+      6.952
+     ],
+     [
+      "a",
+      6.952,
+      7.002
+     ],
+     [
+      "peak,",
+      7.002,
+      7.352
+     ]
+    ]
+   },
+   {
+    "text": "and you see the meeting behind it.",
+    "entry": 3,
+    "hook": false,
+    "words": [
+     [
+      "and",
+      7.352,
+      7.612
+     ],
+     [
+      "you",
+      7.612,
+      7.682
+     ],
+     [
+      "see",
+      7.682,
+      7.852
+     ],
+     [
+      "the",
+      7.852,
+      7.932
+     ],
+     [
+      "meeting",
+      7.932,
+      8.262
+     ],
+     [
+      "behind",
+      8.262,
+      8.672
+     ],
+     [
+      "it.",
+      8.672,
+      8.882
+     ]
+    ]
+   },
+   {
+    "text": "It never interrupts you during.",
+    "entry": 4,
+    "hook": false,
+    "words": [
+     [
+      "It",
+      9.543,
+      9.633
+     ],
+     [
+      "never",
+      9.633,
+      9.963
+     ],
+     [
+      "interrupts",
+      9.963,
+      10.463
+     ],
+     [
+      "you",
+      10.463,
+      10.543
+     ],
+     [
+      "during.",
+      10.543,
+      10.953
+     ]
+    ]
+   },
+   {
+    "text": "It asks right after.",
+    "entry": 4,
+    "hook": false,
+    "words": [
+     [
+      "It",
+      11.223,
+      11.323
+     ],
+     [
+      "asks",
+      11.323,
+      11.703
+     ],
+     [
+      "right",
+      11.703,
+      11.923
+     ],
+     [
+      "after.",
+      11.923,
+      12.373
+     ]
+    ]
+   },
+   {
+    "text": "Your answer, plus your heart rate.",
+    "entry": 5,
+    "hook": false,
+    "words": [
+     [
+      "Your",
+      12.971,
+      13.151
+     ],
+     [
+      "answer,",
+      13.151,
+      13.751
+     ],
+     [
+      "plus",
+      13.751,
+      14.031
+     ],
+     [
+      "your",
+      14.031,
+      14.121
+     ],
+     [
+      "heart",
+      14.121,
+      14.371
+     ],
+     [
+      "rate.",
+      14.371,
+      14.681
+     ]
+    ]
+   },
+   {
+    "text": "So a fast walk to the coffee machine",
+    "entry": 5,
+    "hook": false,
+    "words": [
+     [
+      "So",
+      15.031,
+      15.201
+     ],
+     [
+      "a",
+      15.201,
+      15.231
+     ],
+     [
+      "fast",
+      15.231,
+      15.661
+     ],
+     [
+      "walk",
+      15.661,
+      15.911
+     ],
+     [
+      "to",
+      15.911,
+      16.011
+     ],
+     [
+      "the",
+      16.011,
+      16.091
+     ],
+     [
+      "coffee",
+      16.091,
+      16.461
+     ],
+     [
+      "machine",
+      16.461,
+      16.901
+     ]
+    ]
+   },
+   {
+    "text": "doesn't count as a crisis.",
+    "entry": 5,
+    "hook": false,
+    "words": [
+     [
+      "doesn't",
+      16.901,
+      17.181
+     ],
+     [
+      "count",
+      17.181,
+      17.541
+     ],
+     [
+      "as",
+      17.541,
+      17.681
+     ],
+     [
+      "a",
+      17.681,
+      17.711
+     ],
+     [
+      "crisis.",
+      17.711,
+      18.351
+     ]
+    ]
+   },
+   {
+    "text": "Three flags,",
+    "entry": 6,
+    "hook": false,
+    "words": [
+     [
+      "Three",
+      18.895,
+      19.125
+     ],
+     [
+      "flags,",
+      19.125,
+      19.765
+     ]
+    ]
+   },
+   {
+    "text": "and Doula calls it a trigger.",
+    "entry": 6,
+    "hook": false,
+    "words": [
+     [
+      "and",
+      19.765,
+      19.925
+     ],
+     [
+      "Doula",
+      19.925,
+      20.155
+     ],
+     [
+      "calls",
+      20.155,
+      20.485
+     ],
+     [
+      "it",
+      20.485,
+      20.545
+     ],
+     [
+      "a",
+      20.545,
+      20.595
+     ],
+     [
+      "trigger.",
+      20.595,
+      21.035
+     ]
+    ]
+   },
+   {
+    "text": "Then it shows you",
+    "entry": 7,
+    "hook": false,
+    "words": [
+     [
+      "Then",
+      21.537,
+      21.737
+     ],
+     [
+      "it",
+      21.737,
+      21.877
+     ],
+     [
+      "shows",
+      21.877,
+      22.217
+     ],
+     [
+      "you",
+      22.217,
+      22.287
+     ]
+    ]
+   },
+   {
+    "text": "the next ones coming up.",
+    "entry": 7,
+    "hook": false,
+    "words": [
+     [
+      "the",
+      22.287,
+      22.367
+     ],
+     [
+      "next",
+      22.367,
+      22.647
+     ],
+     [
+      "ones",
+      22.647,
+      22.837
+     ],
+     [
+      "coming",
+      22.837,
+      23.147
+     ],
+     [
+      "up.",
+      23.147,
+      23.367
+     ]
+    ]
+   }
+  ],
+  "voice": true
+ },
+ "05": {
+  "name": "cant-move-it",
   "beat": 0.57759,
   "reveal": 2.31,
-  "voEnd": 6.418,
-  "logo": 7.509,
-  "end": 9.709,
+  "voEnd": 23.252,
+  "logo": 24.259,
+  "end": 26.459,
   "lines": [
    {
     "text": "you already know which meetings drain you",
+    "entry": 0,
     "hook": true,
     "words": [
      [
@@ -570,6 +1919,7 @@
    },
    {
     "text": "You just can't escape them.",
+    "entry": 1,
     "hook": false,
     "words": [
      [
@@ -600,579 +1950,828 @@
     ]
    },
    {
-    "text": "So Doula protects the time around them.",
+    "text": "If the meeting is yours,",
+    "entry": 2,
     "hook": false,
     "words": [
      [
-      "So",
-      4.467,
-      4.637
-     ],
-     [
-      "Doula",
-      4.637,
-      4.997
-     ],
-     [
-      "protects",
-      4.997,
-      5.447
+      "If",
+      4.167,
+      4.277
      ],
      [
       "the",
-      5.447,
-      5.527
+      4.277,
+      4.357
      ],
      [
-      "time",
-      5.527,
-      5.837
+      "meeting",
+      4.357,
+      4.677
      ],
      [
-      "around",
-      5.837,
-      6.157
+      "is",
+      4.677,
+      4.827
      ],
      [
-      "them.",
-      6.157,
-      6.367
-     ]
-    ]
-   }
-  ],
-  "voice": true
- },
- "3.1": {
-  "name": "which-meetings",
-  "beat": 0.66132,
-  "reveal": 2.645,
-  "voEnd": 6.734,
-  "logo": 7.936,
-  "end": 10.136,
-  "lines": [
-   {
-    "text": "it's not meetings.",
-    "hook": true,
-    "words": [
-     [
-      "it's",
-      0.23,
-      0.41
-     ],
-     [
-      "not",
-      0.41,
-      0.61
-     ],
-     [
-      "meetings.",
-      0.61,
-      1.16
+      "yours,",
+      4.827,
+      5.307
      ]
     ]
    },
    {
-    "text": "it's which meetings.",
-    "hook": true,
-    "words": [
-     [
-      "it's",
-      1.381,
-      1.561
-     ],
-     [
-      "which",
-      1.561,
-      1.781
-     ],
-     [
-      "meetings.",
-      1.781,
-      2.341
-     ]
-    ]
-   },
-   {
-    "text": "Doula finds what your stressful meetings share,",
+    "text": "Doula finds a free slot next week.",
+    "entry": 2,
     "hook": false,
     "words": [
      [
       "Doula",
-      2.765,
-      3.035
+      5.537,
+      5.807
      ],
      [
       "finds",
-      3.035,
-      3.465
+      5.807,
+      6.087
      ],
      [
-      "what",
-      3.465,
-      3.575
+      "a",
+      6.087,
+      6.117
      ],
      [
-      "your",
-      3.575,
-      3.665
+      "free",
+      6.117,
+      6.397
      ],
      [
-      "stressful",
-      3.665,
-      4.135
+      "slot",
+      6.397,
+      6.767
      ],
      [
-      "meetings",
-      4.135,
-      4.535
+      "next",
+      6.767,
+      7.077
      ],
      [
-      "share,",
-      4.535,
-      4.895
+      "week.",
+      7.077,
+      7.367
      ]
     ]
    },
    {
-    "text": "and spots the next ones coming.",
+    "text": "If someone else runs it,",
+    "entry": 3,
+    "hook": false,
+    "words": [
+     [
+      "If",
+      8.179,
+      8.269
+     ],
+     [
+      "someone",
+      8.269,
+      8.539
+     ],
+     [
+      "else",
+      8.539,
+      8.739
+     ],
+     [
+      "runs",
+      8.739,
+      9.049
+     ],
+     [
+      "it,",
+      9.049,
+      9.439
+     ]
+    ]
+   },
+   {
+    "text": "it writes the email for you.",
+    "entry": 3,
+    "hook": false,
+    "words": [
+     [
+      "it",
+      9.439,
+      9.589
+     ],
+     [
+      "writes",
+      9.589,
+      9.869
+     ],
+     [
+      "the",
+      9.869,
+      10.009
+     ],
+     [
+      "email",
+      10.009,
+      10.369
+     ],
+     [
+      "for",
+      10.369,
+      10.519
+     ],
+     [
+      "you.",
+      10.519,
+      10.799
+     ]
+    ]
+   },
+   {
+    "text": "Can't move it at all?",
+    "entry": 4,
+    "hook": false,
+    "words": [
+     [
+      "Can't",
+      11.666,
+      11.916
+     ],
+     [
+      "move",
+      11.916,
+      12.176
+     ],
+     [
+      "it",
+      12.176,
+      12.316
+     ],
+     [
+      "at",
+      12.316,
+      12.516
+     ],
+     [
+      "all?",
+      12.516,
+      12.866
+     ]
+    ]
+   },
+   {
+    "text": "Fifteen minutes to prepare before.",
+    "entry": 4,
+    "hook": false,
+    "words": [
+     [
+      "Fifteen",
+      13.136,
+      13.536
+     ],
+     [
+      "minutes",
+      13.536,
+      13.846
+     ],
+     [
+      "to",
+      13.846,
+      13.936
+     ],
+     [
+      "prepare",
+      13.936,
+      14.286
+     ],
+     [
+      "before.",
+      14.286,
+      14.776
+     ]
+    ]
+   },
+   {
+    "text": "Twenty minutes to recover after.",
+    "entry": 4,
+    "hook": false,
+    "words": [
+     [
+      "Twenty",
+      15.066,
+      15.396
+     ],
+     [
+      "minutes",
+      15.396,
+      15.726
+     ],
+     [
+      "to",
+      15.726,
+      15.806
+     ],
+     [
+      "recover",
+      15.806,
+      16.266
+     ],
+     [
+      "after.",
+      16.266,
+      16.716
+     ]
+    ]
+   },
+   {
+    "text": "Or keep it,",
+    "entry": 5,
+    "hook": false,
+    "words": [
+     [
+      "Or",
+      17.376,
+      17.516
+     ],
+     [
+      "keep",
+      17.516,
+      17.826
+     ],
+     [
+      "it,",
+      17.826,
+      18.156
+     ]
+    ]
+   },
+   {
+    "text": "and get a reminder the evening before.",
+    "entry": 5,
     "hook": false,
     "words": [
      [
       "and",
-      5.102,
-      5.242
+      18.156,
+      18.316
      ],
      [
-      "spots",
-      5.242,
-      5.702
+      "get",
+      18.316,
+      18.446
      ],
      [
-      "the",
-      5.702,
-      5.782
+      "a",
+      18.446,
+      18.506
      ],
      [
-      "next",
-      5.782,
-      6.042
-     ],
-     [
-      "ones",
-      6.042,
-      6.262
-     ],
-     [
-      "coming.",
-      6.262,
-      6.702
-     ]
-    ]
-   }
-  ],
-  "voice": true
- },
- "3.2": {
-  "name": "asks-after",
-  "beat": 0.50921,
-  "reveal": 3.055,
-  "voEnd": 7.348,
-  "logo": 8.657,
-  "end": 10.857,
-  "lines": [
-   {
-    "text": "it asks after the meeting,",
-    "hook": true,
-    "words": [
-     [
-      "it",
-      0.22,
-      0.31
-     ],
-     [
-      "asks",
-      0.31,
-      0.71
-     ],
-     [
-      "after",
-      0.71,
-      0.97
+      "reminder",
+      18.506,
+      18.956
      ],
      [
       "the",
-      0.97,
-      1.05
+      18.956,
+      19.126
      ],
      [
-      "meeting,",
-      1.05,
-      1.48
+      "evening",
+      19.126,
+      19.456
+     ],
+     [
+      "before.",
+      19.456,
+      19.946
      ]
     ]
    },
    {
-    "text": "never during",
-    "hook": true,
-    "words": [
-     [
-      "never",
-      1.7,
-      2.0
-     ],
-     [
-      "during",
-      2.0,
-      2.401
-     ]
-    ]
-   },
-   {
-    "text": "One tap: how stressed did you feel?",
+    "text": "Nothing in your calendar changes",
+    "entry": 6,
     "hook": false,
     "words": [
      [
-      "One",
-      3.185,
-      3.435
+      "Nothing",
+      20.608,
+      20.998
      ],
      [
-      "tap:",
-      3.435,
-      3.955
+      "in",
+      20.998,
+      21.068
      ],
      [
-      "how",
-      3.955,
-      4.065
+      "your",
+      21.068,
+      21.168
      ],
      [
-      "stressed",
-      4.065,
-      4.445
+      "calendar",
+      21.168,
+      21.588
      ],
      [
-      "did",
-      4.445,
-      4.565
+      "changes",
+      21.588,
+      22.218
+     ]
+    ]
+   },
+   {
+    "text": "until you tap.",
+    "entry": 6,
+    "hook": false,
+    "words": [
+     [
+      "until",
+      22.418,
+      22.678
      ],
      [
       "you",
-      4.565,
-      4.675
+      22.678,
+      22.818
      ],
      [
-      "feel?",
-      4.675,
-      5.045
-     ]
-    ]
-   },
-   {
-    "text": "Your answer plus your heart rate.",
-    "hook": false,
-    "words": [
-     [
-      "Your",
-      5.746,
-      5.916
-     ],
-     [
-      "answer",
-      5.916,
-      6.336
-     ],
-     [
-      "plus",
-      6.336,
-      6.626
-     ],
-     [
-      "your",
-      6.626,
-      6.716
-     ],
-     [
-      "heart",
-      6.716,
-      6.986
-     ],
-     [
-      "rate.",
-      6.986,
-      7.296
+      "tap.",
+      22.818,
+      23.198
      ]
     ]
    }
   ],
   "voice": true
  },
- "3.3": {
+ "06": {
   "name": "what-calms-you",
-  "beat": 0.7259,
-  "reveal": 2.904,
-  "voEnd": 6.403,
-  "logo": 7.259,
-  "end": 9.459,
+  "beat": 0.6081,
+  "reveal": 3.649,
+  "voEnd": 22.344,
+  "logo": 23.716,
+  "end": 25.916,
   "lines": [
    {
-    "text": "your coworker's walk",
+    "text": "burnout advice says rest.",
+    "entry": 0,
+    "hook": true,
+    "words": [
+     [
+      "burnout",
+      0.22,
+      0.55
+     ],
+     [
+      "advice",
+      0.55,
+      0.94
+     ],
+     [
+      "says",
+      0.94,
+      1.16
+     ],
+     [
+      "rest.",
+      1.16,
+      1.56
+     ]
+    ]
+   },
+   {
+    "text": "your calendar says otherwise.",
+    "entry": 1,
     "hook": true,
     "words": [
      [
       "your",
-      0.22,
-      0.35
+      1.82,
+      1.96
+     ],
+     [
+      "calendar",
+      1.96,
+      2.5
+     ],
+     [
+      "says",
+      2.5,
+      2.75
+     ],
+     [
+      "otherwise.",
+      2.75,
+      3.34
+     ]
+    ]
+   },
+   {
+    "text": "And your coworker's walk",
+    "entry": 2,
+    "hook": false,
+    "words": [
+     [
+      "And",
+      3.779,
+      3.879
+     ],
+     [
+      "your",
+      3.879,
+      3.979
      ],
      [
       "coworker's",
-      0.35,
-      0.89
+      3.979,
+      4.589
      ],
      [
       "walk",
-      0.89,
-      1.26
+      4.589,
+      5.109
      ]
     ]
    },
    {
-    "text": "might not calm you down",
-    "hook": true,
-    "words": [
-     [
-      "might",
-      1.485,
-      1.665
-     ],
-     [
-      "not",
-      1.665,
-      1.835
-     ],
-     [
-      "calm",
-      1.835,
-      2.075
-     ],
-     [
-      "you",
-      2.075,
-      2.185
-     ],
-     [
-      "down",
-      2.185,
-      2.595
-     ]
-    ]
-   },
-   {
-    "text": "Doula measures what calms you, walk or movie,",
+    "text": "might not even calm you down.",
+    "entry": 2,
     "hook": false,
     "words": [
      [
-      "Doula",
-      3.034,
-      3.284
+      "might",
+      5.109,
+      5.279
      ],
      [
-      "measures",
-      3.284,
-      3.684
+      "not",
+      5.279,
+      5.409
+     ],
+     [
+      "even",
+      5.409,
+      5.619
+     ],
+     [
+      "calm",
+      5.619,
+      5.879
+     ],
+     [
+      "you",
+      5.879,
+      5.999
+     ],
+     [
+      "down.",
+      5.999,
+      6.409
+     ]
+    ]
+   },
+   {
+    "text": "So you tell Doula what you like.",
+    "entry": 3,
+    "hook": false,
+    "words": [
+     [
+      "So",
+      6.798,
+      6.938
+     ],
+     [
+      "you",
+      6.938,
+      7.078
+     ],
+     [
+      "tell",
+      7.078,
+      7.338
+     ],
+     [
+      "Doula",
+      7.338,
+      7.648
      ],
      [
       "what",
-      3.684,
-      3.794
+      7.648,
+      7.868
      ],
      [
-      "calms",
-      3.794,
-      4.214
+      "you",
+      7.868,
+      7.968
      ],
      [
-      "you,",
-      4.214,
-      4.394
+      "like.",
+      7.968,
+      8.318
+     ]
+    ]
+   },
+   {
+    "text": "It compares your heart rate",
+    "entry": 4,
+    "hook": false,
+    "words": [
+     [
+      "It",
+      9.08,
+      9.18
      ],
      [
-      "walk",
-      4.564,
-      4.924
+      "compares",
+      9.18,
+      9.59
      ],
      [
-      "or",
-      4.924,
-      5.014
+      "your",
+      9.59,
+      9.68
      ],
      [
-      "movie,",
-      5.014,
-      5.434
+      "heart",
+      9.68,
+      9.9
+     ],
+     [
+      "rate",
+      9.9,
+      10.04
+     ]
+    ]
+   },
+   {
+    "text": "before, during and after.",
+    "entry": 4,
+    "hook": false,
+    "words": [
+     [
+      "before,",
+      10.04,
+      10.52
+     ],
+     [
+      "during",
+      10.71,
+      11.12
+     ],
+     [
+      "and",
+      11.12,
+      11.22
+     ],
+     [
+      "after.",
+      11.22,
+      11.67
+     ]
+    ]
+   },
+   {
+    "text": "After at least three tries,",
+    "entry": 5,
+    "hook": false,
+    "words": [
+     [
+      "After",
+      12.314,
+      12.634
+     ],
+     [
+      "at",
+      12.634,
+      12.694
+     ],
+     [
+      "least",
+      12.694,
+      12.894
+     ],
+     [
+      "three",
+      12.894,
+      13.094
+     ],
+     [
+      "tries,",
+      13.094,
+      13.654
+     ]
+    ]
+   },
+   {
+    "text": "it shows what works for you.",
+    "entry": 5,
+    "hook": false,
+    "words": [
+     [
+      "it",
+      13.844,
+      13.974
+     ],
+     [
+      "shows",
+      13.974,
+      14.284
+     ],
+     [
+      "what",
+      14.284,
+      14.424
+     ],
+     [
+      "works",
+      14.424,
+      14.694
+     ],
+     [
+      "for",
+      14.694,
+      14.794
+     ],
+     [
+      "you.",
+      14.794,
+      15.044
+     ]
+    ]
+   },
+   {
+    "text": "For one person, that's a walk.",
+    "entry": 6,
+    "hook": false,
+    "words": [
+     [
+      "For",
+      15.612,
+      15.722
+     ],
+     [
+      "one",
+      15.722,
+      15.982
+     ],
+     [
+      "person,",
+      15.982,
+      16.502
+     ],
+     [
+      "that's",
+      16.502,
+      16.732
+     ],
+     [
+      "a",
+      16.732,
+      16.762
+     ],
+     [
+      "walk.",
+      16.762,
+      17.172
+     ]
+    ]
+   },
+   {
+    "text": "For another, it's a movie.",
+    "entry": 6,
+    "hook": false,
+    "words": [
+     [
+      "For",
+      17.422,
+      17.582
+     ],
+     [
+      "another,",
+      17.582,
+      17.952
+     ],
+     [
+      "it's",
+      17.952,
+      18.232
+     ],
+     [
+      "a",
+      18.232,
+      18.262
+     ],
+     [
+      "movie.",
+      18.262,
+      18.712
+     ]
+    ]
+   },
+   {
+    "text": "Then it finds a gap that really exists in your week,",
+    "entry": 7,
+    "hook": false,
+    "words": [
+     [
+      "Then",
+      19.246,
+      19.366
+     ],
+     [
+      "it",
+      19.366,
+      19.436
+     ],
+     [
+      "finds",
+      19.436,
+      19.686
+     ],
+     [
+      "a",
+      19.686,
+      19.726
+     ],
+     [
+      "gap",
+      19.726,
+      20.046
+     ],
+     [
+      "that",
+      20.046,
+      20.206
+     ],
+     [
+      "really",
+      20.206,
+      20.536
+     ],
+     [
+      "exists",
+      20.536,
+      20.986
+     ],
+     [
+      "in",
+      20.986,
+      21.056
+     ],
+     [
+      "your",
+      21.056,
+      21.156
+     ],
+     [
+      "week,",
+      21.156,
+      21.666
      ]
     ]
    },
    {
     "text": "and books it.",
+    "entry": 7,
     "hook": false,
     "words": [
      [
       "and",
-      5.626,
-      5.816
+      21.666,
+      21.836
      ],
      [
       "books",
-      5.816,
-      6.086
+      21.836,
+      22.076
      ],
      [
       "it.",
-      6.086,
-      6.336
+      22.076,
+      22.296
      ]
     ]
    }
   ],
   "voice": true
  },
- "3.5": {
-  "name": "cant-move-it",
-  "beat": 0.71379,
-  "reveal": 2.855,
-  "voEnd": 6.87,
-  "logo": 7.852,
-  "end": 10.052,
-  "lines": [
-   {
-    "text": "can't move it?",
-    "hook": true,
-    "words": [
-     [
-      "can't",
-      0.23,
-      0.5
-     ],
-     [
-      "move",
-      0.5,
-      0.7
-     ],
-     [
-      "it?",
-      0.7,
-      0.98
-     ]
-    ]
-   },
-   {
-    "text": "protect the time around it",
-    "hook": true,
-    "words": [
-     [
-      "protect",
-      1.185,
-      1.545
-     ],
-     [
-      "the",
-      1.545,
-      1.645
-     ],
-     [
-      "time",
-      1.645,
-      1.985
-     ],
-     [
-      "around",
-      1.985,
-      2.335
-     ],
-     [
-      "it",
-      2.335,
-      2.545
-     ]
-    ]
-   },
-   {
-    "text": "Fifteen minutes of prep before.",
-    "hook": false,
-    "words": [
-     [
-      "Fifteen",
-      2.985,
-      3.425
-     ],
-     [
-      "minutes",
-      3.425,
-      3.725
-     ],
-     [
-      "of",
-      3.725,
-      3.805
-     ],
-     [
-      "prep",
-      3.805,
-      4.095
-     ],
-     [
-      "before.",
-      4.095,
-      4.625
-     ]
-    ]
-   },
-   {
-    "text": "Twenty minutes of recovery after.",
-    "hook": false,
-    "words": [
-     [
-      "Twenty",
-      5.118,
-      5.398
-     ],
-     [
-      "minutes",
-      5.398,
-      5.718
-     ],
-     [
-      "of",
-      5.718,
-      5.848
-     ],
-     [
-      "recovery",
-      5.848,
-      6.338
-     ],
-     [
-      "after.",
-      6.338,
-      6.818
-     ]
-    ]
-   }
-  ],
-  "voice": true
- },
- "3.6": {
+ "07": {
   "name": "your-data-stays",
-  "beat": 0.51068,
-  "reveal": 3.064,
-  "voEnd": 5.03,
-  "logo": 6.639,
-  "end": 8.839,
+  "beat": 0.49068,
+  "reveal": 2.944,
+  "voEnd": 16.844,
+  "logo": 18.155,
+  "end": 20.355,
   "lines": [
    {
     "text": "your heart rate is none of your boss's business",
+    "entry": 0,
     "hook": true,
     "words": [
      [
@@ -1223,84 +2822,307 @@
     ]
    },
    {
+    "text": "Doula only reads from Apple Health.",
+    "entry": 1,
+    "hook": false,
+    "words": [
+     [
+      "Doula",
+      3.064,
+      3.384
+     ],
+     [
+      "only",
+      3.384,
+      3.664
+     ],
+     [
+      "reads",
+      3.664,
+      4.014
+     ],
+     [
+      "from",
+      4.014,
+      4.144
+     ],
+     [
+      "Apple",
+      4.144,
+      4.454
+     ],
+     [
+      "Health.",
+      4.454,
+      4.864
+     ]
+    ]
+   },
+   {
+    "text": "You choose what it sees,",
+    "entry": 2,
+    "hook": false,
+    "words": [
+     [
+      "You",
+      5.32,
+      5.44
+     ],
+     [
+      "choose",
+      5.44,
+      5.75
+     ],
+     [
+      "what",
+      5.75,
+      5.84
+     ],
+     [
+      "it",
+      5.84,
+      5.92
+     ],
+     [
+      "sees,",
+      5.92,
+      6.39
+     ]
+    ]
+   },
+   {
+    "text": "and you can switch it off any time.",
+    "entry": 2,
+    "hook": false,
+    "words": [
+     [
+      "and",
+      6.62,
+      6.74
+     ],
+     [
+      "you",
+      6.74,
+      6.82
+     ],
+     [
+      "can",
+      6.82,
+      6.96
+     ],
+     [
+      "switch",
+      6.96,
+      7.25
+     ],
+     [
+      "it",
+      7.25,
+      7.31
+     ],
+     [
+      "off",
+      7.31,
+      7.51
+     ],
+     [
+      "any",
+      7.51,
+      7.67
+     ],
+     [
+      "time.",
+      7.67,
+      8.09
+     ]
+    ]
+   },
+   {
     "text": "Your health data stays on your phone.",
+    "entry": 3,
     "hook": false,
     "words": [
      [
       "Your",
-      3.184,
-      3.314
+      8.689,
+      8.809
      ],
      [
       "health",
-      3.314,
-      3.604
+      8.809,
+      9.109
      ],
      [
       "data",
-      3.604,
-      3.954
+      9.109,
+      9.419
      ],
      [
       "stays",
-      3.954,
-      4.344
+      9.419,
+      9.769
      ],
      [
       "on",
-      4.344,
-      4.424
+      9.769,
+      9.849
      ],
      [
       "your",
-      4.424,
-      4.534
+      9.849,
+      9.959
      ],
      [
       "phone.",
-      4.534,
-      4.984
+      9.959,
+      10.429
+     ]
+    ]
+   },
+   {
+    "text": "No account.",
+    "entry": 3,
+    "hook": false,
+    "words": [
+     [
+      "No",
+      10.669,
+      10.909
+     ],
+     [
+      "account.",
+      10.909,
+      11.429
+     ]
+    ]
+   },
+   {
+    "text": "Your calendar never changes",
+    "entry": 4,
+    "hook": false,
+    "words": [
+     [
+      "Your",
+      11.976,
+      12.096
+     ],
+     [
+      "calendar",
+      12.096,
+      12.656
+     ],
+     [
+      "never",
+      12.806,
+      13.086
+     ],
+     [
+      "changes",
+      13.086,
+      13.616
+     ]
+    ]
+   },
+   {
+    "text": "without your tap.",
+    "entry": 4,
+    "hook": false,
+    "words": [
+     [
+      "without",
+      13.616,
+      13.856
+     ],
+     [
+      "your",
+      13.856,
+      13.956
+     ],
+     [
+      "tap.",
+      13.956,
+      14.346
+     ]
+    ]
+   },
+   {
+    "text": "And the code is open,",
+    "entry": 5,
+    "hook": false,
+    "words": [
+     [
+      "And",
+      14.898,
+      15.018
+     ],
+     [
+      "the",
+      15.018,
+      15.078
+     ],
+     [
+      "code",
+      15.078,
+      15.348
+     ],
+     [
+      "is",
+      15.348,
+      15.488
+     ],
+     [
+      "open,",
+      15.488,
+      16.008
+     ]
+    ]
+   },
+   {
+    "text": "so you can check.",
+    "entry": 5,
+    "hook": false,
+    "words": [
+     [
+      "so",
+      16.008,
+      16.158
+     ],
+     [
+      "you",
+      16.158,
+      16.288
+     ],
+     [
+      "can",
+      16.288,
+      16.428
+     ],
+     [
+      "check.",
+      16.428,
+      16.808
      ]
     ]
    }
   ],
   "voice": true
  },
- "4.1": {
-  "name": "me-at-4pm",
-  "beat": 0.7,
-  "reveal": 5.6,
-  "voEnd": 0,
-  "logo": 7.7,
-  "end": 9.9,
-  "lines": [],
-  "voice": false
- },
- "4.2": {
-  "name": "lunch",
-  "beat": 0.55,
-  "reveal": 4.4,
-  "voEnd": 0,
-  "logo": 7.7,
-  "end": 9.9,
-  "lines": [],
-  "voice": false
- },
- "4.3": {
+ "08": {
   "name": "sunday-scaries",
-  "beat": 0.54747,
-  "reveal": 3.285,
-  "voEnd": 5.896,
-  "logo": 7.117,
-  "end": 9.317,
+  "beat": 0.53414,
+  "reveal": 3.205,
+  "voEnd": 19.399,
+  "logo": 20.831,
+  "end": 23.031,
   "lines": [
    {
     "text": "the sunday scaries",
+    "entry": 0,
     "hook": true,
     "words": [
      [
       "the",
-      0.22,
+      0.23,
       0.29
      ],
      [
@@ -1317,110 +3139,1283 @@
    },
    {
     "text": "are just your calendar talking",
+    "entry": 1,
     "hook": true,
     "words": [
      [
       "are",
-      1.496,
-      1.576
+      1.536,
+      1.616
      ],
      [
       "just",
-      1.576,
-      1.836
+      1.616,
+      1.876
      ],
      [
       "your",
-      1.836,
-      1.926
+      1.876,
+      1.966
      ],
      [
       "calendar",
-      1.926,
-      2.356
+      1.966,
+      2.396
      ],
      [
       "talking",
-      2.356,
-      2.856
+      2.396,
+      2.896
+     ]
+    ]
+   },
+   {
+    "text": "Next week already looks like tetris.",
+    "entry": 2,
+    "hook": false,
+    "words": [
+     [
+      "Next",
+      3.335,
+      3.655
+     ],
+     [
+      "week",
+      3.655,
+      3.895
+     ],
+     [
+      "already",
+      3.895,
+      4.225
+     ],
+     [
+      "looks",
+      4.225,
+      4.455
+     ],
+     [
+      "like",
+      4.455,
+      4.625
+     ],
+     [
+      "tetris.",
+      4.625,
+      5.175
+     ]
+    ]
+   },
+   {
+    "text": "You know the 4pm stare,",
+    "entry": 3,
+    "hook": false,
+    "words": [
+     [
+      "You",
+      5.823,
+      5.933
+     ],
+     [
+      "know",
+      5.933,
+      6.043
+     ],
+     [
+      "the",
+      6.043,
+      6.113
+     ],
+     [
+      "4pm",
+      6.113,
+      6.963
+     ],
+     [
+      "stare,",
+      7.243,
+      7.693
+     ]
+    ]
+   },
+   {
+    "text": "after six back-to-backs.",
+    "entry": 3,
+    "hook": false,
+    "words": [
+     [
+      "after",
+      7.693,
+      8.003
+     ],
+     [
+      "six",
+      8.003,
+      8.273
+     ],
+     [
+      "back-to-backs.",
+      8.273,
+      9.053
      ]
     ]
    },
    {
     "text": "What if it told you",
+    "entry": 4,
     "hook": false,
     "words": [
      [
       "What",
-      3.415,
-      3.605
+      9.708,
+      9.858
      ],
      [
       "if",
-      3.605,
-      3.745
+      9.858,
+      9.978
      ],
      [
       "it",
-      3.745,
-      3.845
+      9.978,
+      10.068
      ],
      [
       "told",
-      3.845,
-      4.145
+      10.068,
+      10.368
      ],
      [
       "you",
-      4.145,
-      4.375
+      10.368,
+      10.518
      ]
     ]
    },
    {
     "text": "which day is the problem?",
+    "entry": 4,
     "hook": false,
     "words": [
      [
       "which",
-      4.614,
-      4.874
+      10.518,
+      10.748
      ],
      [
       "day",
-      4.874,
-      5.074
+      10.748,
+      10.948
      ],
      [
       "is",
-      5.074,
-      5.234
+      10.948,
+      11.108
      ],
      [
       "the",
-      5.234,
-      5.304
+      11.108,
+      11.188
      ],
      [
       "problem?",
-      5.304,
-      5.814
+      11.188,
+      11.668
+     ]
+    ]
+   },
+   {
+    "text": "Pinch out,",
+    "entry": 5,
+    "hook": false,
+    "words": [
+     [
+      "Pinch",
+      12.219,
+      12.479
+     ],
+     [
+      "out,",
+      12.479,
+      12.749
+     ]
+    ]
+   },
+   {
+    "text": "and see the whole week.",
+    "entry": 5,
+    "hook": false,
+    "words": [
+     [
+      "and",
+      12.749,
+      12.899
+     ],
+     [
+      "see",
+      12.899,
+      13.039
+     ],
+     [
+      "the",
+      13.039,
+      13.109
+     ],
+     [
+      "whole",
+      13.109,
+      13.359
+     ],
+     [
+      "week.",
+      13.359,
+      13.719
+     ]
+    ]
+   },
+   {
+    "text": "There it is.",
+    "entry": 6,
+    "hook": false,
+    "words": [
+     [
+      "There",
+      14.477,
+      14.637
+     ],
+     [
+      "it",
+      14.637,
+      14.717
+     ],
+     [
+      "is.",
+      14.717,
+      15.197
+     ]
+    ]
+   },
+   {
+    "text": "Thursday.",
+    "entry": 6,
+    "hook": false,
+    "words": [
+     [
+      "Thursday.",
+      15.197,
+      15.817
+     ]
+    ]
+   },
+   {
+    "text": "So you move one meeting,",
+    "entry": 7,
+    "hook": false,
+    "words": [
+     [
+      "So",
+      16.468,
+      16.598
+     ],
+     [
+      "you",
+      16.598,
+      16.748
+     ],
+     [
+      "move",
+      16.748,
+      17.028
+     ],
+     [
+      "one",
+      17.028,
+      17.218
+     ],
+     [
+      "meeting,",
+      17.218,
+      17.658
+     ]
+    ]
+   },
+   {
+    "text": "before Monday even starts.",
+    "entry": 7,
+    "hook": false,
+    "words": [
+     [
+      "before",
+      17.868,
+      18.128
+     ],
+     [
+      "Monday",
+      18.128,
+      18.538
+     ],
+     [
+      "even",
+      18.538,
+      18.798
+     ],
+     [
+      "starts.",
+      18.798,
+      19.348
      ]
     ]
    }
   ],
   "voice": true
  },
- "5.1": {
-  "name": "early-access-2-months",
+ "09": {
+  "name": "what-people-wrote",
+  "beat": 0.77966,
+  "reveal": 4.678,
+  "voEnd": 28.315,
+  "logo": 29.627,
+  "end": 31.827,
+  "lines": [
+   {
+    "text": "we read 1,450 burnout stories.",
+    "entry": 0,
+    "hook": true,
+    "words": [
+     [
+      "we",
+      0.22,
+      0.33
+     ],
+     [
+      "read",
+      0.33,
+      0.57
+     ],
+     [
+      "1,450",
+      0.57,
+      1.89
+     ],
+     [
+      "burnout",
+      1.89,
+      2.27
+     ],
+     [
+      "stories.",
+      2.27,
+      2.79
+     ]
+    ]
+   },
+   {
+    "text": "this is what drained people.",
+    "entry": 1,
+    "hook": true,
+    "words": [
+     [
+      "this",
+      3.049,
+      3.249
+     ],
+     [
+      "is",
+      3.249,
+      3.399
+     ],
+     [
+      "what",
+      3.399,
+      3.559
+     ],
+     [
+      "drained",
+      3.559,
+      3.959
+     ],
+     [
+      "people.",
+      3.959,
+      4.369
+     ]
+    ]
+   },
+   {
+    "text": "'No time to eat,",
+    "entry": 2,
+    "hook": false,
+    "words": [
+     [
+      "'No",
+      4.808,
+      5.018
+     ],
+     [
+      "time",
+      5.018,
+      5.308
+     ],
+     [
+      "to",
+      5.308,
+      5.418
+     ],
+     [
+      "eat,",
+      5.418,
+      5.748
+     ]
+    ]
+   },
+   {
+    "text": "no time to pee.'",
+    "entry": 2,
+    "hook": false,
+    "words": [
+     [
+      "no",
+      5.748,
+      5.938
+     ],
+     [
+      "time",
+      5.938,
+      6.228
+     ],
+     [
+      "to",
+      6.228,
+      6.328
+     ],
+     [
+      "pee.'",
+      6.328,
+      6.678
+     ]
+    ]
+   },
+   {
+    "text": "A doctor wrote that.",
+    "entry": 2,
+    "hook": false,
+    "words": [
+     [
+      "A",
+      6.978,
+      7.048
+     ],
+     [
+      "doctor",
+      7.048,
+      7.498
+     ],
+     [
+      "wrote",
+      7.498,
+      7.728
+     ],
+     [
+      "that.",
+      7.728,
+      8.068
+     ]
+    ]
+   },
+   {
+    "text": "Being good at the job wasn't the hard part.",
+    "entry": 3,
+    "hook": false,
+    "words": [
+     [
+      "Being",
+      8.708,
+      8.918
+     ],
+     [
+      "good",
+      8.918,
+      9.108
+     ],
+     [
+      "at",
+      9.108,
+      9.188
+     ],
+     [
+      "the",
+      9.188,
+      9.258
+     ],
+     [
+      "job",
+      9.258,
+      9.718
+     ],
+     [
+      "wasn't",
+      9.718,
+      10.058
+     ],
+     [
+      "the",
+      10.058,
+      10.118
+     ],
+     [
+      "hard",
+      10.118,
+      10.398
+     ],
+     [
+      "part.",
+      10.398,
+      10.808
+     ]
+    ]
+   },
+   {
+    "text": "Being 'on' all day was.",
+    "entry": 3,
+    "hook": false,
+    "words": [
+     [
+      "Being",
+      11.118,
+      11.338
+     ],
+     [
+      "'on'",
+      11.338,
+      11.468
+     ],
+     [
+      "all",
+      11.468,
+      11.678
+     ],
+     [
+      "day",
+      11.678,
+      11.898
+     ],
+     [
+      "was.",
+      11.898,
+      12.328
+     ]
+    ]
+   },
+   {
+    "text": "A manager who used AI",
+    "entry": 4,
+    "hook": false,
+    "words": [
+     [
+      "A",
+      13.03,
+      13.08
+     ],
+     [
+      "manager",
+      13.08,
+      13.71
+     ],
+     [
+      "who",
+      13.85,
+      13.96
+     ],
+     [
+      "used",
+      13.96,
+      14.26
+     ],
+     [
+      "AI",
+      14.26,
+      14.81
+     ]
+    ]
+   },
+   {
+    "text": "to tell people to work harder.",
+    "entry": 4,
+    "hook": false,
+    "words": [
+     [
+      "to",
+      14.81,
+      14.91
+     ],
+     [
+      "tell",
+      14.91,
+      15.17
+     ],
+     [
+      "people",
+      15.17,
+      15.51
+     ],
+     [
+      "to",
+      15.51,
+      15.62
+     ],
+     [
+      "work",
+      15.62,
+      15.85
+     ],
+     [
+      "harder.",
+      15.85,
+      16.23
+     ]
+    ]
+   },
+   {
+    "text": "75 minutes each way.",
+    "entry": 5,
+    "hook": false,
+    "words": [
+     [
+      "75",
+      16.938,
+      17.558
+     ],
+     [
+      "minutes",
+      17.558,
+      17.848
+     ],
+     [
+      "each",
+      17.848,
+      18.138
+     ],
+     [
+      "way.",
+      18.138,
+      18.418
+     ]
+    ]
+   },
+   {
+    "text": "For five years.",
+    "entry": 5,
+    "hook": false,
+    "words": [
+     [
+      "For",
+      18.638,
+      18.758
+     ],
+     [
+      "five",
+      18.758,
+      19.098
+     ],
+     [
+      "years.",
+      19.098,
+      19.548
+     ]
+    ]
+   },
+   {
+    "text": "Doula can't fix your commute.",
+    "entry": 6,
+    "hook": false,
+    "words": [
+     [
+      "Doula",
+      20.339,
+      20.589
+     ],
+     [
+      "can't",
+      20.589,
+      20.899
+     ],
+     [
+      "fix",
+      20.899,
+      21.149
+     ],
+     [
+      "your",
+      21.149,
+      21.239
+     ],
+     [
+      "commute.",
+      21.239,
+      21.759
+     ]
+    ]
+   },
+   {
+    "text": "Or your manager.",
+    "entry": 6,
+    "hook": false,
+    "words": [
+     [
+      "Or",
+      21.949,
+      22.079
+     ],
+     [
+      "your",
+      22.079,
+      22.209
+     ],
+     [
+      "manager.",
+      22.209,
+      22.809
+     ]
+    ]
+   },
+   {
+    "text": "It can show you what drains you,",
+    "entry": 7,
+    "hook": false,
+    "words": [
+     [
+      "It",
+      23.311,
+      23.411
+     ],
+     [
+      "can",
+      23.411,
+      23.561
+     ],
+     [
+      "show",
+      23.561,
+      23.851
+     ],
+     [
+      "you",
+      23.851,
+      24.011
+     ],
+     [
+      "what",
+      24.011,
+      24.161
+     ],
+     [
+      "drains",
+      24.161,
+      24.591
+     ],
+     [
+      "you,",
+      24.591,
+      24.811
+     ]
+    ]
+   },
+   {
+    "text": "and protect the time around it.",
+    "entry": 7,
+    "hook": false,
+    "words": [
+     [
+      "and",
+      25.041,
+      25.201
+     ],
+     [
+      "protect",
+      25.201,
+      25.571
+     ],
+     [
+      "the",
+      25.571,
+      25.671
+     ],
+     [
+      "time",
+      25.671,
+      25.991
+     ],
+     [
+      "around",
+      25.991,
+      26.301
+     ],
+     [
+      "it.",
+      26.301,
+      26.491
+     ]
+    ]
+   },
+   {
+    "text": "Which one is yours?",
+    "entry": 8,
+    "hook": false,
+    "words": [
+     [
+      "Which",
+      27.245,
+      27.465
+     ],
+     [
+      "one",
+      27.465,
+      27.615
+     ],
+     [
+      "is",
+      27.615,
+      27.745
+     ],
+     [
+      "yours?",
+      27.745,
+      28.265
+     ]
+    ]
+   }
+  ],
+  "voice": true
+ },
+ "10": {
+  "name": "on-paper",
+  "beat": 0.55126,
+  "reveal": 5.513,
+  "voEnd": 23.111,
+  "logo": 24.807,
+  "end": 27.007,
+  "lines": [
+   {
+    "text": "32. got promoted.",
+    "entry": 0,
+    "hook": true,
+    "words": [
+     [
+      "32.",
+      0.23,
+      1.01
+     ],
+     [
+      "got",
+      1.01,
+      1.2
+     ],
+     [
+      "promoted.",
+      1.2,
+      1.77
+     ]
+    ]
+   },
+   {
+    "text": "now earns less per hour, with 20x the stress.",
+    "entry": 1,
+    "hook": true,
+    "words": [
+     [
+      "now",
+      2.28,
+      2.58
+     ],
+     [
+      "earns",
+      2.58,
+      2.85
+     ],
+     [
+      "less",
+      2.85,
+      3.08
+     ],
+     [
+      "per",
+      3.08,
+      3.26
+     ],
+     [
+      "hour,",
+      3.26,
+      3.62
+     ],
+     [
+      "with",
+      3.82,
+      3.97
+     ],
+     [
+      "20x",
+      3.97,
+      4.64
+     ],
+     [
+      "the",
+      4.64,
+      4.71
+     ],
+     [
+      "stress.",
+      4.71,
+      5.19
+     ]
+    ]
+   },
+   {
+    "text": "Burnout doesn't check your CV.",
+    "entry": 2,
+    "hook": false,
+    "words": [
+     [
+      "Burnout",
+      5.633,
+      6.043
+     ],
+     [
+      "doesn't",
+      6.043,
+      6.343
+     ],
+     [
+      "check",
+      6.343,
+      6.583
+     ],
+     [
+      "your",
+      6.583,
+      6.673
+     ],
+     [
+      "CV.",
+      6.673,
+      7.193
+     ]
+    ]
+   },
+   {
+    "text": "'I can't afford to stop working.",
+    "entry": 3,
+    "hook": false,
+    "words": [
+     [
+      "'I",
+      8.109,
+      8.189
+     ],
+     [
+      "can't",
+      8.189,
+      8.449
+     ],
+     [
+      "afford",
+      8.449,
+      8.759
+     ],
+     [
+      "to",
+      8.759,
+      8.829
+     ],
+     [
+      "stop",
+      8.829,
+      9.179
+     ],
+     [
+      "working.",
+      9.179,
+      9.619
+     ]
+    ]
+   },
+   {
+    "text": "But I probably should.'",
+    "entry": 3,
+    "hook": false,
+    "words": [
+     [
+      "But",
+      9.889,
+      10.009
+     ],
+     [
+      "I",
+      10.009,
+      10.119
+     ],
+     [
+      "probably",
+      10.119,
+      10.609
+     ],
+     [
+      "should.'",
+      10.609,
+      11.009
+     ]
+    ]
+   },
+   {
+    "text": "People kept writing that.",
+    "entry": 4,
+    "hook": false,
+    "words": [
+     [
+      "People",
+      11.613,
+      11.933
+     ],
+     [
+      "kept",
+      11.933,
+      12.253
+     ],
+     [
+      "writing",
+      12.253,
+      12.643
+     ],
+     [
+      "that.",
+      12.643,
+      12.983
+     ]
+    ]
+   },
+   {
+    "text": "So we didn't build an app that tells you to quit.",
+    "entry": 4,
+    "hook": false,
+    "words": [
+     [
+      "So",
+      13.253,
+      13.423
+     ],
+     [
+      "we",
+      13.423,
+      13.523
+     ],
+     [
+      "didn't",
+      13.523,
+      13.743
+     ],
+     [
+      "build",
+      13.743,
+      13.963
+     ],
+     [
+      "an",
+      13.963,
+      14.063
+     ],
+     [
+      "app",
+      14.063,
+      14.363
+     ],
+     [
+      "that",
+      14.363,
+      14.503
+     ],
+     [
+      "tells",
+      14.503,
+      14.803
+     ],
+     [
+      "you",
+      14.803,
+      14.863
+     ],
+     [
+      "to",
+      14.863,
+      14.933
+     ],
+     [
+      "quit.",
+      14.933,
+      15.333
+     ]
+    ]
+   },
+   {
+    "text": "Doula is for people who have to stay.",
+    "entry": 5,
+    "hook": false,
+    "words": [
+     [
+      "Doula",
+      15.999,
+      16.499
+     ],
+     [
+      "is",
+      16.499,
+      16.759
+     ],
+     [
+      "for",
+      16.759,
+      16.869
+     ],
+     [
+      "people",
+      16.869,
+      17.229
+     ],
+     [
+      "who",
+      17.229,
+      17.349
+     ],
+     [
+      "have",
+      17.349,
+      17.539
+     ],
+     [
+      "to",
+      17.539,
+      17.639
+     ],
+     [
+      "stay.",
+      17.639,
+      18.039
+     ]
+    ]
+   },
+   {
+    "text": "It links stress to your calendar,",
+    "entry": 6,
+    "hook": false,
+    "words": [
+     [
+      "It",
+      18.474,
+      18.604
+     ],
+     [
+      "links",
+      18.604,
+      18.914
+     ],
+     [
+      "stress",
+      18.914,
+      19.244
+     ],
+     [
+      "to",
+      19.244,
+      19.334
+     ],
+     [
+      "your",
+      19.334,
+      19.424
+     ],
+     [
+      "calendar,",
+      19.424,
+      19.994
+     ]
+    ]
+   },
+   {
+    "text": "and protects the time",
+    "entry": 6,
+    "hook": false,
+    "words": [
+     [
+      "and",
+      20.344,
+      20.474
+     ],
+     [
+      "protects",
+      20.474,
+      20.894
+     ],
+     [
+      "the",
+      20.894,
+      20.984
+     ],
+     [
+      "time",
+      20.984,
+      21.374
+     ]
+    ]
+   },
+   {
+    "text": "around the meetings you can't escape.",
+    "entry": 6,
+    "hook": false,
+    "words": [
+     [
+      "around",
+      21.374,
+      21.634
+     ],
+     [
+      "the",
+      21.634,
+      21.694
+     ],
+     [
+      "meetings",
+      21.694,
+      22.164
+     ],
+     [
+      "you",
+      22.164,
+      22.244
+     ],
+     [
+      "can't",
+      22.244,
+      22.554
+     ],
+     [
+      "escape.",
+      22.554,
+      23.054
+     ]
+    ]
+   }
+  ],
+  "voice": true
+ },
+ "11": {
+  "name": "early-access",
   "beat": 0.65838,
   "reveal": 2.634,
-  "voEnd": 6.013,
-  "logo": 7.242,
-  "end": 9.442,
+  "voEnd": 18.51,
+  "logo": 19.751,
+  "end": 21.951,
   "lines": [
    {
     "text": "looking for people with way too many meetings",
+    "entry": 0,
     "hook": true,
     "words": [
      [
@@ -1451,11 +4446,11 @@
      [
       "too",
       1.39,
-      1.58
+      1.59
      ],
      [
       "many",
-      1.58,
+      1.59,
       1.76
      ],
      [
@@ -1466,812 +4461,268 @@
     ]
    },
    {
-    "text": "Doula's in early access.",
+    "text": "Managers. Consultants. Founders.",
+    "entry": 1,
     "hook": false,
     "words": [
      [
-      "Doula's",
-      2.754,
-      3.134
+      "Managers.",
+      2.764,
+      3.394
      ],
      [
-      "in",
-      3.134,
-      3.294
+      "Consultants.",
+      3.394,
+      4.293
      ],
      [
-      "early",
-      3.294,
-      3.534
-     ],
-     [
-      "access.",
-      3.534,
-      4.104
+      "Founders.",
+      4.293,
+      4.914
      ]
     ]
    },
    {
-    "text": "Early members get two months free.",
+    "text": "Anyone who forgot lunch.",
+    "entry": 1,
     "hook": false,
     "words": [
      [
-      "Early",
-      4.333,
-      4.583
-     ],
-     [
-      "members",
-      4.583,
-      5.033
-     ],
-     [
-      "get",
-      5.033,
-      5.213
-     ],
-     [
-      "two",
+      "Anyone",
       5.213,
-      5.373
+      5.504
      ],
      [
-      "months",
-      5.373,
-      5.643
+      "who",
+      5.504,
+      5.623
      ],
      [
-      "free.",
-      5.643,
-      5.973
-     ]
-    ]
-   }
-  ],
-  "voice": true
- },
- "5.1b": {
-  "name": "early-access-3-months",
-  "beat": 0.65838,
-  "reveal": 2.634,
-  "voEnd": 6.109,
-  "logo": 7.242,
-  "end": 9.442,
-  "lines": [
-   {
-    "text": "looking for people with way too many meetings",
-    "hook": true,
-    "words": [
-     [
-      "looking",
-      0.23,
-      0.52
+      "forgot",
+      5.623,
+      5.984
      ],
      [
-      "for",
-      0.52,
-      0.67
-     ],
-     [
-      "people",
-      0.67,
-      1.02
-     ],
-     [
-      "with",
-      1.02,
-      1.19
-     ],
-     [
-      "way",
-      1.19,
-      1.39
-     ],
-     [
-      "too",
-      1.39,
-      1.58
-     ],
-     [
-      "many",
-      1.58,
-      1.76
-     ],
-     [
-      "meetings",
-      1.76,
-      2.32
+      "lunch.",
+      5.984,
+      6.354
      ]
     ]
    },
    {
-    "text": "Doula's in early access.",
+    "text": "Doula is an iPhone app.",
+    "entry": 2,
     "hook": false,
     "words": [
      [
-      "Doula's",
-      2.754,
-      3.134
+      "Doula",
+      6.897,
+      7.177
+     ],
+     [
+      "is",
+      7.177,
+      7.327
+     ],
+     [
+      "an",
+      7.327,
+      7.447
+     ],
+     [
+      "iPhone",
+      7.447,
+      7.957
+     ],
+     [
+      "app.",
+      7.957,
+      8.247
+     ]
+    ]
+   },
+   {
+    "text": "It reads your heart rate from Apple Health,",
+    "entry": 3,
+    "hook": false,
+    "words": [
+     [
+      "It",
+      8.509,
+      8.649
+     ],
+     [
+      "reads",
+      8.649,
+      8.939
+     ],
+     [
+      "your",
+      8.939,
+      9.039
+     ],
+     [
+      "heart",
+      9.039,
+      9.379
+     ],
+     [
+      "rate",
+      9.379,
+      9.649
+     ],
+     [
+      "from",
+      9.649,
+      9.849
+     ],
+     [
+      "Apple",
+      9.849,
+      10.179
+     ],
+     [
+      "Health,",
+      10.179,
+      10.599
+     ]
+    ]
+   },
+   {
+    "text": "finds the meetings behind your stress,",
+    "entry": 3,
+    "hook": false,
+    "words": [
+     [
+      "finds",
+      10.889,
+      11.339
+     ],
+     [
+      "the",
+      11.339,
+      11.429
+     ],
+     [
+      "meetings",
+      11.429,
+      11.879
+     ],
+     [
+      "behind",
+      11.879,
+      12.259
+     ],
+     [
+      "your",
+      12.259,
+      12.349
+     ],
+     [
+      "stress,",
+      12.349,
+      12.889
+     ]
+    ]
+   },
+   {
+    "text": "and protects the time around them.",
+    "entry": 3,
+    "hook": false,
+    "words": [
+     [
+      "and",
+      13.099,
+      13.249
+     ],
+     [
+      "protects",
+      13.249,
+      13.699
+     ],
+     [
+      "the",
+      13.699,
+      13.779
+     ],
+     [
+      "time",
+      13.779,
+      14.119
+     ],
+     [
+      "around",
+      14.119,
+      14.439
+     ],
+     [
+      "them.",
+      14.439,
+      14.649
+     ]
+    ]
+   },
+   {
+    "text": "It's in early access.",
+    "entry": 4,
+    "hook": false,
+    "words": [
+     [
+      "It's",
+      15.307,
+      15.447
      ],
      [
       "in",
-      3.134,
-      3.294
+      15.447,
+      15.617
      ],
      [
       "early",
-      3.294,
-      3.534
+      15.617,
+      15.887
      ],
      [
       "access.",
-      3.534,
-      4.104
+      15.887,
+      16.487
      ]
     ]
    },
    {
     "text": "Early members get three months free.",
+    "entry": 4,
     "hook": false,
     "words": [
      [
       "Early",
-      4.323,
-      4.573
+      16.787,
+      17.017
      ],
      [
       "members",
-      4.573,
-      5.033
+      17.017,
+      17.397
      ],
      [
       "get",
-      5.033,
-      5.213
+      17.397,
+      17.577
      ],
      [
       "three",
-      5.213,
-      5.443
+      17.577,
+      17.827
      ],
      [
       "months",
-      5.443,
-      5.713
+      17.827,
+      18.097
      ],
      [
       "free.",
-      5.713,
-      6.073
-     ]
-    ]
-   }
-  ],
-  "voice": true
- },
- "6.1": {
-  "name": "working-christmas",
-  "beat": 0.59366,
-  "reveal": 3.562,
-  "voEnd": 6.696,
-  "logo": 8.311,
-  "end": 10.511,
-  "lines": [
-   {
-    "text": "working christmas",
-    "hook": true,
-    "words": [
-     [
-      "working",
-      0.23,
-      0.61
-     ],
-     [
-      "christmas",
-      0.61,
-      1.17
-     ]
-    ]
-   },
-   {
-    "text": "while everyone posts family photos",
-    "hook": true,
-    "words": [
-     [
-      "while",
-      1.382,
-      1.492
-     ],
-     [
-      "everyone",
-      1.492,
-      1.902
-     ],
-     [
-      "posts",
-      1.902,
-      2.232
-     ],
-     [
-      "family",
-      2.232,
-      2.532
-     ],
-     [
-      "photos",
-      2.532,
-      3.132
-     ]
-    ]
-   },
-   {
-    "text": "You can't move the shift.",
-    "hook": false,
-    "words": [
-     [
-      "You",
-      3.682,
-      3.802
-     ],
-     [
-      "can't",
-      3.802,
-      4.052
-     ],
-     [
-      "move",
-      4.052,
-      4.222
-     ],
-     [
-      "the",
-      4.222,
-      4.302
-     ],
-     [
-      "shift.",
-      4.302,
-      4.782
-     ]
-    ]
-   },
-   {
-    "text": "Doula protects the time after it.",
-    "hook": false,
-    "words": [
-     [
-      "Doula",
-      5.0,
-      5.32
-     ],
-     [
-      "protects",
-      5.32,
-      5.77
-     ],
-     [
-      "the",
-      5.77,
-      5.85
-     ],
-     [
-      "time",
-      5.85,
-      6.15
-     ],
-     [
-      "after",
-      6.15,
-      6.47
-     ],
-     [
-      "it.",
-      6.47,
-      6.66
-     ]
-    ]
-   }
-  ],
-  "voice": true
- },
- "6.2": {
-  "name": "year-end-review",
-  "beat": 0.52341,
-  "reveal": 3.14,
-  "voEnd": 6.952,
-  "logo": 8.375,
-  "end": 10.575,
-  "lines": [
-   {
-    "text": "someone wrote they can't even open their appraisal",
-    "hook": true,
-    "words": [
-     [
-      "someone",
-      0.23,
-      0.61
-     ],
-     [
-      "wrote",
-      0.61,
-      1.0
-     ],
-     [
-      "they",
-      1.0,
-      1.11
-     ],
-     [
-      "can't",
-      1.11,
-      1.44
-     ],
-     [
-      "even",
-      1.44,
-      1.67
-     ],
-     [
-      "open",
-      1.67,
-      1.97
-     ],
-     [
-      "their",
-      1.97,
-      2.11
-     ],
-     [
-      "appraisal",
-      2.11,
-      2.67
-     ]
-    ]
-   },
-   {
-    "text": "Review week?",
-    "hook": false,
-    "words": [
-     [
-      "Review",
-      3.27,
-      3.6
-     ],
-     [
-      "week?",
-      3.6,
-      4.0
-     ]
-    ]
-   },
-   {
-    "text": "Doula adds prep before",
-    "hook": false,
-    "words": [
-     [
-      "Doula",
-      4.349,
-      4.599
-     ],
-     [
-      "adds",
-      4.599,
-      4.919
-     ],
-     [
-      "prep",
-      4.919,
-      5.159
-     ],
-     [
-      "before",
-      5.159,
-      5.619
-     ]
-    ]
-   },
-   {
-    "text": "and recovery after.",
-    "hook": false,
-    "words": [
-     [
-      "and",
-      5.788,
-      5.918
-     ],
-     [
-      "recovery",
-      5.918,
-      6.408
-     ],
-     [
-      "after.",
-      6.408,
-      6.898
-     ]
-    ]
-   }
-  ],
-  "voice": true
- },
- "6.3": {
-  "name": "can-we-chat",
-  "beat": 0.725,
-  "reveal": 5.8,
-  "voEnd": 0,
-  "logo": 8.7,
-  "end": 10.9,
-  "lines": [],
-  "voice": false
- },
- "6.4": {
-  "name": "on-all-day",
-  "beat": 0.72237,
-  "reveal": 2.889,
-  "voEnd": 6.939,
-  "logo": 7.946,
-  "end": 10.146,
-  "lines": [
-   {
-    "text": "being good at your job",
-    "hook": true,
-    "words": [
-     [
-      "being",
-      0.22,
-      0.43
-     ],
-     [
-      "good",
-      0.43,
-      0.65
-     ],
-     [
-      "at",
-      0.65,
-      0.71
-     ],
-     [
-      "your",
-      0.71,
-      0.83
-     ],
-     [
-      "job",
-      0.83,
-      1.27
-     ]
-    ]
-   },
-   {
-    "text": "isn't the hard part",
-    "hook": true,
-    "words": [
-     [
-      "isn't",
-      1.531,
-      1.761
-     ],
-     [
-      "the",
-      1.761,
-      1.831
-     ],
-     [
-      "hard",
-      1.831,
-      2.151
-     ],
-     [
-      "part",
-      2.151,
-      2.581
-     ]
-    ]
-   },
-   {
-    "text": "It's being 'on' all day.",
-    "hook": false,
-    "words": [
-     [
-      "It's",
-      3.019,
-      3.21
-     ],
-     [
-      "being",
-      3.21,
-      3.46
-     ],
-     [
-      "'on'",
-      3.46,
-      3.579
-     ],
-     [
-      "all",
-      3.579,
-      3.769
-     ],
-     [
-      "day.",
-      3.769,
-      4.12
-     ]
-    ]
-   },
-   {
-    "text": "Doula adds recovery after back-to-backs.",
-    "hook": false,
-    "words": [
-     [
-      "Doula",
-      4.623,
-      4.883
-     ],
-     [
-      "adds",
-      4.883,
-      5.243
-     ],
-     [
-      "recovery",
-      5.243,
-      5.803
-     ],
-     [
-      "after",
-      5.803,
-      6.113
-     ],
-     [
-      "back-to-backs.",
-      6.113,
-      6.893
-     ]
-    ]
-   }
-  ],
-  "voice": true
- },
- "6.5": {
-  "name": "no-time-to-eat",
-  "beat": 0.49113,
-  "reveal": 2.947,
-  "voEnd": 5.702,
-  "logo": 6.876,
-  "end": 9.076,
-  "lines": [
-   {
-    "text": "'no time to eat,",
-    "hook": true,
-    "words": [
-     [
-      "'no",
-      0.23,
-      0.46
-     ],
-     [
-      "time",
-      0.46,
-      0.75
-     ],
-     [
-      "to",
-      0.75,
-      0.88
-     ],
-     [
-      "eat,",
-      0.88,
-      1.24
-     ]
-    ]
-   },
-   {
-    "text": "no time to pee'",
-    "hook": true,
-    "words": [
-     [
-      "no",
-      1.46,
-      1.7
-     ],
-     [
-      "time",
-      1.7,
-      2.01
-     ],
-     [
-      "to",
-      2.01,
-      2.11
-     ],
-     [
-      "pee'",
-      2.11,
-      2.51
-     ]
-    ]
-   },
-   {
-    "text": "Doula finds the free gaps",
-    "hook": false,
-    "words": [
-     [
-      "Doula",
-      3.067,
-      3.327
-     ],
-     [
-      "finds",
-      3.327,
-      3.677
-     ],
-     [
-      "the",
-      3.677,
-      3.747
-     ],
-     [
-      "free",
-      3.747,
-      3.967
-     ],
-     [
-      "gaps",
-      3.967,
-      4.437
-     ]
-    ]
-   },
-   {
-    "text": "and books you a break.",
-    "hook": false,
-    "words": [
-     [
-      "and",
-      4.645,
-      4.815
-     ],
-     [
-      "books",
-      4.815,
-      5.075
-     ],
-     [
-      "you",
-      5.075,
-      5.165
-     ],
-     [
-      "a",
-      5.165,
-      5.215
-     ],
-     [
-      "break.",
-      5.215,
-      5.655
-     ]
-    ]
-   }
-  ],
-  "voice": true
- },
- "6.6": {
-  "name": "ai-manager",
-  "beat": 0.58,
-  "reveal": 5.8,
-  "voEnd": 0,
-  "logo": 8.7,
-  "end": 10.9,
-  "lines": [],
-  "voice": false
- },
- "6.7": {
-  "name": "the-commute",
-  "beat": 0.66667,
-  "reveal": 4.0,
-  "voEnd": 0,
-  "logo": 9.333,
-  "end": 11.533,
-  "lines": [],
-  "voice": false
- },
- "6.8": {
-  "name": "cant-afford-to-stop",
-  "beat": 0.795,
-  "reveal": 3.18,
-  "voEnd": 5.385,
-  "logo": 7.155,
-  "end": 9.355,
-  "lines": [
-   {
-    "text": "Doula is for people who have to stay.",
-    "hook": false,
-    "words": [
-     [
-      "Doula",
-      3.31,
-      3.81
-     ],
-     [
-      "is",
-      3.81,
-      4.07
-     ],
-     [
-      "for",
-      4.07,
-      4.18
-     ],
-     [
-      "people",
-      4.18,
-      4.54
-     ],
-     [
-      "who",
-      4.54,
-      4.66
-     ],
-     [
-      "have",
-      4.66,
-      4.85
-     ],
-     [
-      "to",
-      4.85,
-      4.95
-     ],
-     [
-      "stay.",
-      4.95,
-      5.35
-     ]
-    ]
-   }
-  ],
-  "voice": true
- },
- "7.1": {
-  "name": "on-paper-promoted",
-  "beat": 0.66,
-  "reveal": 5.28,
-  "voEnd": 7.006,
-  "logo": 9.24,
-  "end": 11.44,
-  "lines": [
-   {
-    "text": "Burnout doesn't check your CV.",
-    "hook": false,
-    "words": [
-     [
-      "Burnout",
-      5.4,
-      5.81
-     ],
-     [
-      "doesn't",
-      5.81,
-      6.11
-     ],
-     [
-      "check",
-      6.11,
-      6.35
-     ],
-     [
-      "your",
-      6.35,
-      6.44
-     ],
-     [
-      "CV.",
-      6.44,
-      6.96
+      18.097,
+      18.477
      ]
     ]
    }

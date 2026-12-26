@@ -7,8 +7,7 @@ import {mkdirSync, readFileSync, rmSync, statSync} from 'node:fs';
 import path from 'node:path';
 
 const scripts = JSON.parse(readFileSync('scripts.json', 'utf8'));
-const first = ['6.1', '6.2'], all = Object.keys(scripts).filter((k) => k !== '_doc');
-const ids = process.argv.slice(2).length ? process.argv.slice(2) : [...first, ...all.filter((i) => !first.includes(i))];
+const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(scripts).filter((k) => k !== '_doc').sort();
 const browserExecutable = process.env.REMOTION_BROWSER ?? (process.platform === 'linux' ? '/opt/pw-browsers/chromium_headless_shell' : undefined);
 const LUFS = -14, PEAK = -1.5;
 mkdirSync('out', {recursive: true});
@@ -18,7 +17,7 @@ const browser = await openBrowser('chrome', {browserExecutable});
 for (const id of ids) {
   const t0 = Date.now(), slug = scripts[id].name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const raw = `out/.${id}.raw.mp4`, out = `out/${id}-${slug}.mp4`;
-  const composition = await selectComposition({serveUrl, id: 'v' + id.replace('.', '-'), puppeteerInstance: browser, browserExecutable});
+  const composition = await selectComposition({serveUrl, id: 'v' + id, puppeteerInstance: browser, browserExecutable});
   await renderMedia({composition, serveUrl, outputLocation: raw, codec: 'h264', crf: 16, pixelFormat: 'yuv420p', colorSpace: 'bt709', imageFormat: 'jpeg', jpegQuality: 95, audioCodec: 'aac', audioBitrate: '320k', sampleRate: 48000, x264Preset: 'medium', concurrency: Number(process.env.CONCURRENCY ?? 4), puppeteerInstance: browser, browserExecutable, logLevel: 'error'});
   const probe = spawnSync('ffmpeg', ['-hide_banner', '-i', raw, '-af', `loudnorm=I=${LUFS}:TP=${PEAK}:LRA=11:print_format=json`, '-f', 'null', '-'], {encoding: 'utf8'}).stderr;
   const m = JSON.parse(probe.slice(probe.lastIndexOf('{'), probe.lastIndexOf('}') + 1));

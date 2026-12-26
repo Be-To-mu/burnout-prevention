@@ -154,21 +154,34 @@ def track(vid, s, tm):
     up = noise(.7, 21)*np.linspace(0, 1, int(.7*SR))**2.6; play(filt(up, "bandpass", [900, 7000]), rev-.7, .1, .6)
     B = s["b"]; prog = PROG[B]; nB = int(round((logo-rev)/beat))
     play(filt(noise(1.1, 22)*np.exp(-T(1.1)*5), "highpass", 5600), rev, .06, .6)
+    # long films need chapters: lift, melody, a breath without drums, then everything; the last bars open up for the logo
     for k in range(nB):
-        t = rev + k*beat; r, ch = prog[(k//2) % 4]; r0 = root + r
+        t = rev + k*beat; left = nB-k; ch = (k//16) % 4; last = left <= 4
+        full, melody, high, breath = ch in (0, 1, 3) and not last, ch in (1, 3) or nB < 20, ch == 3, ch == 2 and left > 6
+        r, notes = prog[((k//2) + (2 if breath else 0)) % 4]; r0 = root + r
         if k % 2 == 0:
-            for j, c in enumerate(ch): play((epiano if B == "groove" else felt)(root+(c if B == "groove" else c), 2.*beat+.5), t+.012*j, .13 if B == "groove" else .2, .5)
-            put(low, pad(root+ch[0], 2*beat+.3), t, .1); put(low, pad(root+ch[1], 2*beat+.3), t, .08)
+            for j, c in enumerate(notes): play((epiano if B == "groove" else felt)(root+c, 2.*beat+.5), t+.012*j, .13 if B == "groove" else .2, .5)
+            for c in notes[:2]: put(low, pad(root+c, 2*beat+.3), t, .14 if breath else .09)
+        if k and k % 16 == 0: play(filt(noise(1.1, 22+k)*np.exp(-T(1.1)*5), "highpass", 5600), t, .045, .6)
         if B == "groove":
-            hit(t, 1.); play(bass(r0-12, beat*.45), t, .42, 0); play(bass(r0-12+(12 if k % 4 == 3 else 0), beat*.3), t+beat*.62, .3, 0)
-            if k % 2: play(snap(k), t, .42)
-            play(hat(.05, k), t+beat*.5, .3); play(shaker(k), t+beat*.25, .16); play(shaker(k+9), t+beat*.75, .16)
-            for h, o in ((0, 0), (1, .5), (2, .75)):
-                if rng.random() < .8: play(kalimba(root+12+pent[(k*3+h*2+int(rng.integers(0, 2))) % 8]), t+beat*o, .2, .5)
+            if breath:
+                for h in range(4): play(pizz(root+12+(notes*2)[h + (k % 2)*2], .4), t+beat*h/4, .17, .45)
+                play(bass(r0-12, beat*.9), t, .3, 0); play(shaker(k), t+beat*.5, .14)
+                if k % 2: play(rim(), t, .2)
+                if k % 16 == 15: [play(snap(k+q), t+beat*q/4, .12+.07*q) for q in range(4)]
+            else:
+                hit(t, 1. if full else .7); play(bass(r0-12, beat*.45), t, .42, 0); play(bass(r0-12+(12 if k % 4 == 3 else 0), beat*.3), t+beat*.62, .3, 0)
+                if k % 2 and not last: play(snap(k), t, .42)
+                play(hat(.05, k), t+beat*.5, .3 if full else .18); play(shaker(k), t+beat*.25, .16); play(shaker(k+9), t+beat*.75, .16)
+                if high: play(hat(.09, k+3), t+beat*.75, .12)
+                for h, o in ((0, 0), (1, .5), (2, .75)):
+                    if rng.random() < (.85 if melody else .4): play(kalimba(root+12+(12 if high and h else 0)+pent[(k*3+h*2+int(rng.integers(0, 2))) % 8]), t+beat*o, .17 if high else .2, .5)
         else:
             play(bass(r0-12, beat*.9), t, .26, 0); play(felt(root+12+pent[(k*3) % 8]), t+beat*.5, .15, .8)
-            if k % 2 == 0: hit(t, .5)
-            else: play(rim(), t, .16)
+            if melody and k % 2: play(kalimba(root+12+pent[(k*5+1) % 8]), t+beat*.25, .13, .8)
+            if high: play(kalimba(root+24+pent[(k*3+2) % 5]), t+beat*.75, .08, .9)
+            if not breath: hit(t, .5 if ch else .4) if k % 2 == 0 else play(rim(), t, .16)
+            if high or ch == 1: play(shaker(k), t+beat*.5, .12); play(shaker(k+5), t, .08)
             if A == "sleigh": play(sleigh(k), t, .14, .5); play(sleigh(k), t+beat/2, .08, .5)
     # resolve on the logo: four stones, four notes
     for j, c in enumerate((0, 7, 12, 16)): play(kalimba(root+12+c, 2.2), logo+j*.13, .4, .8)

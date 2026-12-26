@@ -1,6 +1,6 @@
 import React from 'react';
 import {Abs, C, SANS, SERIF, clamp, lerp} from './lib';
-import {Kind, kinds} from './ui';
+import {Kind, kinds} from './props';
 
 /** [day 0-4, top 0-1, height 0-1, kind] */
 export type WE = [number, number, number, Kind?];
