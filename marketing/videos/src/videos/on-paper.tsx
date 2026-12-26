@@ -48,7 +48,7 @@ const Promoted: React.FC = () => {
           </Abs>
           <svg width={1080} height={1920} style={{position: 'absolute', inset: 0}}><path d="M-20 1270H210L250 1210L290 1270H350L392 1330L450 850L530 1610L590 1220L630 1270H690L730 1205L770 1270H830L880 960L950 1450L985 1270H1100" fill="none" stroke="#E2502E" strokeWidth={17} strokeLinejoin="round" strokeLinecap="round" pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - slash} opacity={slash > 0 ? 1 : 0} /></svg>
         </Fill>
-        <Phone x={148 + (1 - swap) * 1100} y={740} z={1.94} time="15:02" overlay={<Tap at={tap} x={78} y={312} />}>
+        <Phone x={148 + (1 - swap) * 1100} y={740} z={1.94} time="15:02" overlay={<Tap at={tap} x={78} y={333} />}>
           <div style={{transform: `translateY(${-go(t, at('cv', 0, 1) + 0.6, 0.6, ease.inOut) * 178}px)`}}><ProposalScreen tapAt={tap} inn={at('cv', 0, 1) + 0.3} why="Client calls go with a higher heart rate for you." /></div>
         </Phone>
       </When>
