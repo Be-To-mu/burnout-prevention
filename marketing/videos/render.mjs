@@ -14,10 +14,13 @@ mkdirSync('out', {recursive: true});
 
 const serveUrl = await bundle({entryPoint: path.resolve('src/index.ts')});
 const browser = await openBrowser('chrome', {browserExecutable});
+// DRAFT=1: small, silent, 10 frames a second, to check movement in seconds instead of minutes.
+const draft = process.env.DRAFT;
 for (const id of ids) {
   const t0 = Date.now(), slug = scripts[id].name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const raw = `out/.${id}.raw.mp4`, out = `out/${id}-${slug}.mp4`;
   const composition = await selectComposition({serveUrl, id: 'v' + id, puppeteerInstance: browser, browserExecutable});
+  if (draft) { await renderMedia({composition, serveUrl, outputLocation: `out/draft-${id}.mp4`, codec: 'h264', scale: 0.25, everyNthFrame: 6, muted: true, concurrency: Number(process.env.CONCURRENCY ?? 4), puppeteerInstance: browser, browserExecutable, logLevel: 'error'}); console.log(`out/draft-${id}.mp4`); continue; }
   await renderMedia({composition, serveUrl, outputLocation: raw, codec: 'h264', crf: 16, pixelFormat: 'yuv420p', colorSpace: 'bt709', imageFormat: 'jpeg', jpegQuality: 95, audioCodec: 'aac', audioBitrate: '320k', sampleRate: 48000, x264Preset: 'medium', concurrency: Number(process.env.CONCURRENCY ?? 4), puppeteerInstance: browser, browserExecutable, logLevel: 'error'});
   const probe = spawnSync('ffmpeg', ['-hide_banner', '-i', raw, '-af', `loudnorm=I=${LUFS}:TP=${PEAK}:LRA=11:print_format=json`, '-f', 'null', '-'], {encoding: 'utf8'}).stderr;
   const m = JSON.parse(probe.slice(probe.lastIndexOf('{'), probe.lastIndexOf('}') + 1));

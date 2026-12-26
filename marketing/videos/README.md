@@ -15,7 +15,7 @@ npm run verify                                       # size, length, loudness
 
 The models directory needs `kokoro-v1.0.onnx` and `voices-v1.0.bin` from the [kokoro-onnx `model-files-v1.0` release](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0). `ffmpeg` must be installed. Set `REMOTION_BROWSER` to use a particular Chrome.
 
-`npm run studio` opens a live preview. `npm run stills -- sheet.png 03@0,3.2 04@5` makes a contact sheet, and `screens@0,1,2` shows the rebuilt app screens one by one. `node taps.mjs 03` reports which button every fingertip lands on.
+`npm run studio` opens a live preview. `npm run stills -- sheet.png 03@0,3.2 04@5` makes a contact sheet, and `screens@0,1,2` shows the rebuilt app screens one by one. `node taps.mjs 03` reports which button every fingertip lands on. `DRAFT=1 node render.mjs 03` writes a small silent draft in seconds.
 
 ## The app screens and their data
 

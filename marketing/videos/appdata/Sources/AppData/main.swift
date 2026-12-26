@@ -36,7 +36,9 @@ var events: [CalEvent] = []
 var day = cal.startOfDay(for: from)
 while day < now.addingTimeInterval(21 * 86400) {
     let wd = cal.component(.weekday, from: day)
-    for (w, at, mins, title, people, mine) in week where w == wd {
+    for (w, at, mins, title, everyone, organised) in week where w == wd {
+        // Marc joined two weeks ago, so he is on his way to three flags but not there yet.
+        let early = day < date("2026-11-16 00:00"), people = early ? everyone.filter { $0 != marc } : everyone, mine = organised || people.isEmpty
         let p = at.split(separator: ":").map { Int($0)! }
         let s = cal.date(bySettingHour: p[0], minute: p[1], second: 0, of: day)!
         events.append(CalEvent(id: "\(title)-\(Int(s.timeIntervalSince1970))", title: title, notes: "", start: s, end: s + Double(mins) * 60,
