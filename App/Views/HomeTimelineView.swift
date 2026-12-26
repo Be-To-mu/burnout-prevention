@@ -4,6 +4,42 @@ import SwiftUI
 /// What a tapped tile lights up on the graph for a moment.
 enum TimelineHighlight: Sendable { case meetings, active, peaks, recovery }
 
+private enum TimelineStyle: String, CaseIterable {
+    case line, contours, bars
+
+    var label: String {
+        switch self {
+        case .line: "Line"
+        case .contours: "Contours"
+        case .bars: "Bars"
+        }
+    }
+
+    /// Miniatures of the three plots, all on the same scale.
+    var icon: some View {
+        Canvas { context, _ in
+            if self == .bars {
+                for (i, height) in [6.0, 12, -5, 8, 4].enumerated() {
+                    let bar = CGRect(x: Double(i) * 5, y: 12 - max(0, height), width: 3, height: abs(height))
+                    context.fill(Path(roundedRect: bar, cornerRadius: 1.5), with: .foreground)
+                }
+            } else {
+                var curve = Path()
+                curve.move(to: CGPoint(x: 1, y: 12))
+                curve.addCurve(to: CGPoint(x: 12, y: 8), control1: CGPoint(x: 6, y: 12), control2: CGPoint(x: 5, y: -5))
+                curve.addCurve(to: CGPoint(x: 23, y: 7), control1: CGPoint(x: 17, y: 18), control2: CGPoint(x: 17, y: 6))
+                context.stroke(curve, with: .foreground, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                if self == .contours {
+                    for offset in [3.0, 6] {
+                        context.stroke(curve.offsetBy(dx: 0, dy: offset), with: .foreground, lineWidth: 1.2)
+                    }
+                }
+            }
+        }
+        .frame(width: 24, height: 18)
+    }
+}
+
 /// The home graph: drag to go back in time, pinch between one and seven days. The tiles and
 /// peak categories below always describe the stretch that is on screen.
 struct HomeTimelineCard: View {
@@ -22,8 +58,10 @@ struct HomeTimelineCard: View {
     /// A tapped tile pulses its part of the graph once, over 1.5 seconds.
     @State private var highlight: TimelineHighlight?
     @State private var pulseStart: Date?
+    @AppStorage("homeTimelineStyle") private var style = TimelineStyle.line
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var graphHeight = 340
+    @ScaledMetric(relativeTo: .footnote) private var nowWidth = 66
 
     private var shown: TimelineViewport {
         viewport ?? TimelineViewport(end: now, span: TimelineViewport.minSpan)
@@ -34,42 +72,80 @@ struct HomeTimelineCard: View {
         let summary = timeline.summary(in: vp.range)
         let tiers = timeline.tiers(in: vp.range)
         VStack(alignment: .leading, spacing: 0) {
-            graphCard(vp, summary: summary, tiers: tiers)
+            graphCard(vp, tiers: tiers)
             tiles(summary).padding(.top, 14)
             categories(tiers).padding(.top, 12)
         }
     }
 
-    private func graphCard(_ vp: TimelineViewport, summary: TimelineSummary, tiers: [PeakTierSummary]) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                axisLabel("↑ Stressed", color: Theme.stressText)
-                Spacer()
-                if vp.end < now - 300 {
-                    Button { withAnimation(.snappy) { viewport = nil } } label: {
-                        Text("Now →").font(.footnote.weight(.semibold)).foregroundStyle(Theme.moss)
-                            .padding(.horizontal, 12).frame(minHeight: 30).background(Theme.pale, in: Capsule())
+    private var stylePicker: some View {
+        HStack(spacing: 0) {
+            ForEach(TimelineStyle.allCases, id: \.self) { option in
+                Button { style = option } label: {
+                    option.icon
+                        .foregroundStyle(style == option ? Theme.sand : Theme.muted)
+                        .frame(width: 44, height: 32)
+                        .background(style == option ? Theme.moss : Color.clear, in: Capsule())
+                        .frame(height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(option.label) chart")
+                .accessibilityAddTraits(style == option ? .isSelected : [])
+            }
+        }
+        .padding(.horizontal, 3)
+        .background { Capsule().fill(Theme.sand).frame(height: 38) }
+    }
+
+    @ViewBuilder private func nowControl(_ vp: TimelineViewport) -> some View {
+        if vp.end < now - 300 {
+            Button { withAnimation(.snappy) { viewport = nil } } label: {
+                Text("Now →").font(.footnote.weight(.semibold)).foregroundStyle(Theme.moss)
+                    .padding(.horizontal, 10).frame(minHeight: 30).background(Theme.pale, in: Capsule())
+            }
+            .buttonStyle(.plain).frame(minHeight: 44)
+            .accessibilityLabel("Back to now")
+        } else {
+            Text("Now").font(.footnote.weight(.semibold)).foregroundStyle(Theme.muted)
+                .frame(minHeight: 44)
+        }
+    }
+
+    private func graphCard(_ vp: TimelineViewport, tiers: [PeakTierSummary]) -> some View {
+        // The whole-history scale is unchanged throughout a tile animation.
+        let scale = timeline.scale
+        return VStack(alignment: .leading, spacing: 0) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) {
+                    axisLabel("↑ Stressed", color: Theme.stressText).fixedSize()
+                    Spacer(minLength: 0)
+                    stylePicker
+                    Spacer(minLength: 0)
+                    nowControl(vp).fixedSize().frame(minWidth: nowWidth, alignment: .trailing)
+                }
+                VStack(spacing: 0) {
+                    stylePicker
+                    HStack {
+                        axisLabel("↑ Stressed", color: Theme.stressText)
+                        Spacer()
+                        nowControl(vp)
                     }
-                    .buttonStyle(.plain).frame(minHeight: 44)
-                    .accessibilityLabel("Back to now")
-                } else {
-                    Text("Now").font(.footnote.weight(.semibold)).foregroundStyle(Theme.muted)
-                        .padding(.horizontal, 12).frame(minHeight: 44)
                 }
             }
-            .frame(minHeight: 32)
+            .padding(.bottom, 8)
             GeometryReader { geo in
                 TimelineView(.animation(paused: pulseStart == nil)) { clock in
                     let elapsed = pulseStart.map { clock.date.timeIntervalSince($0) } ?? Self.pulse
-                    TimelineGraph(timeline: timeline, viewport: vp, now: now, earliest: earliest, selected: selected?.time,
-                                  highlight: highlight, intensity: elapsed < Self.pulse ? sin(.pi * elapsed / Self.pulse) : 0)
+                    TimelineGraph(timeline: timeline, style: style, scale: scale, viewport: vp, now: now, earliest: earliest,
+                                  selected: selected?.time, highlight: highlight, intensity: elapsed < Self.pulse ? sin(.pi * elapsed / Self.pulse) : 0)
                 }
                     .contentShape(Rectangle())
                     .onTapGesture { location in
                         guard geo.size.width > 0 else { return }
                         // Only peaks are tappable: the nearest dot within a finger's width.
                         let px = { (p: TimelinePeak) in CGFloat((p.time + StressTimeline.step / 2).timeIntervalSince(vp.range.start) / vp.span) * geo.size.width }
-                        let hit = timeline.peaks.filter { vp.range.contains($0.time) }
+                        let hit = timeline.peaks.filter { $0.time >= vp.range.start && $0.time < vp.range.end }
                             .map { ($0, abs(px($0) - location.x)) }.filter { $0.1 <= 22 }.min { $0.1 < $1.1 }?.0
                         selected = hit == selected ? nil : hit
                     }
@@ -171,8 +247,8 @@ struct HomeTimelineCard: View {
                 if i > 0 { Divider().overlay(Theme.line) }
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .firstTextBaseline) {
-                        Circle().fill(tierColor(t.tier)).frame(width: 9, height: 9).accessibilityHidden(true)
-                        Text(t.tier.label).font(.subheadline.weight(.semibold)).foregroundStyle(tierColor(t.tier))
+                        Circle().fill(t.tier.tint).frame(width: 9, height: 9).accessibilityHidden(true)
+                        Text(t.tier.label).font(.subheadline.weight(.semibold)).foregroundStyle(t.tier.tint)
                             .accessibilityAddTraits(.isHeader)
                         Spacer()
                         if t.count > 0 {
@@ -186,7 +262,7 @@ struct HomeTimelineCard: View {
                     ForEach(t.peaks, id: \.time) { p in
                         Button { selected = p == selected ? nil : p } label: {
                             Text(details(p)).font(.subheadline)
-                                .foregroundStyle(p == selected ? tierColor(t.tier) : Theme.ink)
+                                .foregroundStyle(p == selected ? t.tier.tint : Theme.ink)
                                 .fontWeight(p == selected ? .semibold : .regular)
                                 .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
                                 .padding(.leading, 17).contentShape(Rectangle())
@@ -200,15 +276,6 @@ struct HomeTimelineCard: View {
         }
         .padding(.horizontal, 14)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-    }
-
-    /// Three reds, deepest for the most stressful, so the categories are easy to tell apart.
-    private func tierColor(_ tier: PeakTier) -> Color {
-        switch tier {
-        case .most: Theme.mostStressed
-        case .more: Theme.stressText
-        case .stressful: Theme.attention
-        }
     }
 
     private func details(_ p: TimelinePeak) -> String {
@@ -229,9 +296,21 @@ func duration(_ seconds: TimeInterval) -> String {
     return minutes >= 60 ? "\(minutes / 60)h \(minutes % 60)m" : "\(minutes)m"
 }
 
-/// The drawing itself. Level ±3 maps to the top and bottom of the plot; the faint line in the middle is usual.
+private extension PeakTier {
+    var tint: Color {
+        switch self {
+        case .most: Theme.mostStressed
+        case .more: Theme.stressText
+        case .stressful: Theme.attention
+        }
+    }
+}
+
+/// Keep the time axis, event bands, baseline and hit targets common to all three plots.
 private struct TimelineGraph: View {
     let timeline: StressTimeline
+    let style: TimelineStyle
+    let scale: ClosedRange<Double>
     let viewport: TimelineViewport
     let now: Date
     let earliest: Date
@@ -239,7 +318,8 @@ private struct TimelineGraph: View {
     let highlight: TimelineHighlight?
     /// 0 to 1 and back during a tile's pulse.
     let intensity: Double
-    private let tickRow: CGFloat = 20
+    @ScaledMetric(relativeTo: .caption2) private var tickRow: CGFloat = 26
+    @ScaledMetric(relativeTo: .caption) private var peakInset: CGFloat = 36
 
     var body: some View {
         Canvas { ctx, size in
@@ -247,15 +327,16 @@ private struct TimelineGraph: View {
             let plot = CGRect(x: 0, y: 0, width: size.width, height: size.height - tickRow)
             let x = { (t: Date) -> CGFloat in plot.minX + CGFloat(t.timeIntervalSince(range.start) / range.duration) * plot.width }
             let span = range.duration
-            // Zoomed out, average into wider steps (about one per 3 points of width) so a week stays readable.
-            let bucket = max(StressTimeline.step, span / Double(max(1, plot.width / 3)))
+            // Clock-aligned buckets stay still while panning. Leave room between adjacent bars.
+            let spacing: CGFloat = style == .bars ? 6.5 : 3
+            let bucket = max(StressTimeline.step, span / Double(max(1, plot.width / spacing)))
             let points = timeline.smoothed(in: DateInterval(start: range.start - bucket, end: min(range.end + bucket, now)), bucket: bucket)
             let half = (points.count > 1 ? points[1].time.timeIntervalSince(points[0].time) : StressTimeline.step) / 2
             // One fixed scale for the whole history (so nothing jumps while scrolling), sized to what the
             // person's data actually uses: recovery rarely falls as far below usual as stress rises above it.
-            let hi = timeline.scale.upperBound, lo = timeline.scale.lowerBound
+            let hi = scale.upperBound, lo = scale.lowerBound
             let y = { (level: Double) -> CGFloat in
-                plot.minY + 6 + CGFloat((hi - min(hi, max(lo, level))) / (hi - lo)) * (plot.height - 12)
+                plot.minY + peakInset + CGFloat((hi - min(hi, max(lo, level))) / (hi - lo)) * (plot.height - peakInset - 6)
             }
             let zero = y(0)
             let band = { (i: DateInterval) -> CGRect in
@@ -263,18 +344,9 @@ private struct TimelineGraph: View {
                 return CGRect(x: a, y: plot.minY, width: max(0, b - a), height: plot.height)
             }
 
-            // Zones, days, meetings, activity and missing data, back to front.
-            ctx.fill(Path(CGRect(x: 0, y: plot.minY, width: plot.width, height: zero - plot.minY)), with: .color(Theme.stressText.opacity(0.035)))
-            ctx.fill(Path(CGRect(x: 0, y: zero, width: plot.width, height: plot.maxY - zero)), with: .color(Theme.oxygen.opacity(0.035)))
-            // The three stress bands above the line and three recovery bands below it, darker further out.
-            for (from, to, tint, alpha) in [(0.7, 1.0, Theme.attention, 0.16), (1.0, 1.645, Theme.stressText, 0.10), (1.645, 9.0, Theme.mostStressed, 0.06),
-                                            (-1.0, -0.7, Theme.oxygen, 0.07), (-1.645, -1.0, Theme.oxygen, 0.11), (-9.0, -1.645, Theme.oxygen, 0.16)] {
-                let a = max(plot.minY, y(to)), b = min(plot.maxY, y(from))
-                if b > a { ctx.fill(Path(CGRect(x: 0, y: a, width: plot.width, height: b - a)), with: .color(tint.opacity(alpha))) }
-            }
-            // Asleep: a soft band in the sleep colour. The moon comes later, one per night, beside the dates.
+            // Sleep, meetings and activity stay visible behind the graph.
             for z in timeline.asleep where z.end > range.start && z.start < range.end {
-                ctx.fill(Path(band(z)), with: .color(Theme.sleep.opacity(0.11)))
+                ctx.fill(Path(band(z)), with: .color(Theme.sleep.opacity(style == .line ? 0.065 : 0.11)))
             }
             // A tapped tile lights its part of the graph and dims the line for a moment.
             let lit = highlight == nil ? 0 : intensity
@@ -295,7 +367,8 @@ private struct TimelineGraph: View {
                              at: CGPoint(x: r.midX, y: plot.minY + 10))
                 }
             }
-            for gap in unknownRuns(in: range) {
+            let gaps = unknownRuns(in: range)
+            for gap in gaps {
                 let r = band(gap)
                 ctx.drawLayer { layer in
                     layer.clip(to: Path(r))
@@ -306,7 +379,11 @@ private struct TimelineGraph: View {
                 }
             }
             var center = Path(); center.move(to: CGPoint(x: 0, y: zero)); center.addLine(to: CGPoint(x: plot.width, y: zero))
-            ctx.stroke(center, with: .color(Theme.moss.opacity(0.18)), style: StrokeStyle(lineWidth: 0.7, dash: [3, 4]))
+            if style == .line {
+                ctx.stroke(center, with: .color(Theme.moss.opacity(0.42)), lineWidth: 0.9)
+            } else {
+                ctx.stroke(center, with: .color(Theme.moss.opacity(0.18)), style: StrokeStyle(lineWidth: 0.7, dash: [3, 4]))
+            }
 
             // Midnight lines. Along the bottom: "← older dates" at the left when there is more to scroll back to,
             // then hours (zoomed in) with the date at each midnight, or one date per day (zoomed out).
@@ -320,10 +397,11 @@ private struct TimelineGraph: View {
                 leftLimit = plot.minX + w + 8
             }
             func label(_ text: String, at px: CGFloat) {
-                let t = tick(text)
+                let t = Text(text).font(.caption2.monospacedDigit()).foregroundStyle(Theme.muted)
                 let w = ctx.resolve(t).measure(in: CGSize(width: 200, height: 40)).width
                 guard px - w / 2 >= leftLimit, px + w / 2 <= plot.maxX else { return }
                 ctx.draw(t, at: CGPoint(x: px, y: tickY))
+                leftLimit = px + w / 2 + 3
             }
             var day = cal.startOfDay(for: range.start)
             while day < range.end {
@@ -340,81 +418,210 @@ private struct TimelineGraph: View {
                 while t < range.end {
                     let hour = cal.component(.hour, from: t)
                     if hour % every == 0 {
-                        label(hour == 0 ? t.formatted(.dateTime.weekday(.abbreviated).day()).uppercased() : String(format: "%02d:00", hour), at: x(t))
+                        label(hour == 0 ? t.formatted(.dateTime.weekday(.abbreviated).day()) : String(format: "%02d:00", hour), at: x(t))
                     }
                     t += 3600
                 }
             }
-            let topY = plot.minY + 11
-
-            // One moon per night, at the top of its band.
+            // In Line, the moon sits just above the recovery fill.
+            let moonY = style == .line ? zero - tickRow * 0.65 : plot.minY + tickRow / 2
             for night in timeline.nights where night.end > range.start && night.start < range.end {
                 let r = band(night)
                 guard r.width > 14 else { continue }
                 let mx = r.midX
                 ctx.draw(Text(Image(systemName: "moon.fill")).font(.caption2).foregroundStyle(Theme.sleep.opacity(0.85)),
-                         at: CGPoint(x: mx, y: topY))
+                         at: CGPoint(x: mx, y: moonY))
             }
 
-            // The line: a soft glow, then the line itself, coloured by level and broken where there is no reading.
-            // Zoomed out, average into wider steps (about one per 3 points of width) so a week stays readable.
-            let visible = timeline.windows.filter { $0.start >= range.start - StressTimeline.step && $0.start <= range.end }
-            let levelAt = { (t: Date) -> Double? in points.last { $0.time <= t }?.level }
-            for (width, opacity) in [(CGFloat(7), 0.12), (CGFloat(2.2), 1.0)] {
-                for (a, b) in zip(points, points.dropFirst()) {
-                    guard let la = a.level, let lb = b.level else { continue }
-                    var seg = Path()
-                    seg.move(to: CGPoint(x: x(a.time + half), y: y(la)))
-                    seg.addLine(to: CGPoint(x: x(b.time + half), y: y(lb)))
-                    ctx.stroke(seg, with: .color(color((la + lb) / 2).opacity(opacity * dim)), style: StrokeStyle(lineWidth: width, lineCap: .round))
-                }
+            if let t = selected, range.contains(t), let m = timeline.meeting(at: t) {
+                ctx.stroke(Path(roundedRect: band(m.interval).insetBy(dx: 0.5, dy: 0.5), cornerRadius: 3),
+                           with: .color(Theme.calmText.opacity(0.7)), lineWidth: 1.2)
             }
 
-            // Peaks; the biggest one on screen gets a halo and its time.
-            let peaks = timeline.peaks.filter { range.contains($0.time) }
-            let top = peaks.max { $0.level < $1.level }
-            for p in peaks {
-                let c = CGPoint(x: x(p.time + StressTimeline.step / 2), y: y(levelAt(p.time) ?? p.level))
-                if p == top {
-                    ctx.fill(Path(ellipseIn: CGRect(x: c.x - 10, y: c.y - 10, width: 20, height: 20)), with: .color(Theme.stressText.opacity(0.18)))
-                    let flip = c.x > plot.maxX - 46
-                    ctx.draw(Text(p.time.time).font(.caption.weight(.semibold)).foregroundStyle(Theme.stressText),
-                             at: CGPoint(x: c.x + (flip ? -14 : 14), y: max(plot.minY + 8, c.y - 12)), anchor: flip ? .trailing : .leading)
-                }
+            var samples = points.map { sample in
+                sample.level.map { CGPoint(x: x(sample.time + half), y: y($0)) }
+            }
+            // Keep a short peak at its actual height in every style. In a wide bucket,
+            // averaging it with a subsequent recovery could put its dot below usual.
+            let peaks = timeline.peaks.filter { $0.time >= range.start && $0.time < range.end }
+            let focus = peaks.first { $0.time == selected } ?? peaks.max { $0.level < $1.level }
+            var markers: [(peak: TimelinePeak, index: Int)] = []
+            for peak in peaks {
+                guard let index = points.lastIndex(where: { $0.time <= peak.time }), let sample = samples[index] else { continue }
+                samples[index]?.y = min(sample.y, y(peak.level))
+                markers.append((peak, index))
+            }
+
+            // A partly filled bucket can straddle a gap. Leave the exact missing and active
+            // intervals blank, even when zoomed out to a week.
+            var trace = ctx
+            trace.clip(to: Path(plot))
+            var breaks = Path()
+            for interval in gaps + timeline.active where interval.intersects(range) {
+                breaks.addRect(band(interval))
+            }
+            if !breaks.isEmpty { trace.clip(to: breaks, options: .inverse) }
+            trace.opacity = dim
+            let stepWidth = CGFloat(2 * half / span) * plot.width
+            drawTrace(in: &trace, samples: samples, zero: zero, stepWidth: stepWidth, y: y)
+
+            // Draw the focused marker last so its time stays legible on dense days.
+            if let i = markers.firstIndex(where: { $0.peak == focus }) {
+                let focused = markers.remove(at: i)
+                markers.append(focused)
+            }
+            for (p, index) in markers {
+                guard var c = samples[index] else { continue }
+                c.x = min(plot.maxX - 4, max(4, c.x))
+                c.y = y(p.level)
+                let tint = style == .line ? PeakTier(level: p.level).tint : Theme.stressText
                 if highlight == .peaks, lit > 0 {
                     let r = 4 + 10 * lit
-                    ctx.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)), with: .color(Theme.stressText.opacity(0.35 * lit)))
+                    ctx.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)), with: .color(tint.opacity(0.35 * lit)))
                 }
-                ctx.fill(Path(ellipseIn: CGRect(x: c.x - 3.5, y: c.y - 3.5, width: 7, height: 7)), with: .color(Theme.stressText))
+                if p.time == selected {
+                    var guide = Path()
+                    guide.move(to: CGPoint(x: c.x, y: c.y + 8))
+                    guide.addLine(to: CGPoint(x: c.x, y: plot.maxY))
+                    ctx.stroke(guide, with: .color(Theme.ink.opacity(0.55)), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+                }
+                if p == focus {
+                    drawTime(p.time.time, above: c, tint: tint, samples: samples, in: &ctx, plot: plot)
+                }
+                let r: CGFloat = style == .line ? 4.8 : (p == focus ? 5 : 3.5)
+                let dot = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
+                ctx.fill(dot, with: .color(tint))
+                ctx.stroke(dot, with: .color(Theme.card), lineWidth: style == .line ? 1.9 : 1.5)
+                if p.time == selected {
+                    ctx.stroke(Path(ellipseIn: CGRect(x: c.x - 8, y: c.y - 8, width: 16, height: 16)),
+                               with: .color(tint), lineWidth: 1.5)
+                }
             }
 
-            // Now.
-            if range.end >= now - 300, let level = points.last(where: { $0.level != nil })?.level ?? visible.last(where: { $0.level != nil })?.level {
-                let c = CGPoint(x: min(plot.maxX - 4, x(now)), y: y(level))
-                ctx.fill(Path(ellipseIn: CGRect(x: c.x - 4.5, y: c.y - 4.5, width: 9, height: 9)), with: .color(Theme.ink))
-            }
-
-            // The tapped moment: a thin line, and its meeting outlined.
-            if let t = selected, range.contains(t) {
-                if let m = timeline.meeting(at: t) {
-                    ctx.stroke(Path(roundedRect: band(m.interval).insetBy(dx: 0.5, dy: 0.5), cornerRadius: 3),
-                               with: .color(Theme.calmText.opacity(0.7)), lineWidth: 1.2)
-                }
-                let py = y(levelAt(t) ?? 0)
-                ctx.stroke(Path(ellipseIn: CGRect(x: x(t + StressTimeline.step / 2) - 7, y: py - 7, width: 14, height: 14)),
-                           with: .color(Theme.stressText), lineWidth: 1.5)
-                let mx = x(t + StressTimeline.step / 2)
-                var mark = Path(); mark.move(to: CGPoint(x: mx, y: plot.minY)); mark.addLine(to: CGPoint(x: mx, y: py - 8))
-                ctx.stroke(mark, with: .color(Theme.ink.opacity(0.55)), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+            // Never carry a previous reading across an active or missing interval to "Now".
+            if range.end >= now - 300, let latest = timeline.windows.last, latest.start + StressTimeline.step >= now,
+               latest.level != nil, !markers.contains(where: { $0.index == samples.count - 1 }),
+               let last = samples.last ?? nil {
+                let dot = Path(ellipseIn: CGRect(x: min(plot.maxX - 4, last.x) - 4, y: last.y - 4, width: 8, height: 8))
+                ctx.fill(dot, with: .color(Theme.ink))
+                ctx.stroke(dot, with: .color(Theme.card), lineWidth: 1.5)
             }
         }
     }
 
-    private func tick(_ s: String) -> Text { Text(s).font(.caption2.monospacedDigit()).foregroundStyle(Theme.muted) }
+    private func drawTrace(in ctx: inout GraphicsContext, samples: [CGPoint?], zero: CGFloat,
+                           stepWidth: CGFloat, y: (Double) -> CGFloat) {
+        let top = y(1.65), bottom = y(-1.2)
+        let shading = GraphicsContext.Shading.linearGradient(Gradient(stops: [
+            .init(color: Theme.stressText, location: 0),
+            .init(color: style == .line ? Theme.moss.mix(with: Theme.stressText, by: 0.5) : Theme.attention,
+                  location: (y(0.85) - top) / (bottom - top)),
+            .init(color: style == .line ? Theme.moss : Theme.calmText, location: (zero - top) / (bottom - top)),
+            .init(color: Theme.oxygen, location: (y(-0.75) - top) / (bottom - top)),
+            .init(color: Theme.oxygen, location: 1)
+        ]), startPoint: CGPoint(x: 0, y: top), endPoint: CGPoint(x: 0, y: bottom))
 
-    private func color(_ level: Double) -> Color {
-        level >= 0 ? Theme.moss.mix(with: Theme.stressText, by: min(1, level / 1.5))
-                   : Theme.moss.mix(with: Theme.oxygen, by: min(1, -level / 1.5))
+        if style == .bars {
+            let width = max(1, stepWidth * 0.7)
+            var bars = Path()
+            for case let p? in samples {
+                let height = max(2, abs(p.y - zero))
+                let rect = CGRect(x: p.x - width / 2, y: p.y < zero ? zero - height : zero, width: width, height: height)
+                bars.addRoundedRect(in: rect, cornerSize: CGSize(width: width / 2, height: width / 2))
+            }
+            ctx.fill(bars, with: shading)
+            return
+        }
+
+        var line = Path()
+        var area = Path()
+        for run in samples.split(separator: nil) {
+            let points = run.compactMap { $0 }
+            guard let first = points.first, let last = points.last else { continue }
+            var path = Path()
+            path.move(to: CGPoint(x: first.x - stepWidth / 2, y: first.y))
+            path.addLine(to: first)
+            for (a, b) in zip(points, points.dropFirst()) {
+                // Keep both controls between the two samples so the curve cannot invent a peak.
+                let dx = (b.x - a.x) / 3
+                path.addCurve(to: b, control1: CGPoint(x: a.x + dx, y: a.y), control2: CGPoint(x: b.x - dx, y: b.y))
+            }
+            path.addLine(to: CGPoint(x: last.x + stepWidth / 2, y: last.y))
+            line.addPath(path)
+            path.addLine(to: CGPoint(x: last.x + stepWidth / 2, y: zero))
+            path.addLine(to: CGPoint(x: first.x - stepWidth / 2, y: zero))
+            path.closeSubpath()
+            area.addPath(path)
+        }
+
+        guard !line.isEmpty else { return }
+        var fill = ctx
+        if style == .contours {
+            fill.opacity *= 0.12
+            fill.fill(area, with: shading)
+            var contours = Path()
+            let count = viewport.span > 60 * 3600 ? 15 : 26
+            for i in 1..<count {
+                let fraction = CGFloat(i) / CGFloat(count)
+                let transform = CGAffineTransform(a: 1, b: 0, c: 0, d: fraction, tx: 0, ty: zero * (1 - fraction))
+                contours.addPath(line, transform: transform)
+            }
+            fill.opacity = ctx.opacity * 0.55
+            fill.stroke(contours, with: shading, lineWidth: 0.7)
+        } else {
+            // Shade only the distance to the baseline, in steps matching the peak tiers.
+            // Each continuous run closes separately, keeping missing readings unfilled.
+            fill.clip(to: area)
+            let bounds = area.boundingRect
+            let bands: [(Double, Double, Color, Double)] = [
+                (0, 0.7, Theme.attention, 0.28), (0.7, 1, Theme.attention, 0.46),
+                (1, 1.645, Theme.stressText, 0.68), (1.645, 3, Theme.mostStressed, 0.82),
+                (-0.7, 0, Theme.oxygen, 0.16), (-1, -0.7, Theme.oxygen, 0.26),
+                (-1.645, -1, Theme.oxygen, 0.38), (-3, -1.645, Theme.oxygen, 0.49)
+            ]
+            for (low, high, tint, opacity) in bands where y(low) > y(high) {
+                let band = CGRect(x: bounds.minX, y: y(high), width: bounds.width, height: y(low) - y(high))
+                fill.fill(Path(band), with: .color(tint.opacity(opacity)))
+            }
+        }
+        ctx.stroke(line, with: shading, style: StrokeStyle(lineWidth: style == .line ? 2 : 1.6, lineCap: .round, lineJoin: .round))
+    }
+
+    private func drawTime(_ time: String, above point: CGPoint, tint: Color, samples: [CGPoint?],
+                          in ctx: inout GraphicsContext, plot: CGRect) {
+        let label = ctx.resolve(Text(time).font(.caption.weight(.semibold).monospacedDigit())
+            .foregroundStyle(style == .line ? tint : Theme.card))
+        let size = label.measure(in: plot.size)
+        if style == .line {
+            // A selected peak may have taller neighbours. Try both sides before backing the text.
+            let top = max(plot.minY, point.y - size.height - 5)
+            let sides = [point.x + 9, point.x - size.width - 9]
+            for x in sides where x >= plot.minX && x + size.width <= plot.maxX {
+                let crowded = samples.contains { sample in
+                    guard let sample else { return false }
+                    return sample.x >= x - 5 && sample.x <= x + size.width + 5 && sample.y <= top + size.height + 5
+                }
+                if !crowded {
+                    ctx.draw(label, at: CGPoint(x: x, y: top), anchor: .topLeading)
+                    return
+                }
+            }
+            let x = min(plot.maxX - size.width, max(plot.minX, point.x - size.width / 2))
+            let frame = CGRect(origin: CGPoint(x: x, y: max(plot.minY, top - 6)), size: size)
+            ctx.fill(Path(roundedRect: frame.insetBy(dx: -3, dy: -1), cornerRadius: 3), with: .color(Theme.card.opacity(0.94)))
+            ctx.draw(label, at: frame.origin, anchor: .topLeading)
+            return
+        }
+        let width = size.width + 16, height = size.height + 7
+        let left = min(plot.maxX - width, max(plot.minX, point.x - width / 2))
+        let rect = CGRect(x: left, y: max(plot.minY, point.y - 12 - height), width: width, height: height)
+        let anchor = min(rect.maxX - 8, max(rect.minX + 8, point.x))
+        var leader = Path()
+        leader.move(to: CGPoint(x: anchor, y: rect.maxY - 2))
+        leader.addLine(to: point)
+        ctx.stroke(leader, with: .color(Theme.stressText), lineWidth: 1)
+        ctx.fill(Path(roundedRect: rect, cornerRadius: 7), with: .color(Theme.stressText))
+        ctx.draw(label, at: CGPoint(x: rect.midX, y: rect.midY))
     }
 
     /// Stretches with no reading at all, hatched so a gap is never mistaken for calm.
