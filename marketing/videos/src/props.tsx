@@ -250,7 +250,7 @@ const BLOCK = ['Sync', '1:1', 'Call', 'Sync', 'Demo', 'Sync', 'Call', '1:1', 'Sy
 /** Meetings rain into the week until it is full. */
 export const Tetris: React.FC<{t: number; every: number; out: number}> = ({t, every, out}) => {
   const at = (i: number) => (i < 3 ? -1 : 0.1 + (i - 3) * every), shake = PIECES.reduce((s, _, i) => s + wobble(t, at(i) + 0.26, 11, 16) * 5, 0);
-  return <Fill s={{opacity: 1 - out, transform: `translateY(${shake + out * 260}px)`}}>
+  return <Fill s={{opacity: 1 - out, transform: `translateY(${shake + out * 260}px)`, maskImage: 'linear-gradient(transparent 470px, #000 640px)'}}>
     {['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((d, i) => <React.Fragment key={d}><div style={{position: 'absolute', left: BX + i * 2 * CELL + 5, top: 700, width: 2 * CELL - 10, height: FLOOR - 700, borderRadius: 20, background: 'rgba(55,71,41,.045)'}} /><div style={{position: 'absolute', left: BX + i * 2 * CELL, top: FLOOR + 18, width: 2 * CELL, textAlign: 'center', fontFamily: SANS, fontWeight: 600, fontSize: 38, color: C.muted}}>{d}</div></React.Fragment>)}
     {PIECES.map(([kind, cells], i) => { const a = at(i), k = go(t, a, 0.26, ease.in); return t > a && <Mino key={i} cells={cells} kind={kind} dy={(1 - k) * -1300} label={BLOCK[i % BLOCK.length]} />; })}
   </Fill>;
