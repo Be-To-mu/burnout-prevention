@@ -42,7 +42,7 @@ const Early: React.FC = () => {
       </When>
       <When from={tick}>
         {Array.from({length: months}, (_, m) => {
-          const k = spring(t, at(word) - 0.1 + m * 0.13, 13, 0.62), gap = months === 3 ? 300 : 440, w = months === 3 ? 276 : 408, h = w * 1.300, x = 520 - ((months - 1) * gap) / 2 + m * gap - w / 2;
+          const k = spring(t, tick + 0.3 + m * 0.13, 13, 0.62), gap = months === 3 ? 300 : 440, w = months === 3 ? 276 : 408, h = w * 1.300, x = 520 - ((months - 1) * gap) / 2 + m * gap - w / 2;
           return (
             <div key={m} style={{position: 'absolute', left: x, top: 880, width: w, height: h, borderRadius: 44, background: C.card, boxShadow: '0 34px 70px rgba(34,37,28,.18)', overflow: 'hidden', transform: `translateY(${(1 - k) * 500}px) rotate(${(m - (months - 1) / 2) * 5 + (1 - k) * 16}deg)`, opacity: clamp(k * 3)}}>
               <div style={{height: h * 0.17, background: C.moss}} />
@@ -56,5 +56,5 @@ const Early: React.FC = () => {
   );
 };
 const PWc = 195;
-const cue: Def['sfx'] = ({at, R, tm}) => { const n = tm.name.includes('3') ? 3 : 2, w = n === 3 ? 'three' : 'two'; return [...[0.1, 0.62, 1.14, 1.66].map((a): [number, string, number] => [a + 0.05, 'whoosh', 0.14]), [2.08, 'ding', 0.4], [R - 0.3, 'whooshbig', 0.35], [at('early') - 0.08, 'pop', 0.5], [at('early', 1) - 0.35, 'whoosh', 0.24], ...Array.from({length: n}, (_, m): [number, string, number] => [at(w) - 0.06 + m * 0.13, 'paper', 0.4]), ...Array.from({length: n}, (_, m): [number, string, number] => [at('free') + 0.08 + m * 0.07, 'thud', 0.5]), [at('free') + 0.2, 'chime', 0.32]]; };
+const cue: Def['sfx'] = ({at, R, tm}) => { const n = tm.name.includes('3') ? 3 : 2, w = n === 3 ? 'three' : 'two'; return [...[0.1, 0.62, 1.14, 1.66].map((a): [number, string, number] => [a + 0.05, 'whoosh', 0.14]), [2.08, 'ding', 0.4], [R - 0.3, 'whooshbig', 0.35], [at('early') - 0.08, 'pop', 0.5], [at('early', 1) - 0.35, 'whoosh', 0.24], ...Array.from({length: n}, (_, m): [number, string, number] => [at('early', 1) - 0.03 + m * 0.13, 'paper', 0.4]), ...Array.from({length: n}, (_, m): [number, string, number] => [at('free') + 0.08 + m * 0.07, 'thud', 0.5]), [at('free') + 0.2, 'chime', 0.32]]; };
 export const p5: Record<string, Def> = {'5.1': {Scene: Early, bg: '#D6DFC0', from: [520, 1150], sfx: cue}, '5.1b': {Scene: Early, bg: '#D6DFC0', from: [520, 1150], sfx: cue}};

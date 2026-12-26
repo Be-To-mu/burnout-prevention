@@ -171,7 +171,7 @@ const OnAllDay: React.FC = () => {
         <Abs x={90} y={790 + wall * 1200} w={900} s={{background: C.card, border: `2px solid ${C.line}`, borderRadius: 54, boxShadow: '0 40px 90px rgba(34,37,28,.15)', padding: '34px 0'}}>
           {TASKS.map((w, i) => { const a = 0.3 + i * 0.4, k = spring(t, a, 18, 0.5), s = go(t, a + 0.05, 0.25); return (
             <div key={i} style={{display: 'flex', alignItems: 'center', gap: 38, height: 144, padding: '0 54px'}}>
-              <svg width={84} height={84} viewBox="0 0 24 24"><circle cx={12} cy={12} r={10.500} fill="none" stroke={C.granite} strokeWidth={1.600} /><g transform={`translate(12 12) scale(${k}) translate(-12 -12)`}><circle cx={12} cy={12} r={11.300} fill={C.calm} /><path d="M7 12.500l3.300 3.300L17 9" stroke="#fff" strokeWidth={2.400} fill="none" strokeLinecap="round" strokeLinejoin="round" /></g></svg>
+              <svg width={84} height={84} viewBox="0 0 24 24" style={{overflow: 'visible'}}><circle cx={12} cy={12} r={10.500} fill="none" stroke={C.granite} strokeWidth={1.600} /><g transform={`translate(12 12) scale(${k}) translate(-12 -12)`}><circle cx={12} cy={12} r={11.300} fill={C.calm} /><path d="M7 12.500l3.300 3.300L17 9" stroke="#fff" strokeWidth={2.400} fill="none" strokeLinecap="round" strokeLinejoin="round" /></g></svg>
               <div style={{width: w, height: 34, borderRadius: 17, background: mix('#DADCCE', C.olive, s)}} />
             </div>); })}
         </Abs>
@@ -204,7 +204,7 @@ const NoTime: React.FC = () => {
       <Say lines={[0, 1]} whole hi={['eat', 'pee']} mark="#F7D9CB" out={R - 0.3} size={138} />
       <When from={R - 0.1}><Say lines={[2, 3]} hi={['gaps', 'break']} size={118} /></When>
       <When to={R + 0.2}>
-        <Fill s={{clipPath: 'inset(720px 0 0 0)', opacity: 1 - stop}}>
+        <Fill s={{maskImage: 'linear-gradient(transparent 700px, #000 800px)', opacity: 1 - stop}}>
           {Array.from({length: 13}, (_, i) => { const H = 172, span = 13 * H, yy = 1980 - ((y + i * H) % span); return <Ev key={i} x={80} y={yy} w={620} h={160} r={30} size={56} kind={i % 3 === 1 ? 'hot' : 'plain'} title={['Ward round', 'Handover', 'Clinic', 'Admissions', 'Discharge', 'Notes', 'Teaching'][i % 7]} s={{background: i % 3 === 1 ? '#FBE3D8' : C.card}} />; })}
           <svg width={270} height={270} viewBox="0 0 100 100" style={{position: 'absolute', left: 736, top: 800}}><circle cx={50} cy={50} r={45} fill={C.card} stroke={C.ink} strokeWidth={6} /><path d="M50 50V24" stroke={C.ink} strokeWidth={6} strokeLinecap="round" transform={`rotate(${t * 90} 50 50)`} /><path d="M50 50V14" stroke={C.hotLine} strokeWidth={4.500} strokeLinecap="round" transform={`rotate(${t * 1080} 50 50)`} /><circle cx={50} cy={50} r={5} fill={C.ink} /></svg>
         </Fill>
