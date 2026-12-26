@@ -21,7 +21,7 @@ const CantMove: React.FC = () => {
   return (
     <>
       <Fill s={{background: tint(t, [[0, '#F6E7DC'], [phone, C.platinum], [lock, '#DDE4CB']], mix)}} />
-      <Say lines={[0]} whole hi={['drain']} mark="#EDB39A" out={R - 0.28} size={118} />
+      <Say lines={[0]} whole hi={['drain']} mark="#EDB39A" out={R - 0.28} size={109} />
       <When to={R + 0.2}><Battery t={t} out={go(t, R - 0.25, 0.4, ease.in)} /></When>
       <When from={R - 0.15} to={phone + 0.45}><RunawayDecline t={t - R + 0.1} out={go(t, phone, 0.4, ease.in)} /></When>
       <Caps hi={["can't", 'yours', 'free', 'someone', 'email', 'prepare', 'recover', 'keep', 'reminder', 'nothing', 'tap']} mark={(x) => (x < phone ? '#EDB39A' : C.olive)} />
@@ -99,7 +99,7 @@ const Stays: React.FC = () => {
   return (
     <>
       <Fill s={{background: tint(t, [[0, C.olive], [set, C.platinum], [stay, C.mossDeep], [acc, C.platinum], [cal, '#DDE4CB'], [code, C.platinum]], mix)}} />
-      <Say lines={[0]} whole hi={['none']} mark={C.platinum} out={R - 0.25} size={118} />
+      <Say lines={[0]} whole hi={['none']} mark={C.platinum} out={R - 0.25} size={109} />
       <Caps hi={['reads', 'choose', 'off', 'phone', 'no', 'never', 'tap', 'open', 'check']} color={(x) => (x > stay && x < acc ? C.platinum : C.ink)} mark={(x) => (x > stay && x < acc ? '#5F7A3F' : C.olive)} />
       <When to={stay + 0.05}>
         <Stage top={lerp(560, 438, go(t, set, 0.4))}><Device tilt={-3 * (1 - go(t, set, 0.5))} dy={wobble(t, shut + 0.32, 9, 8) * 16 + 170 * (1 - go(t, set, 0.55))} shots={[{t: 0, y: 330, z: 1.9, x: 230}, wide(set + 0.6, 2.02, 0.6), zoomed(at('apple') - 0.05, 270, 2.55), wide(askk + 0.4, 2.02, 0.5), zoomed(at('choose') + 0.5, 430, 2.35, undefined, 0.8), zoomed(off - 0.05, 560, 2.75, 230, 0.7)]}

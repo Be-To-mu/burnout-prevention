@@ -3,7 +3,7 @@ import {ArrowDown, ArrowRight, ArrowUpRight, CalendarBlank, CaretRight, CheckCir
 import {Img, staticFile} from 'remotion';
 import data from './app-data.json';
 import {ActIcon, ActId, CATALOG} from './glyph';
-import {C, SANS, SERIF, clamp, go, lerp, mix, useVid} from './lib';
+import {C, SANS, APPSERIF, clamp, go, lerp, mix, useVid} from './lib';
 import {Stones} from './brand';
 
 /**
@@ -17,7 +17,7 @@ export type Peak = {t: number; text: string};
 export type Row = {title: string; a: string; b: string; new?: boolean};
 const num: React.CSSProperties = {fontVariantNumeric: 'tabular-nums'};
 export const T: React.FC<React.PropsWithChildren<{size: number; w?: number; c?: string; s?: React.CSSProperties}>> = ({size, w = 400, c, s, children}) => <div style={{fontSize: size, fontWeight: w, color: c, lineHeight: size >= 20 ? 1.2 : 1.29, letterSpacing: size >= 20 ? '-0.02em' : '-0.012em', ...s}}>{children}</div>;
-export const Serif: React.FC<React.PropsWithChildren<{size: number; w?: number; c?: string; s?: React.CSSProperties}>> = ({size, w = 500, c = C.ink, s, children}) => <div style={{fontFamily: SERIF, fontWeight: w, fontSize: size, letterSpacing: '-0.025em', lineHeight: 1.16, color: c, fontVariationSettings: `'opsz' ${Math.min(60, size * 1.2)}`, ...s}}>{children}</div>;
+export const Serif: React.FC<React.PropsWithChildren<{size: number; w?: number; c?: string; s?: React.CSSProperties}>> = ({size, w = 500, c = C.ink, s, children}) => <div style={{fontFamily: APPSERIF, fontWeight: w, fontSize: size, letterSpacing: '-0.025em', lineHeight: 1.16, color: c, fontVariationSettings: `'opsz' ${Math.min(60, size * 1.2)}`, ...s}}>{children}</div>;
 export const Card: React.FC<React.PropsWithChildren<{s?: React.CSSProperties; r?: number; gap?: number; pad?: number}>> = ({s, r = 22, gap = 12, pad = 17, children}) => <div style={{background: C.card, boxShadow: `inset 0 0 0 0.7px ${C.line}`, borderRadius: r, padding: pad, display: 'flex', flexDirection: 'column', gap, ...s}}>{children}</div>;
 export const Pill: React.FC<{label: React.ReactNode; quiet?: boolean; press?: number; s?: React.CSSProperties}> = ({label, quiet, press = 0, s}) => (
   <div style={{alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 16px', borderRadius: 22, background: quiet ? C.pale : C.moss, color: quiet ? C.moss : C.platinum, fontWeight: 600, fontSize: 15, letterSpacing: '-0.012em', transform: `scale(${1 - 0.05 * press})`, filter: press ? `brightness(${1 + press * (quiet ? -0.1 : 0.4)})` : undefined, whiteSpace: 'nowrap', ...s}}>{label}</div>
@@ -114,12 +114,11 @@ export const Tap: React.FC<{at: number; x: number; y: number; /** Label of the b
   );
 };
 
-// ---------- the home graph (TimelineGraph in HomeTimelineView.swift) ----------
+// ---------- the home graph (HomeTimelineCard and TimelineGraph in HomeTimelineView.swift) ----------
 const STEP = 300, NOW = D.now, START = D.start, [LO, HI] = D.scale as [number, number], LV = D.levels as (number | null)[];
 const utc = (t: number) => new Date(t * 1000), hh = (t: number) => utc(t).getUTCHours(), two = (n: number) => String(n).padStart(2, '0');
 export const clock = (t: number) => `${two(hh(t))}:${two(utc(t).getUTCMinutes())}`;
-const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'], dayTick = (t: number) => `${DAYS[utc(t).getUTCDay()]} ${utc(t).getUTCDate()}`;
-const levelTone = (l: number) => (l >= 0 ? mix(C.moss, C.stress, Math.min(1, l / 1.5)) : mix(C.moss, C.oxygen, Math.min(1, -l / 1.5)));
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], dayTick = (t: number) => `${DAYS[utc(t).getUTCDay()]} ${utc(t).getUTCDate()}`;
 const averaged = (from: number, to: number, bucket: number) => {
   const size = Math.max(STEP, Math.round(bucket / STEP) * STEP), out: {t: number; l: number | null}[] = [];
   for (let k = Math.floor(from / size) * size; k < to; k += size) {
@@ -129,44 +128,103 @@ const averaged = (from: number, to: number, bucket: number) => {
   }
   return {size, out};
 };
-export type GraphProps = {w: number; h: number; end?: number; span?: number; /** seconds: hide the line after this moment */ upTo?: number; pick?: number | null; pickK?: number; lit?: 'meetings' | 'active' | 'peaks' | 'recovery' | null; k?: number; peaksK?: number; zones?: number};
-export const Graph: React.FC<GraphProps> = ({w, h, end = NOW, span = 86400, upTo = 1e12, pick = null, pickK = 1, lit = null, k = 0, peaksK = 1, zones = 1}) => {
-  const from = end - span, ph = h - 20, X = (t: number) => ((t - from) / span) * w, Y = (l: number) => 6 + ((HI - clamp(l, LO, HI)) / (HI - LO)) * (ph - 12), zero = Y(0);
-  const {size, out: pts} = averaged(from - 600, Math.min(end + 600, NOW, upTo), Math.max(STEP, span / (w / 3))), half = size / 2, dim = 1 - 0.65 * k;
+export type ChartStyle = 'line' | 'contours' | 'bars';
+const GAP: Record<ChartStyle, number> = {line: 3, contours: 3, bars: 6.5}, INSET = 36, TICKS = 26;
+const TINT = [C.most, C.stress, C.attention], GW = 330, GH = 340;
+/** Height of a level inside the plot. */
+const levelY = (l: number, h = GH) => INSET + ((HI - clamp(l, LO, HI)) / (HI - LO)) * (h - TICKS - INSET - 6);
+/** Fill between the line and "your usual", in steps that match the three peak categories. */
+const STEPS: [number, number, string, number][] = [[0, 0.7, C.attention, 0.28], [0.7, 1, C.attention, 0.46], [1, 1.645, C.stress, 0.68], [1.645, 3, C.most, 0.82], [-0.7, 0, C.oxygen, 0.16], [-1, -0.7, C.oxygen, 0.26], [-1.645, -1, C.oxygen, 0.38], [-3, -1.645, C.oxygen, 0.49]];
+const unknown = (() => { const out: [number, number][] = []; [...D.states].forEach((s, i) => { if (s !== 'u') return; const a = START + i * STEP, l = out[out.length - 1]; if (l && l[1] >= a) l[1] = a + STEP; else out.push([a, a + STEP]); }); return out; })();
+export type GraphProps = {w?: number; h?: number; end?: number; span?: number; style?: ChartStyle; /** seconds: hide the line after this moment */ upTo?: number; pick?: number | null; pickK?: number; lit?: 'meetings' | 'active' | 'peaks' | 'recovery' | null; k?: number; peaksK?: number; /** Bring out one side: 1 = stress, -1 = recovery */ side?: number};
+export const Graph: React.FC<GraphProps> = ({w = GW, h = GH, end = NOW, span = 86400, style = 'line', upTo = 1e12, pick = null, pickK = 1, lit = null, k = 0, peaksK = 1, side = 0}) => {
+  const id = React.useId().replace(/\W/g, ''), line = style === 'line';
+  const from = end - span, ph = h - TICKS, X = (t: number) => ((t - from) / span) * w, Y = (l: number) => levelY(l, h), zero = Y(0), dim = 1 - 0.65 * k;
+  const {size, out: pts} = averaged(from - 6000, Math.min(end + 6000, NOW), Math.max(STEP, span / (w / GAP[style]))), half = size / 2, step = (size / span) * w;
   const band = (a: number, b: number) => ({x: Math.max(0, X(a)), width: Math.max(0, Math.min(w, X(b)) - Math.max(0, X(a)))});
   const seen = ([a, b]: number[]) => b > from && a < end;
-  const bands: [number, number, string, number][] = [[0.7, 1, C.attention, 0.16], [1, 1.645, C.stress, 0.1], [1.645, 9, C.most, 0.06], [-1, -0.7, C.oxygen, 0.07], [-1.645, -1, C.oxygen, 0.11], [-9, -1.645, C.oxygen, 0.16]];
-  const peaks = D.peaks.filter((p) => p.t >= from && p.t <= end && p.t < upTo - 1200), top = peaks.reduce<(typeof peaks)[0] | null>((m, p) => (!m || p.level > m.level ? p : m), null);
-  const at = (t: number) => { let l: number | null = null; for (const p of pts) if (p.t <= t && p.l != null) l = p.l; return l ?? 0; };
-  const hours = span <= 60 * 3600, every = span <= 30 * 3600 ? 3 : 6, ticks: [number, string][] = [], days: number[] = [];
-  for (let d = Math.floor(from / 86400) * 86400; d < end; d += 86400) { if (d > from) days.push(d); if (!hours) ticks.push([d + 43200, dayTick(d)]); }
+  // Averages, but a short peak keeps its real height.
+  const S = pts.map((p) => (p.l == null ? null : {x: X(p.t + half), y: Y(p.l)}));
+  const peaks = D.peaks.filter((p) => p.t >= from && p.t < end), idx = (t: number) => { let i = -1; pts.forEach((p, j) => { if (p.t <= t) i = j; }); return i; };
+  const marks = peaks.flatMap((p) => { const i = idx(p.t), s = S[i]; if (!s) return []; s.y = Math.min(s.y, Y(p.level)); return [{p, x: clamp(s.x, 4, w - 4), y: Y(p.level)}]; }).filter((m) => m.p.t < upTo - 900);
+  const focus = marks.find((m) => m.p.t === pick) ?? marks.reduce<(typeof marks)[0] | null>((a, m) => (!a || m.p.level > a.p.level ? m : a), null);
+  let path = '', area = '';
+  for (let i = 0; i < S.length; i++) {
+    if (!S[i]) continue; let j = i; while (S[j + 1]) j++;
+    const a = S[i]!, z = S[j]!; let d = `M${a.x - step / 2} ${a.y}L${a.x} ${a.y}`;
+    for (let q = i; q < j; q++) { const p = S[q]!, n = S[q + 1]!, dx = (n.x - p.x) / 3; d += `C${p.x + dx} ${p.y} ${n.x - dx} ${n.y} ${n.x} ${n.y}`; }
+    d += `L${z.x + step / 2} ${z.y}`; path += d; area += `${d}L${z.x + step / 2} ${zero}L${a.x - step / 2} ${zero}Z`; i = j;
+  }
+  // Never drawn across movement or a missing reading, and only up to `upTo` while it draws itself.
+  const stop = Math.min(w, X(upTo)), holes = [...unknown, ...(D.active as [number, number][])].filter(seen).map(([a, b]) => band(a, b)).sort((a, b) => a.x - b.x), keep: [number, number][] = [];
+  let cur = 0; for (const o of holes) { if (o.x > cur) keep.push([cur, o.x]); cur = Math.max(cur, o.x + o.width); } keep.push([cur, w]);
+  const top = Y(1.65), bottom = Y(-1.2), at = (l: number) => (Y(l) - top) / (bottom - top);
+  const stops: [number, string][] = [[0, C.stress], [at(0.85), line ? mix(C.moss, C.stress, 0.5) : C.attention], [at(0), line ? C.moss : C.calm], [at(-0.75), C.oxygen], [1, C.oxygen]];
+  const hours = span <= 60 * 3600, every = span <= 30 * 3600 ? 3 : 6, days: number[] = [], ticks: [number, string][] = [], older = from > START + 60;
+  for (let d = Math.floor(from / 86400) * 86400; d < end; d += 86400) { if (d > from) days.push(d); if (!hours) ticks.push([d + 43200, dayTick(d).toUpperCase()]); }
   if (hours) for (let t = Math.ceil(from / 3600) * 3600; t < end; t += 3600) if (hh(t) % every === 0) ticks.push([t, hh(t) === 0 ? dayTick(t) : `${two(hh(t))}:00`]);
-  const older = from > START + 60, picked = pick == null ? null : D.meetings.find((m) => m.a <= pick && pick < m.b), last = [...pts].reverse().find((p) => p.l != null);
+  let left = older ? 19 : 0;
+  const shown = ticks.filter(([t, s]) => { const tw = s.length * 6.1, x = X(t); if (x - tw / 2 < left || x + tw / 2 > w) return false; left = x + tw / 2 + 3; return true; });
+  const picked = pick == null ? null : D.meetings.find((m) => m.a <= pick && pick < m.b), tipT = Math.min(end, NOW, upTo), tipI = idx(tipT - 1), tip = S[tipI], up = 1 - 0.72 * Math.max(0, -side), down = 1 - 0.72 * Math.max(0, side);
+  const time = (() => {
+    if (!focus) return null;
+    const text = clock(focus.p.t), tw = 33, th = 15, tint = TINT[focus.p.tier];
+    if (!line) { const bw = tw + 16, bh = th + 7, bx = clamp(focus.x - bw / 2, 0, w - bw), by = Math.max(0, focus.y - 12 - bh), ax = clamp(focus.x, bx + 8, bx + bw - 8); return <g><path d={`M${ax} ${by + bh - 2}L${focus.x} ${focus.y}`} stroke={C.stress} /><rect x={bx} y={by} width={bw} height={bh} rx={7} fill={C.stress} /><text x={bx + bw / 2} y={by + bh / 2 + 4.300} textAnchor="middle" fontSize={12} fontWeight={600} fill={C.card} style={num}>{text}</text></g>; }
+    const ty = Math.max(0, focus.y - th - 5), crowded = (x: number) => S.some((s) => s && s.x >= x - 5 && s.x <= x + tw + 5 && s.y <= ty + th + 5 && s.x <= stop);
+    const x = [focus.x + 9, focus.x - tw - 9].find((c) => c >= 0 && c + tw <= w && !crowded(c));
+    if (x !== undefined) return <text x={x} y={ty + 11.500} fontSize={12} fontWeight={600} fill={tint} style={num}>{text}</text>;
+    const bx = clamp(focus.x - tw / 2, 0, w - tw), by = Math.max(0, ty - 6);
+    return <g><rect x={bx - 3} y={by - 1} width={tw + 6} height={th + 2} rx={3} fill={C.card} opacity={0.94} /><text x={bx} y={by + 11.500} fontSize={12} fontWeight={600} fill={tint} style={num}>{text}</text></g>;
+  })();
   return (
     <svg width={w} height={h} style={{display: 'block', overflow: 'hidden'}} fontFamily={SANS}>
-      <rect width={w} height={zero} fill={C.stress} opacity={0.035} /><rect y={zero} width={w} height={ph - zero} fill={C.oxygen} opacity={0.035} />
-      {bands.map(([a, b, c, o], i) => { const y0 = Math.max(0, Y(b)), y1 = Math.min(ph, Y(a)); return y1 > y0 && <rect key={i} y={y0} width={w} height={y1 - y0} fill={c} opacity={o * zones} />; })}
-      {D.asleep.filter(seen).map(([a, b]) => <rect key={a} {...band(a, b)} height={ph} fill={C.sleep} opacity={0.11} />)}
-      {lit === 'recovery' && k > 0 && [...D.states].map((s, i) => (s === 'r' && START + i * STEP >= from && START + i * STEP < end ? <rect key={i} {...band(START + i * STEP, START + (i + 1) * STEP)} height={ph} fill={C.oxygen} opacity={0.3 * k} /> : null))}
+      <defs>
+        <linearGradient id={id + 'g'} gradientUnits="userSpaceOnUse" x1={0} x2={0} y1={top} y2={bottom}>{stops.map(([o, c], i) => <stop key={i} offset={o} stopColor={c} />)}</linearGradient>
+        <clipPath id={id + 'c'}>{keep.map(([a, b], i) => b > a && a < stop && <rect key={i} x={a} width={Math.min(b, stop) - a} height={ph} />)}</clipPath>
+        <clipPath id={id + 'a'}><path d={area} /></clipPath>
+        <clipPath id={id + 'u'}><rect width={w} height={zero} /></clipPath><clipPath id={id + 'd'}><rect y={zero} width={w} height={ph} /></clipPath>
+        <pattern id={id + 'h'} width={7} height={7} patternUnits="userSpaceOnUse"><path d="M0 7L7 0" stroke={C.granite} strokeOpacity={0.35} strokeWidth={0.7} /></pattern>
+      </defs>
+      {D.asleep.filter(seen).map(([a, b]) => <rect key={a} {...band(a, b)} height={ph} fill={C.sleep} opacity={line ? 0.065 : 0.11} />)}
+      {lit === 'recovery' && k > 0 && [...D.states].map((s, i) => (s === 'r' && START + (i + 1) * STEP > from && START + i * STEP < end ? <rect key={i} {...band(START + i * STEP, START + (i + 1) * STEP)} height={ph} fill={C.oxygen} opacity={0.3 * k} shapeRendering="crispEdges" /> : null))}
       {D.meetings.filter((m) => seen([m.a, m.b])).map((m) => <rect key={m.a} {...band(m.a, m.b)} height={ph} rx={3} fill={lit === 'meetings' ? mix(C.pale, C.calm, 0.45 * k) : C.pale} />)}
       {D.active.filter(seen).map(([a, b]) => { const r = band(a, b); return <g key={a}><rect {...r} height={ph} fill={C.granite} opacity={lit === 'active' ? 0.16 + 0.34 * k : 0.16} />{span <= 36 * 3600 && r.width > 34 && <text x={r.x + r.width / 2} y={14} textAnchor="middle" fontSize={11} fontWeight={500} fill={C.muted}>Active</text>}</g>; })}
-      <line x2={w} y1={zero} y2={zero} stroke={C.moss} strokeOpacity={0.18} strokeWidth={0.7} strokeDasharray="3 4" />
+      {unknown.filter(seen).map(([a, b]) => <rect key={a} {...band(a, b)} height={ph} fill={`url(#${id}h)`} />)}
+      <line x2={w} y1={zero} y2={zero} stroke={C.moss} strokeOpacity={line ? 0.42 : 0.18} strokeWidth={line ? 0.9 : 0.7} strokeDasharray={line ? undefined : '3 4'} />
       {days.map((d) => <line key={d} x1={X(d)} x2={X(d)} y2={ph} stroke={C.line} />)}
-      {older && <text x={0} y={h - 5} fontSize={11} fontWeight={500} fill={C.muted}>←</text>}
-      {ticks.map(([t, s]) => { const tw = s.length * 6.4; return X(t) - tw / 2 >= (older ? 18 : 0) && X(t) + tw / 2 <= w && <text key={t} x={X(t)} y={h - 5} textAnchor="middle" fontSize={11} fill={C.muted} style={num}>{s}</text>; })}
-      {D.nights.filter(seen).map(([a, b]) => { const r = band(a, b); return r.width > 14 && <g key={a} transform={`translate(${r.x + r.width / 2 - 6} 5)`} opacity={0.85}><Moon size={12} weight="fill" color={C.sleep} /></g>; })}
-      {[7, 2.2].map((sw) => pts.slice(1).map((b, i) => { const a = pts[i]; if (a.l == null || b.l == null || X(b.t + half) < -4 || X(a.t + half) > w + 4) return null; return <line key={sw + '-' + i} x1={X(a.t + half)} y1={Y(a.l)} x2={X(b.t + half)} y2={Y(b.l)} stroke={levelTone((a.l + b.l) / 2)} strokeWidth={sw} strokeLinecap="round" opacity={(sw > 3 ? 0.12 : 1) * dim} />; }))}
-      {peaks.map((p) => { const x = X(p.t + STEP / 2), y = Y(at(p.t)), big = p === top, flip = x > w - 52; return <g key={p.t} opacity={peaksK}>
-        {big && <><circle cx={x} cy={y} r={10} fill={C.stress} opacity={0.18} /><text x={x + (flip ? -14 : 14)} y={Math.max(12, y - 8)} textAnchor={flip ? 'end' : 'start'} fontSize={12} fontWeight={600} fill={C.stress} style={num}>{clock(p.t)}</text></>}
-        {lit === 'peaks' && k > 0 && <circle cx={x} cy={y} r={4 + 10 * k} fill={C.stress} opacity={0.35 * k} />}<circle cx={x} cy={y} r={3.5} fill={C.stress} /></g>; })}
-      {last && end >= NOW - 300 && <circle cx={Math.min(w - 4, X(Math.min(NOW, upTo)))} cy={Y(last.l!)} r={4.5} fill={C.ink} />}
-      {pick != null && <g opacity={pickK}>
-        {picked && <rect x={band(picked.a, picked.b).x + 0.5} y={0.5} width={band(picked.a, picked.b).width - 1} height={ph - 1} rx={3} fill="none" stroke={C.calm} strokeOpacity={0.7} strokeWidth={1.2} />}
-        <circle cx={X(pick + STEP / 2)} cy={Y(at(pick))} r={7} fill="none" stroke={C.stress} strokeWidth={1.5} /><line x1={X(pick + STEP / 2)} x2={X(pick + STEP / 2)} y2={Y(at(pick)) - 8} stroke={C.ink} strokeOpacity={0.55} strokeDasharray="2 3" />
-      </g>}
+      {older && <text x={0} y={h - TICKS / 2 + 4} fontSize={11} fontWeight={500} fill={C.muted}>←</text>}
+      {shown.map(([t, s]) => <text key={t} x={X(t)} y={h - TICKS / 2 + 4} textAnchor="middle" fontSize={11} fill={C.muted} style={num}>{s}</text>)}
+      {D.nights.filter(seen).map(([a, b]) => { const r = band(a, b); return r.width > 14 && <g key={a} transform={`translate(${r.x + r.width / 2 - 6} ${(line ? zero - TICKS * 0.65 : TICKS / 2) - 6})`} opacity={0.85}><Moon size={12} weight="fill" color={C.sleep} /></g>; })}
+      {picked && <rect x={band(picked.a, picked.b).x + 0.5} y={0.5} width={Math.max(0, band(picked.a, picked.b).width - 1)} height={ph - 1} rx={3} fill="none" stroke={C.calm} strokeOpacity={0.7 * pickK} strokeWidth={1.2} />}
+      <g clipPath={`url(#${id}c)`} opacity={dim}>
+        {([['u', up], ['d', down]] as const).map(([half, o]) => <g key={half} clipPath={`url(#${id}${half})`} opacity={o}>
+          {style === 'bars' ? pts.map((p, i) => { const s = S[i]; if (!s) return null; const bw = Math.max(1, step * 0.7), bh = Math.max(2, Math.abs(s.y - zero)); return (s.y < zero) === (half === 'u') && <rect key={p.t} x={s.x - bw / 2} y={s.y < zero ? zero - bh : zero} width={bw} height={bh} rx={bw / 2} fill={`url(#${id}g)`} />; })
+          : style === 'contours' ? <><path d={area} fill={`url(#${id}g)`} opacity={0.12} />{Array.from({length: (hours ? 26 : 15) - 1}, (_, i) => { const f = (i + 1) / (hours ? 26 : 15); return <path key={i} d={path.replace(/(-?[\d.e-]+) (-?[\d.e-]+)/g, (_m, x, y) => `${x} ${zero + (Number(y) - zero) * f}`)} fill="none" stroke={`url(#${id}g)`} strokeWidth={0.7} opacity={0.55} />; })}</>
+          : <g clipPath={`url(#${id}a)`}>{STEPS.map(([a, b, c, q]) => { const y0 = Math.max(0, b > HI ? 0 : Y(b)), y1 = a < LO ? ph : Y(a); return y1 > y0 && <rect key={a} y={y0} width={w} height={(b <= LO ? 0 : y1) - (b <= LO ? 0 : y0)} fill={c} opacity={q} />; })}</g>}
+          {style !== 'bars' && <path d={path} fill="none" stroke={`url(#${id}g)`} strokeWidth={line ? 2 : 1.6} strokeLinecap="round" strokeLinejoin="round" />}
+        </g>)}
+      </g>
+      {[...marks].sort((a, b) => Number(a === focus) - Number(b === focus)).map((m) => { const c = line ? TINT[m.p.tier] : C.stress, r = line ? 4.8 : m === focus ? 5 : 3.5, sel = m.p.t === pick; return <g key={m.p.t} opacity={peaksK * up}>
+        {lit === 'peaks' && k > 0 && <circle cx={m.x} cy={m.y} r={4 + 10 * k} fill={c} opacity={0.35 * k} />}
+        {sel && <line x1={m.x} x2={m.x} y1={m.y + 8} y2={ph} stroke={C.ink} strokeOpacity={0.55 * pickK} strokeDasharray="2 3" />}
+        {m === focus && time}
+        <circle cx={m.x} cy={m.y} r={r} fill={c} stroke={C.card} strokeWidth={line ? 1.9 : 1.5} />
+        {sel && <circle cx={m.x} cy={m.y} r={8} fill="none" stroke={c} strokeWidth={1.5} opacity={pickK} />}</g>; })}
+      {tip && !marks.some((m) => idx(m.p.t) === tipI) && <circle cx={clamp(upTo < end ? stop : tip.x, 4, w - 4)} cy={tip.y} r={4} fill={C.ink} stroke={C.card} strokeWidth={1.5} />}
     </svg>
   );
 };
+/** Miniatures of the three plots, from TimelineStyle.icon. */
+const StyleIcon: React.FC<{id: ChartStyle}> = ({id}) => { const d = 'M1 12C6 12 5 -5 12 8C17 18 17 6 23 7'; return (
+  <svg width={24} height={18} style={{overflow: 'visible', display: 'block'}} fill="none" stroke="currentColor" strokeLinecap="round">
+    {id === 'bars' ? [6, 12, -5, 8, 4].map((b, i) => <rect key={i} x={i * 5} y={12 - Math.max(0, b)} width={3} height={Math.abs(b)} rx={1.5} fill="currentColor" stroke="none" />) : <><path d={d} strokeWidth={2} />{id === 'contours' && [3, 6].map((o) => <path key={o} d={d} strokeWidth={1.2} transform={`translate(0 ${o})`} />)}</>}
+  </svg>); };
+export const STYLES: ChartStyle[] = ['line', 'contours', 'bars'];
+const StylePicker: React.FC<{on: ChartStyle}> = ({on}) => (
+  <div style={{display: 'flex', padding: '3px', height: 38, boxSizing: 'border-box', borderRadius: 19, background: C.platinum}}>
+    {STYLES.map((s) => <div key={s} style={{width: 44, height: 32, borderRadius: 16, display: 'grid', placeItems: 'center', background: s === on ? C.moss : undefined, color: s === on ? C.platinum : C.muted}}><StyleIcon id={s} /></div>)}
+  </div>
+);
 const dur = (s: number) => { const m = Math.round(s / 60); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
 /** summary(in:) and tiers(in:) from StressTimeline.swift, for whatever stretch is on screen. */
 export const summary = (from: number, to: number) => {
@@ -184,8 +242,8 @@ export const Home: React.FC<HomeProps> = ({y = 0, graph = {}, below = 1, tab = t
     <Scroll y={y} tab={tab ? 0 : undefined} badge={badge}>
       <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 18}}><Page text="Doula" /><Badge /></div>
       <div style={{background: C.card, borderRadius: 25, padding: '12px 16px', boxShadow: 'inset 0 0 0 0.7px rgba(55,71,41,.06)'}}>
-        <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', height: 44}}><T size={12} w={600} c={C.stress}>↑ Stressed</T><T size={13} w={600} c={C.muted} s={{padding: '0 12px'}}>Now</T></div>
-        <Graph w={330} h={340} {...graph} />
+        <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', height: 44, marginBottom: 8}}><T size={12} w={600} c={C.stress} s={{width: 66, whiteSpace: 'nowrap'}}>↑ Stressed</T><StylePicker on={graph.style ?? 'line'} /><T size={13} w={600} c={C.muted} s={{width: 66, textAlign: 'right'}}>Now</T></div>
+        <Graph {...graph} />
         <T size={12} w={600} c={C.oxygen} s={{padding: '4px 0'}}>↓ Recovery</T>
       </div>
       <div style={{display: 'flex', gap: 8, marginTop: 14, opacity: below}}>
@@ -206,9 +264,11 @@ export const Home: React.FC<HomeProps> = ({y = 0, graph = {}, below = 1, tab = t
 };
 /** Screen position of a moment on the home graph, for taps. */
 export const homePoint = (t: number, end = NOW, span = 86400, y = 0): [number, number] => {
-  const l = LV[Math.round((t - START) / STEP)] ?? 0, ph = 320;
-  return [36 + ((t + 150 - (end - span)) / span) * 330, 73 - y + 45 + 18 + 12 + 44 + 6 + ((HI - clamp(l, LO, HI)) / (HI - LO)) * (ph - 12)];
+  const size = Math.max(STEP, Math.round(span / (GW / GAP.line) / STEP) * STEP), x = Math.floor(t / size) * size + size / 2;
+  return [36 + clamp(((x - (end - span)) / span) * GW, 4, GW - 4), 73 - y + 45 + 18 + 12 + 52 + levelY(LV[Math.round((t - START) / STEP)] ?? 0)];
 };
+/** Screen position of the chart switcher's three buttons. */
+export const stylePoint = (s: ChartStyle): [number, number] => [201 + (STYLES.indexOf(s) - 1) * 44, 73 + 45 + 18 + 12 + 22];
 
 // ---------- Profile (ProfileView.swift, ProfileSections.swift, CheckInsSection.swift) ----------
 export const CheckInCard: React.FC<{title: string; when: string; lift: number; question?: string; choices?: string[]; press?: [number, number]; photo?: string}> = ({title, when, lift, question = 'How stressful was it?', choices = ['Very', 'A bit', 'Not really'], press, photo}) => (

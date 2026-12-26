@@ -1,7 +1,7 @@
 import React from 'react';
 import {Img, staticFile} from 'remotion';
 import {Sparkles} from 'lucide-react';
-import {Abs, C, Fill, SANS, SERIF, clamp, ease, go, lerp, mix, rand, spring, wobble} from './lib';
+import {Abs, C, Fill, SANS, DISPLAY, clamp, ease, go, lerp, mix, rand, spring, wobble} from './lib';
 import {Face, Stones} from './brand';
 import board from './videos/tetris.json';
 
@@ -114,7 +114,7 @@ export const Bubble: React.FC<{t: number; text: string; at: number; typing: numb
   return (
     <>
       <div style={{position: 'absolute', left: 80, top: 850, width: 104, height: 104, borderRadius: 104, background: '#5C6450', color: '#E9EBDD', display: 'grid', placeItems: 'center', fontFamily: SANS, fontWeight: 600, fontSize: 46}}>M</div>
-      <div style={{position: 'absolute', left: 210, top: 690, width: 640, padding: '44px 52px 52px', borderRadius: '64px 64px 64px 18px', background: '#363B2E', color: C.platinum, fontFamily: SERIF, fontWeight: 560, fontSize: 112, letterSpacing: '-0.038em', lineHeight: 1.02, transform: `scale(${k})`, transformOrigin: '0% 100%', opacity: clamp(k * 2)}}>{text}</div>
+      <div style={{position: 'absolute', left: 210, top: 690, width: 700, padding: '46px 52px 56px', borderRadius: '64px 64px 64px 18px', background: '#363B2E', color: C.platinum, fontFamily: DISPLAY, fontWeight: 540, fontSize: 104, letterSpacing: '-0.022em', lineHeight: 1.02, transform: `scale(${k})`, transformOrigin: '0% 100%', opacity: clamp(k * 2)}}>{text}</div>
       <div style={{position: 'absolute', left: 210, top: 1050, width: 220, height: 124, borderRadius: 62, background: '#363B2E', opacity: typing, transform: `scale(${lerp(0.7, 1, typing)})`, transformOrigin: '0% 50%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 22}}>{[0, 1, 2].map((i) => <div key={i} style={{width: 28, height: 28, borderRadius: 28, background: '#B9BEAA', transform: `translateY(${-14 * Math.max(0, Math.sin(t * 8 - i * 0.9))}px)`}} />)}</div>
       <div style={{position: 'absolute', left: -60, top: 1290, opacity: 0.35 + dread * 0.65}}><Ecg w={1200} h={330} t={t} bpm={bpm * (1 + dread * 0.6)} color={mix('#8C9A74', C.ember, dread)} sw={9} amp={0.4 + dread * 0.75} /></div>
     </>
@@ -131,7 +131,7 @@ export const WatchVsCalendar: React.FC<{t: number; cal: number; out: number}> = 
         <Watch x={0} y={0}><div style={{position: 'absolute', left: 44, top: 58, fontSize: 34, fontWeight: 600, color: C.ember}}>Heart rate</div><div style={{position: 'absolute', left: 40, top: 104, fontSize: 168, fontWeight: 600, letterSpacing: '-0.05em', transform: `scale(${1 + beat * 0.03})`, transformOrigin: '20% 60%', fontVariantNumeric: 'tabular-nums'}}>{hr}</div><div style={{position: 'absolute', left: 0, top: 310}}><Ecg w={432} h={130} t={t} bpm={hr} sw={7} /></div></Watch>
       </div></Abs>
       <Abs x={lerp(1120, 500, side)} y={985} w={510} h={600} s={{background: C.card, borderRadius: 44, boxShadow: '0 40px 80px rgba(34,37,28,.16)', transform: `rotate(${lerp(9, 3, side)}deg)`, overflow: 'hidden'}}>
-        <div style={{background: C.moss, color: C.platinum, height: 104, display: 'flex', alignItems: 'center', padding: '0 38px', fontFamily: SERIF, fontWeight: 560, fontSize: 52, letterSpacing: '-0.03em'}}>Tuesday</div>
+        <div style={{background: C.moss, color: C.platinum, height: 104, display: 'flex', alignItems: 'center', padding: '0 38px', fontFamily: DISPLAY, fontWeight: 540, fontSize: 52, letterSpacing: '-0.022em'}}>Tuesday</div>
         {[['Standup', 26, 78], ['Planning', 120, 108], ['Client call', 244, 128], ['Review', 388, 82]].map(([n, y, h], i) => <Ev key={i} x={34} y={104 + (y as number)} w={442} h={h as number} title={n as string} size={36} />)}
       </Abs>
     </Fill>
@@ -166,7 +166,7 @@ export const RunawayDecline: React.FC<{t: number; out: number}> = ({t, out}) => 
   let cx = 1000, cy = 1800; hops.forEach(([a, x, y]) => { const k = go(t, a + 0.02, 0.34, ease.inOut); cx = lerp(cx, x + 150, k); cy = lerp(cy, y + 40, k); });
   return (
     <Fill s={{opacity: 1 - out, transform: `scale(${1 - out * 0.12})`}}>
-      <Abs x={90} y={720} w={900} h={1000} s={{background: C.card, borderRadius: 52, boxShadow: '0 50px 100px rgba(122,46,28,.2)', transform: `translateY(${(1 - inn) * 900}px)`}}><div style={{padding: '60px 64px', fontFamily: SERIF, fontWeight: 560, fontSize: 88, letterSpacing: '-0.035em', color: C.ink}}>Client call<div style={{fontFamily: SANS, fontSize: 46, fontWeight: 500, letterSpacing: '-0.02em', color: C.muted, marginTop: 14}}>Every Tuesday, 14:00</div></div></Abs>
+      <Abs x={90} y={720} w={900} h={1000} s={{background: C.card, borderRadius: 52, boxShadow: '0 50px 100px rgba(122,46,28,.2)', transform: `translateY(${(1 - inn) * 900}px)`}}><div style={{padding: '60px 64px', fontFamily: DISPLAY, fontWeight: 540, fontSize: 88, letterSpacing: '-0.022em', color: C.ink}}>Client call<div style={{fontFamily: SANS, fontSize: 46, fontWeight: 500, letterSpacing: '-0.02em', color: C.muted, marginTop: 14}}>Every Tuesday, 14:00</div></div></Abs>
       <div style={{position: 'absolute', left: 160, top: 1330, opacity: inn, width: 340, height: 130, borderRadius: 65, background: C.moss, color: C.platinum, display: 'grid', placeItems: 'center', fontFamily: SANS, fontWeight: 600, fontSize: 50}}>Accept</div>
       <div style={{position: 'absolute', left: bx, top: by, opacity: inn, width: 340, height: 130, borderRadius: 65, background: '#EDB39A', color: C.most, display: 'grid', placeItems: 'center', fontFamily: SANS, fontWeight: 600, fontSize: 50, transform: `rotate(${hops.slice(1).reduce((r, [a]) => r + wobble(t, a, 8, 7) * 14, 0)}deg)`, boxShadow: '0 14px 30px rgba(122,46,28,.2)'}}>Decline</div>
       <Cursor x={cx} y={cy} size={130} />
@@ -178,7 +178,7 @@ export const RunawayDecline: React.FC<{t: number; out: number}> = ({t, out}) => 
 export const Advice: React.FC<{t: number; swipe: number}> = ({t, swipe}) => (
   <Abs x={90} y={800} w={900} h={860} s={{background: C.card, borderRadius: 48, overflow: 'hidden', boxShadow: '0 50px 100px rgba(34,37,28,.2)', transform: `translate(${-swipe * 1300}px, ${swipe * 60}px) rotate(${-1.5 - swipe * 16}deg) scale(${lerp(0.97, 1, go(t, -0.2, 0.8))})`}}>
     <div style={{height: 480, overflow: 'hidden'}}><Photo name="yoga" s={{transform: `scale(${1.08 + t * 0.02})`}} /></div>
-    <div style={{padding: '44px 54px'}}><div style={{fontFamily: SERIF, fontWeight: 580, fontSize: 82, letterSpacing: '-0.035em', color: C.ink, lineHeight: 1}}>Take more breaks</div>{[790, 720, 430].map((w, i) => <div key={i} style={{width: w, height: 22, borderRadius: 11, background: '#E6E6DB', marginTop: i ? 24 : 44}} />)}</div>
+    <div style={{padding: '44px 54px'}}><div style={{fontFamily: DISPLAY, fontWeight: 540, fontSize: 82, letterSpacing: '-0.022em', color: C.ink, lineHeight: 1}}>Take more breaks</div>{[790, 720, 430].map((w, i) => <div key={i} style={{width: w, height: 22, borderRadius: 11, background: '#E6E6DB', marginTop: i ? 24 : 44}} />)}</div>
   </Abs>
 );
 
@@ -208,7 +208,7 @@ export const Monday: React.FC<{t: number; open: number; out: number}> = ({t, ope
   return (
     <Fill s={{opacity: 1 - out}}>
       <div style={{position: 'absolute', left: 190, top: 890, width: 700, height: 720, borderRadius: 64, background: C.card, overflow: 'hidden', boxShadow: '0 40px 90px rgba(10,12,26,.4)', transform: `translateY(${Math.sin(t * 2.2) * 8 - open * 14 + out * 500}px) scale(${1 + open * 0.02}) rotate(${out * -9}deg)`}}>
-        <div style={{height: 150, background: C.moss, color: C.platinum, fontFamily: SERIF, fontWeight: 560, fontSize: 72, letterSpacing: '-0.03em', display: 'grid', placeItems: 'center'}}>Monday</div>
+        <div style={{height: 150, background: C.moss, color: C.platinum, fontFamily: DISPLAY, fontWeight: 540, fontSize: 72, letterSpacing: '-0.022em', display: 'grid', placeItems: 'center'}}>Monday</div>
         {[190, 420].map((x) => <div key={x} style={{position: 'absolute', left: x, top: 236, width: 92, height: 112 * (shutEye ? 0.1 : 1), marginTop: shutEye ? 50 : 0, borderRadius: 60, background: C.ink}}><div style={{position: 'absolute', left: 20 + look * 10, top: 22, width: 28, height: 28, borderRadius: 28, background: '#fff'}} /></div>)}
         <div style={{position: 'absolute', left: 230, top: 430, width: 240, height: 34 + open * 170, borderRadius: 50 + open * 70, background: C.ink, overflow: 'hidden'}}><div style={{position: 'absolute', left: 50, right: 50, bottom: -30, height: 40 + open * 60, borderRadius: 80, background: C.hotLine}} /></div>
       </div>
@@ -340,7 +340,7 @@ export const Payslip: React.FC<{t: number; less: number; stress: number}> = ({t,
   return (
         <Fill s={{transform: `translate(${Math.sin(t * 71) * str * 7}px, ${Math.cos(t * 67) * str * 7}px)`}}>
           <div style={{position: 'absolute', left: 80, right: 80, top: 1500, height: 6, borderRadius: 3, background: '#3A3F31'}} />
-          <div style={{position: 'absolute', left: 170, top: 1500 - lerp(420, 300, pay), width: 280, height: lerp(420, 300, pay), borderRadius: '36px 36px 0 0', background: '#7F9A56', display: 'grid', placeItems: 'start center', paddingTop: 40, boxSizing: 'border-box', fontFamily: SERIF, fontSize: 130, fontWeight: 560, color: C.platinum, lineHeight: 1}}>£</div>
+          <div style={{position: 'absolute', left: 170, top: 1500 - lerp(420, 300, pay), width: 280, height: lerp(420, 300, pay), borderRadius: '36px 36px 0 0', background: '#7F9A56', display: 'grid', placeItems: 'start center', paddingTop: 40, boxSizing: 'border-box', fontFamily: DISPLAY, fontSize: 130, fontWeight: 560, color: C.platinum, lineHeight: 1}}>£</div>
           <div style={{position: 'absolute', left: 170, top: 1080, width: 280, height: 120, borderRadius: 36, border: '5px dashed #5C6450', boxSizing: 'border-box', borderBottom: 0, opacity: pay}} />
           <div style={{position: 'absolute', left: 590, top: 1500 - lerp(40, 800, str), width: 280, height: lerp(40, 800, str), borderRadius: '36px 36px 0 0', background: `linear-gradient(#E2502E, ${C.hotLine})`, boxShadow: `0 0 ${120 * str}px rgba(226,80,46,.5)`}} />
           <Abs x={570} y={1500 - Math.min(lerp(40, 800, str), 330) + 10} s={{opacity: go(t, stress + 0.6, 0.2)}}><Stones size={320} boost={0}><Face y={330} tired={0.7} /></Stones></Abs>
@@ -402,7 +402,7 @@ export const FreeMonths: React.FC<{t: number; n?: number; fill: number; stamp: n
       <div key={m} style={{position: 'absolute', left: x, top: 860, width: w, height: h, borderRadius: 44, background: C.card, boxShadow: '0 34px 70px rgba(34,37,28,.18)', overflow: 'hidden', transform: `translateY(${(1 - k) * 500}px) rotate(${(m - (n - 1) / 2) * 5 + (1 - k) * 16}deg)`, opacity: clamp(k * 3)}}>
         <div style={{height: h * 0.17, background: C.moss}} />
         {Array.from({length: 28}, (_, j) => { const f = go(t, fill + m * 0.13 + j * 0.018, 0.2); return <div key={j} style={{position: 'absolute', left: w * 0.09 + (j % 7) * w * 0.119, top: h * 0.26 + Math.floor(j / 7) * h * 0.17, width: w * 0.095, height: w * 0.095, borderRadius: w, background: mix('#ECECE2', C.olive, f), transform: `scale(${1 + 0.35 * Math.sin(Math.PI * f)})`}} />; })}
-        <div style={{position: 'absolute', left: '50%', top: '59%', transform: `translate(-50%,-50%) rotate(-10deg) scale(${lerp(2.2, 1, go(t, stamp + m * 0.09, 0.2, ease.in))})`, opacity: go(t, stamp + m * 0.09, 0.08), background: C.moss, color: C.platinum, fontFamily: SERIF, fontWeight: 580, fontSize: w * 0.29, letterSpacing: '-0.035em', lineHeight: 1, padding: `${w * 0.05}px ${w * 0.1}px ${w * 0.08}px`, borderRadius: w * 0.09}}>free</div>
+        <div style={{position: 'absolute', left: '50%', top: '59%', transform: `translate(-50%,-50%) rotate(-10deg) scale(${lerp(2.2, 1, go(t, stamp + m * 0.09, 0.2, ease.in))})`, opacity: go(t, stamp + m * 0.09, 0.08), background: C.moss, color: C.platinum, fontFamily: DISPLAY, fontWeight: 540, fontSize: w * 0.29, letterSpacing: '-0.022em', lineHeight: 1, padding: `${w * 0.05}px ${w * 0.1}px ${w * 0.08}px`, borderRadius: w * 0.09}}>free</div>
       </div>); })}</>
 );
 
@@ -415,7 +415,7 @@ export const BeforeAfter: React.FC<{t: number; at: [number, number, number]; end
   return (
     <Abs x={100} y={y} w={W} h={960} s={{opacity: clamp(k * 2), transform: `translateY(${(1 - k) * 260}px)`}}>
       <div style={{position: 'absolute', left: 0, right: 0, top: 0, height: 360, borderRadius: 44, overflow: 'hidden', background: C.moss}}><Img src={staticFile(`photos/${photo}.jpg`)} style={{width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 38%', filter: 'saturate(.58)', transform: `scale(${1.05 + (t - at[0]) * 0.012})`}} /><div style={{position: 'absolute', inset: 0, background: 'linear-gradient(transparent 35%, rgba(0,0,0,.7))'}} />
-        <div style={{position: 'absolute', left: 40, bottom: 30, color: '#fff', fontFamily: SERIF, fontWeight: 540, fontSize: 84, letterSpacing: '-0.035em', lineHeight: 1}}>{name}</div>
+        <div style={{position: 'absolute', left: 40, bottom: 30, color: '#fff', fontFamily: DISPLAY, fontWeight: 540, fontSize: 84, letterSpacing: '-0.022em', lineHeight: 1}}>{name}</div>
         {result && r > 0 && <div style={{position: 'absolute', right: 36, bottom: 32, padding: '14px 32px', borderRadius: 60, background: C.platinum, color: C.ink, fontFamily: SANS, fontWeight: 600, fontSize: 50, letterSpacing: '-0.025em', transform: `scale(${r})`, transformOrigin: '100% 100%'}}>{result}</div>}</div>
       <div style={{position: 'absolute', left: 0, top: 390, width: W, height: H + 110, borderRadius: 44, background: C.card, overflow: 'hidden'}}>
         {['Before', 'During', 'After'].map((l, i) => <React.Fragment key={l}><div style={{position: 'absolute', left: (W / 3) * i, top: 0, width: W / 3, height: H, background: i === 1 ? '#EEF1E0' : 'transparent', opacity: ks[i] > 0 ? 1 : 0.5}} /><div style={{position: 'absolute', left: (W / 3) * i, top: H + 24, width: W / 3, textAlign: 'center', fontFamily: SANS, fontWeight: 600, fontSize: 46, letterSpacing: '-0.02em', color: ks[i] > 0 ? C.ink : '#B9BBAD', transform: `scale(${1 + 0.12 * wobble(t, at[i], 6, 5)})`}}>{l}</div></React.Fragment>)}
@@ -428,14 +428,14 @@ export const BeforeAfter: React.FC<{t: number; at: [number, number, number]; end
 export const PhotoCard: React.FC<{k: number; x: number; y: number; w: number; h: number; photo: string; name: string; result: string; pos?: string; r?: number}> = ({k, x, y, w, h, photo, name, result, pos = '50% 40%', r = 0}) => (
   <Abs x={x} y={y} w={w} h={h} s={{borderRadius: 48, overflow: 'hidden', opacity: clamp(k * 2), transform: `translateY(${(1 - k) * 300}px) rotate(${r * k}deg)`, boxShadow: '0 40px 80px rgba(34,37,28,.2)', background: C.moss}}>
     <Img src={staticFile(`photos/${photo}.jpg`)} style={{width: '100%', height: '100%', objectFit: 'cover', objectPosition: pos, filter: 'saturate(.58)'}} /><div style={{position: 'absolute', inset: 0, background: 'linear-gradient(transparent 40%, rgba(0,0,0,.82))'}} />
-    <div style={{position: 'absolute', left: 36, right: 24, bottom: 40, color: '#fff'}}><div style={{fontFamily: SERIF, fontWeight: 540, fontSize: 84, letterSpacing: '-0.035em', lineHeight: 1}}>{name}</div><div style={{fontFamily: SANS, fontWeight: 600, fontSize: 46, letterSpacing: '-0.025em', marginTop: 20, lineHeight: 1.15, whiteSpace: 'pre-line'}}>{result}</div></div>
+    <div style={{position: 'absolute', left: 36, right: 24, bottom: 40, color: '#fff'}}><div style={{fontFamily: DISPLAY, fontWeight: 540, fontSize: 84, letterSpacing: '-0.022em', lineHeight: 1}}>{name}</div><div style={{fontFamily: SANS, fontWeight: 600, fontSize: 46, letterSpacing: '-0.025em', marginTop: 20, lineHeight: 1.15, whiteSpace: 'pre-line'}}>{result}</div></div>
   </Abs>
 );
 /** The sign-up form Doula doesn't have. */
 export const NoSignUp: React.FC<{t: number; strike: number}> = ({t, strike}) => {
   const k = spring(t, 0, 14, 0.7), s = go(t, strike, 0.35, ease.inOut), fall = go(t, strike + 0.42, 0.6, ease.in);
   return <Abs x={170} y={760} w={740} h={640} s={{background: C.card, borderRadius: 52, boxShadow: '0 40px 90px rgba(34,37,28,.2)', opacity: clamp(k * 2), transform: `translateY(${(1 - k) * 400 + fall * 1300}px) rotate(${fall * 16}deg)`}}>
-    <div style={{padding: '56px 60px', fontFamily: SERIF, fontWeight: 560, fontSize: 80, letterSpacing: '-0.035em', color: C.ink}}>Create account</div>
+    <div style={{padding: '56px 60px', fontFamily: DISPLAY, fontWeight: 540, fontSize: 80, letterSpacing: '-0.022em', color: C.ink}}>Create account</div>
     {['Email', 'Password'].map((l, i) => <div key={l} style={{position: 'absolute', left: 60, right: 60, top: 220 + i * 136, height: 108, borderRadius: 28, background: '#F1F1E8', color: C.muted, fontFamily: SANS, fontWeight: 500, fontSize: 46, display: 'flex', alignItems: 'center', paddingLeft: 36}}>{l}</div>)}
     <div style={{position: 'absolute', left: 60, right: 60, top: 500, height: 96, borderRadius: 48, background: '#D6D7CB'}} />
     <svg width={740} height={640} style={{position: 'absolute', left: 0, top: 0, overflow: 'visible'}}><path d="M-30 610L770 40" stroke={C.hotLine} strokeWidth={30} strokeLinecap="round" strokeDasharray={990} strokeDashoffset={990 * (1 - s)} opacity={s > 0 ? 1 : 0} /></svg>

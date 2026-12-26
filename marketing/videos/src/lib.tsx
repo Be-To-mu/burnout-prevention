@@ -9,7 +9,10 @@ export const C = {
   most: '#7A2E1C', attention: '#A65A3C', sleep: '#565D80', oxygen: '#35696C',
   hot: '#F2D5C7', hotLine: '#C4684A', ember: '#E98B66', night: '#191C16', mossDeep: '#283822', lime: '#DFE9BD',
 };
-export const SERIF = "'Source Serif 4 Variable', serif";
+/** The brand's own voice: end card, captions and illustrations. */
+export const DISPLAY = "'Urbanist Variable', sans-serif";
+/** The app's title font (New York on iPhone). Only inside app screens. */
+export const APPSERIF = "'Source Serif 4 Variable', serif";
 export const SANS = "'Inter Variable', Inter, sans-serif";
 
 // ---------- time ----------
@@ -83,13 +86,13 @@ type SayProps = {
   out?: number; dim?: number; outTo?: 'up' | 'fade';
 };
 /** Script text, locked to the narration word by word. */
-export const Say: React.FC<SayProps> = ({lines, color = C.ink, mark = C.olive, size = 112, x = 80, y = 236, w = 920, align = 'left', hi = [], whole, out = 1e9, dim = 0.3, outTo = 'up'}) => {
+export const Say: React.FC<SayProps> = ({lines, color = C.ink, mark = C.olive, size = 103, x = 80, y = 236, w = 920, align = 'left', hi = [], whole, out = 1e9, dim = 0.3, outTo = 'up'}) => {
   const {t, tm} = useVid();
   if (t > out + 0.35) return null;
   const o = go(t, out, 0.3, ease.in);
   return (
-    <div style={{position: 'absolute', zIndex: 20, left: x, top: y, width: w, fontFamily: SERIF, fontWeight: 560, fontSize: size, lineHeight: 1.03, letterSpacing: '-0.038em', color, textAlign: align,
-      opacity: 1 - o, transform: outTo === 'up' ? `translateY(${-70 * o}px)` : undefined, fontVariationSettings: "'opsz' 60"}}>
+    <div style={{position: 'absolute', zIndex: 20, left: x, top: y, width: w, fontFamily: DISPLAY, fontWeight: 520, fontSize: size, lineHeight: 1.03, letterSpacing: '-0.022em', color, textAlign: align,
+      opacity: 1 - o, transform: outTo === 'up' ? `translateY(${-70 * o}px)` : undefined}}>
       {lines.map((li, i) => {
         const l = tm.lines[li], next = tm.lines[lines[i + 1]];
         const start = l.words[0][1];
@@ -122,7 +125,7 @@ export const Type: React.FC<{items: {text: string; at: number; hi?: string[]; /*
   if (t > out + 0.35) return null;
   const o = go(t, out, 0.3, ease.in);
   return (
-    <div style={{position: 'absolute', zIndex: 20, left: x, top: y, width: w, fontFamily: SERIF, fontWeight: 560, fontSize: size, lineHeight: 1.03, letterSpacing: '-0.038em', color, textAlign: align, opacity: 1 - o, transform: `translateY(${-70 * o}px)`, fontVariationSettings: "'opsz' 60"}}>
+    <div style={{position: 'absolute', zIndex: 20, left: x, top: y, width: w, fontFamily: DISPLAY, fontWeight: 520, fontSize: size, lineHeight: 1.03, letterSpacing: '-0.022em', color, textAlign: align, opacity: 1 - o, transform: `translateY(${-70 * o}px)`}}>
       {items.map((it, i) => (
         <div key={i} style={{marginTop: i ? size * 0.1 : 0, opacity: it.ghost ? lerp(it.ghost, 1, go(t, it.at, 0.18)) : 1}}>
           {it.text.split(' ').map((word, j) => {

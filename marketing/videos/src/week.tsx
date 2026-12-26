@@ -1,5 +1,5 @@
 import React from 'react';
-import {Abs, C, SANS, SERIF, clamp, lerp} from './lib';
+import {Abs, C, SANS, DISPLAY, clamp, lerp} from './lib';
 import {Kind, kinds} from './props';
 
 /** [day 0-4, top 0-1, height 0-1, kind] */
@@ -21,7 +21,7 @@ export const WeekStrip: React.FC<{y: number; h?: number; label?: string; k?: num
   }
   return (
     <Abs x={x} y={y} w={w} h={top + h} s={{opacity: k, transform: `translateY(${(1 - k) * 160}px)`}}>
-      {label && <div style={{position: 'absolute', left: 6, top: 0, fontFamily: SERIF, fontWeight: 540, fontSize: 46, letterSpacing: '-0.03em', color: C.ink}}>{label}</div>}
+      {label && <div style={{position: 'absolute', left: 6, top: 0, fontFamily: DISPLAY, fontWeight: 540, fontSize: 46, letterSpacing: '-0.022em', color: C.ink}}>{label}</div>}
       {D.map((d, i) => <React.Fragment key={d}>
         {days && <div style={{position: 'absolute', left: i * cw, top: label ? 66 : 0, width: cw, textAlign: 'center', fontFamily: SANS, fontWeight: 600, fontSize: 32, color: C.muted}}>{d}</div>}
         <div style={{position: 'absolute', left: i * cw + g / 2, top, width: cw - g, height: h, borderRadius: 16, background: '#F1F1E8'}} />

@@ -19,7 +19,9 @@ The models directory needs `kokoro-v1.0.onnx` and `voices-v1.0.bin` from the [ko
 
 ## The app screens and their data
 
-The screens in `src/app.tsx` follow the SwiftUI views in `App/`, with the same wording, sizes and colours. They are drawn, not recorded. When a view changes, change its twin here.
+The screens in `src/app.tsx` follow the SwiftUI views in `App/`, with the same wording, sizes and colours. They are drawn, not recorded. When a view changes, change its twin here. The timeline has the app's three styles: `<Home graph={{style: 'line' | 'contours' | 'bars'}} />`.
+
+Two type voices, so it is clear what is app and what is video: the screens use Source Serif 4 and Inter, the closest free matches to the app's New York and SF Pro. The captions, illustrations and the Doula name on the end card use Urbanist.
 
 The numbers on them come from the app's own `BurnoutCore`. `appdata/` feeds it an invented calendar and synthetic heart rates, and writes the timeline, peaks, triggers and move suggestions it returns:
 
@@ -57,4 +59,4 @@ After changing spoken words in `scripts.json`, run `build_voice.py <models dir> 
 - [Remotion](https://github.com/remotion-dev/remotion/blob/main/LICENSE.md) is free for individuals, non-profits and companies of up to three people. Larger companies need a paid licence.
 - The narrator is a computer voice, [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0).
 - Music and sound effects are synthesised by `audio/build_music.py`. No samples are used.
-- Source Serif 4 and Inter are under the SIL Open Font License. Photos are CC0, listed in [photo credits](../../docs/photo-credits.md).
+- Urbanist, Source Serif 4 and Inter are under the SIL Open Font License. Photos are CC0, listed in [photo credits](../../docs/photo-credits.md).

@@ -1,5 +1,5 @@
 import React from 'react';
-import {Abs, C, Fill, SERIF, clamp, ease, go, lerp, spring, useVid} from './lib';
+import {Abs, C, Fill, DISPLAY, clamp, ease, go, lerp, spring, useVid} from './lib';
 
 /** The app icon, traced from App/Assets.xcassets/AppIcon.appiconset/AppIcon.png. Bottom stone first. */
 type Shape = [string, string, number];
@@ -63,7 +63,7 @@ export const EndCard: React.FC<{from?: [number, number]}> = ({from = [540, 1150]
       </svg>
       <Fill s={{transform: `scale(${drift})`}}>
         <Abs x={540 - 260} y={560}><Stones size={520} place={drop} /></Abs>
-        <Abs x={0} y={1130} w={1080} s={{textAlign: 'center', fontFamily: SERIF, fontWeight: 520, fontSize: 176, letterSpacing: '-0.045em', color: C.moss, lineHeight: 1}}>
+        <Abs x={0} y={1130} w={1080} s={{textAlign: 'center', fontFamily: DISPLAY, fontWeight: 300, fontSize: 176, letterSpacing: '0.01em', color: C.moss, lineHeight: 1}}>
           {word.map((c, i) => {
             const k = go(t, L + 0.42 + i * 0.04, 0.5);
             return <span key={i} style={{display: 'inline-block', opacity: k, transform: `translateY(${(1 - k) * 60}px)`}}>{c}</span>;

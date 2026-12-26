@@ -1,7 +1,7 @@
 import React from 'react';
 import type {Def} from '../def';
-import {C, Fill, SANS, SERIF, Say, When, clamp, ease, go, lerp, mix, spring, useVid} from '../lib';
-import {CheckIn, D, DayPage, Device, Fallback, Home, HomeProps, Lock, Note, Proposal, Row, Section, Sheet, Stressor, Tap, Triggers, Scroll, homePoint, pressAt, Photo, CheckInCard} from '../app';
+import {C, Fill, SANS, DISPLAY, Say, When, clamp, ease, go, lerp, mix, spring, useVid} from '../lib';
+import {CheckIn, D, DayPage, Device, Fallback, Home, HomeProps, Lock, Note, Proposal, Row, Section, Sheet, Stressor, Tap, Triggers, Scroll, homePoint, stylePoint, pressAt, Photo, CheckInCard} from '../app';
 import {Caps, Stage, tint, wide} from '../film';
 import {Bubble, Envelope, Ev, Feed, Lights, MeetGrid, WatchVsCalendar} from '../props';
 
@@ -47,7 +47,7 @@ const Christmas: React.FC = () => {
       <When from={rota} to={at('move') + 0.2}>
         <Fill s={{opacity: 1 - day, transform: `translateY(${-day * 200}px)`}}>
           {['Friday 25', 'Saturday 26', 'Sunday 27'].map((d, i) => { const k = spring(t, R + 0.15 + i * 0.55, 13, 0.7); return <div key={d} style={{position: 'absolute', left: 80, top: 680 + i * 196, width: 880, opacity: clamp(k * 2), transform: `translateY(${(1 - k) * 220}px)`}}>
-            <div style={{position: 'absolute', left: 6, top: 48, width: 300, fontFamily: SERIF, fontWeight: 540, fontSize: 48, letterSpacing: '-0.03em', color: C.platinum}}>{d}</div><Ev x={300} y={0} w={580} h={168} r={34} kind="hot" size={54} title="Shift" sub="07:00–19:00" /></div>; })}
+            <div style={{position: 'absolute', left: 6, top: 48, width: 300, fontFamily: DISPLAY, fontWeight: 540, fontSize: 48, letterSpacing: '-0.022em', color: C.platinum}}>{d}</div><Ev x={300} y={0} w={580} h={168} r={34} kind="hot" size={54} title="Shift" sub="07:00–19:00" /></div>; })}
           <div style={{position: 'absolute', left: 80, top: 1296, width: 880, height: 150, borderRadius: 34, border: '4px dashed #8E3B2E', boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 44px', color: C.platinum, fontFamily: SANS, fontWeight: 600, fontSize: 54, letterSpacing: '-0.02em', opacity: go(t, extra - 0.35, 0.25)}}><span>Extra pay</span><span style={{fontSize: 84, color: C.ember, transform: `scale(${spring(t, extra, 14, 0.5)})`}}>£0</span></div>
         </Fill>
       </When>
@@ -78,7 +78,7 @@ const Review: React.FC = () => {
   return (
     <>
       <Fill s={{background: tint(t, [[0, C.olive], [R - 0.25, DARK], [calm, C.platinum]], mix)}} />
-      <Say lines={[0]} whole hi={["can't", 'open']} mark={C.platinum} out={R - 0.3} size={116} />
+      <Say lines={[0]} whole hi={["can't", 'open']} mark={C.platinum} out={R - 0.3} size={107} />
       <When to={R + 0.3}><Envelope t={t} out={go(t, R - 0.3, 0.5, ease.in)} /></When>
       <Caps skip={[2]} hi={['no', "can't", 'heads-up', 'fifteen', 'twenty', "don't"]} color={light > 0.5 ? C.ink : C.platinum} mark={light > 0.5 ? C.olive : '#8E3B2E'} />
       <When from={R - 0.1} to={calm + 0.5}><Fill s={{opacity: 1 - light, transform: `scale(${1 + dread * 0.1})`, transformOrigin: '42% 46%'}}><Bubble t={t} text="can we chat tomorrow?" at={chat} typing={typing} dread={dread} bpm={76} /></Fill></When>
@@ -99,7 +99,7 @@ const Review: React.FC = () => {
 // ---------- 03 Meet Doula ----------
 const Meet: React.FC = () => {
   const {t, at, R} = useVid();
-  const out = go(t, R - 0.32, 0.42, ease.in), tap = at('peak') + 0.05, lock = at('after') - 0.3, open = at('asks') + 0.3, feel = at('feel', 0, 1) + 0.12, weeks = at('give') - 0.25, prop = at('offers') - 0.15, move = at('once') + 0.14, moved = at('moves') - 0.15, usual = at('people') - 0.35;
+  const out = go(t, R - 0.32, 0.42, ease.in), tap = at('peak') + 0.05, lock = at('after') - 0.3, open = at('asks') + 0.3, feel = at('feel', 0, 1) + 0.12, weeks = at('give') - 0.25, prop = at('offers') - 0.15, move = at('once') + 0.14, moved = at('moves') - 0.15, usual = at('people') - 0.35, contour = at('this', 1) - 0.05;
   const [px, py] = homePoint(TOP), draw = D.now - 86400 + 86400 * go(t, R + 0.15, 1.6, ease.inOut), wk = lerp(1, 7, go(t, usual + 0.3, 1.5, ease.inOut)) * 86400;
   const sleepLit = go(t, at('sleep') - 0.1, 0.25) * (1 - go(t, at('health', 0, 1) + 0.1, 0.4)), meetLit = go(t, at('meetings') - 0.1, 0.25) * (1 - go(t, at('behind', 0, 1) + 0.2, 0.4));
   const picked = t > tap, scr = go(t, prop + 0.75, 0.6, ease.inOut) * 214;
@@ -114,14 +114,14 @@ const Meet: React.FC = () => {
       <When from={R - 0.2}>
         <Stage><Device dy={(1 - go(t, R - 0.12, 0.75)) * 1500} dark={t > lock + 0.2 && t < feel - 0.7} time={t < lock ? '17:40' : t < weeks ? '15:02' : '17:40'}
           shots={[wide(0, 1.72), zoomed(at('sleep') + 0.1, 330, 2.42, 190, 1.4), zoomed(at('meetings') + 0.2, 330, 2.42, 212, 1.2), zoomed(tap - 0.05, py + 20, 3.3, px - 36, 0.7), zoomed(at('client') - 0.1, 690, 2.55, undefined, 0.75), wide(lock + 0.3, 2.02, 0.6), zoomed(feel - 0.35, 600, 2.4, undefined, 0.6), wide(weeks + 0.35, 2.02, 0.6), zoomed(at('keeps') + 0.1, 220, 2.6), zoomed(at('spots') + 0.2, 380, 2.6), wide(prop + 0.3, 2.02, 0.5), zoomed(at('better') + 0.1, 560, 2.35), zoomed(move - 0.05, 600, 2.7, 180, 0.6), wide(moved + 0.5, 2.1), wide(usual + 0.4, 1.85), zoomed(at('while') + 0.6, 340, 2.42, undefined, 2.2)]}
-          over={<><Tap at={tap} x={px} y={py} /><Tap on="Client call looked" at={open + 0.28} x={250} y={286} /><Tap on="Very stressed" at={feel} x={120} y={650} /><Tap at={prop - 0.2} x={130} y={430} from={[60, 120]} /><Tap on="Move it" at={move} x={82} y={622} /><Banner at={moved + 0.15} to={usual - 0.1} title="Moved Client call to Mon 7 Dec 10:00." body="Book Walk Tue 1 Dec 17:45–18:15? · Work" /></>}>
+          over={<><Tap at={tap} x={px} y={py} /><Tap on="Client call looked" at={open + 0.28} x={250} y={286} /><Tap on="Very stressed" at={feel} x={120} y={650} /><Tap at={prop - 0.2} x={130} y={430} from={[60, 120]} /><Tap on="Move it" at={move} x={82} y={622} /><Tap at={contour} x={stylePoint('contours')[0]} y={stylePoint('contours')[1]} /><Banner at={moved + 0.15} to={usual - 0.1} title="Moved Client call to Mon 7 Dec 10:00." body="Book Walk Tue 1 Dec 17:45–18:15? · Work" /></>}>
           <Pages list={[
             {at: 0, el: <Home graph={graph} />},
             {at: lock, how: 'fade', el: <LockNote day="Tuesday 1 December" time="15:02" at={at('meeting') - 0.1} title="Client call looked stressful. Was it?" body="Your heart rate was well above your normal. Your answer helps me learn." />},
             {at: open + 0.34, how: 'fade', d: 0.25, el: <><Home /><Sheet k={go(t, open + 0.36, 0.5)} h={410} grab><CheckIn title="Client call" press={pressAt(t, feel)} done={go(t, feel, 0.15)} /></Sheet></>},
             {at: weeks, el: <><Stress k={(i) => spring(t, weeks + 0.25 + i * 0.12, 14, 0.75)} y={0} /><Sheet k={go(t, prop, 0.5)}><Proposal y={scr} k={spring(t, at('time') - 0.3, 13, 0.6)} press={[0, pressAt(t, move)]} /></Sheet></>},
             {at: moved, how: 'fade', el: <DayPage day="Monday 7 Dec" rows={D.proposal.rows as Row[]} label="Moved" show={(i) => (i === 1 ? spring(t, moved + 0.12, 13, 0.62) : 1)} />},
-            {at: usual, how: 'fade', el: <Home graph={{span: wk, lit: 'peaks', k: pat}} />},
+            {at: usual, how: 'fade', el: <Home graph={{span: wk, style: t > contour ? 'contours' : 'line', lit: 'peaks', k: pat}} />},
           ]} />
         </Device></Stage>
       </When>
@@ -139,7 +139,7 @@ const Which: React.FC = () => {
   return (
     <>
       <Fill s={{background: tint(t, [[0, C.platinum], [quiet, '#DDE4CB'], [card, C.platinum], [flags, '#F2DED2'], [next, C.platinum]], mix)}} />
-      <Say lines={[0, 1]} whole hi={['which']} mark="#EDB39A" out={R - 0.28} size={128} />
+      <Say lines={[0, 1]} whole hi={['which']} mark="#EDB39A" out={R - 0.28} size={118} />
       <When to={R + 0.3}><MeetGrid t={t} which={w} out={go(t, R - 0.25, 0.4, ease.in)} /></When>
       <Caps hi={['stress', 'recovery', 'peak', 'meeting', 'never', 'after', 'answer', 'heart', "doesn't", 'three', 'trigger', 'next']} mark={(x) => (x > flags && x < next ? '#EDB39A' : C.olive)} />
       <When from={R - 0.2}>
@@ -147,7 +147,7 @@ const Which: React.FC = () => {
           shots={[wide(0, 1.9), zoomed(at('stress') + 0.1, 330, 2.42, 200, 1.1), zoomed(tap, py + 26, 3.2, px - 40, 0.8), zoomed(at('meeting') + 0.1, 690, 2.55, undefined, 0.8), wide(quiet + 0.35, 2.02, 0.6), zoomed(after + 0.5, 230, 2.3), zoomed(card + 0.3, 240, 2.45), zoomed(at('heart') + 0.05, 190, 3.1, 290, 0.6), zoomed(walk + 0.45, 330, 2.5, 175, 0.7), zoomed(at('crisis') - 0.2, 520, 2.5, 190, 1), zoomed(flags + 0.4, 200, 2.7), zoomed(next + 0.5, 420, 2.6)]}
           over={<><Tap at={tap} x={px} y={py} /><Tap on="Very" at={ans} x={80} y={235} /></>}>
           <Pages list={[
-            {at: 0, el: <><Home graph={{upTo: D.now - 86400 + 86400 * go(t, R + 0.1, 1.3, ease.inOut), ...(t > at('tap') ? {upTo: undefined, pick: t > tap ? TOP : null, pickK: go(t, tap, 0.25), lit: 'meetings' as const, k: pulse(tap + 0.1, 1.2)} : {}), zones: 1 + 2.4 * Math.max(up, down)}} /></>},
+            {at: 0, el: <><Home graph={{upTo: D.now - 86400 + 86400 * go(t, R + 0.1, 1.3, ease.inOut), ...(t > at('tap') ? {upTo: undefined, pick: t > tap ? TOP : null, pickK: go(t, tap, 0.25), lit: 'meetings' as const, k: pulse(tap + 0.1, 1.2)} : {}), side: up - down}} /></>},
             {at: quiet, how: 'fade', el: <LockNote day="Tuesday 1 December" time={clock} at={after} title="Client call looked stressful. Was it?" body="Your heart rate was well above your normal. Your answer helps me learn." />},
             {at: card, how: 'fade', el: <Scroll tab={2} badge={3}><Section text="Recent events" s={{marginBottom: 12}} /><div style={{display: 'flex', flexDirection: 'column', gap: 12}}>{[D.open[1], D.open[0], D.open[2]].map((o, i) => <CheckInCard key={o.title} {...o} press={i ? undefined : [0, Math.max(pressAt(t, ans), go(t, ans, 0.15))]} />)}</div></Scroll>},
             {at: walk, how: 'fade', el: <Home graph={{lit: 'active', k: go(t, walk + 0.3, 0.4)}} />},
@@ -162,6 +162,6 @@ const Which: React.FC = () => {
 export const A: Record<string, Def> = {
   '01': {Scene: Christmas, bg: C.night, from: [520, 1100], sfx: ({at, R, beat}) => [...[0, 1, 2].flatMap((k): [number, string, number][] => [[0.12 + k * beat * 2, 'pop', 0.22], [0.45 + k * beat * 2, 'paper', 0.12]]), [R - 0.25, 'whoosh', 0.28], ...[0, 1, 2].map((i): [number, string, number] => [R + 0.2 + i * 0.55, 'thud', 0.4]), [at('extra'), 'nope', 0.35], [at('move') - 0.75, 'whooshbig', 0.24], [at('shift') + 0.18, 'tap', 0.55], [at('after') + 0.1, 'tap', 0.55], [at('recover') - 0.1, 'pop', 0.45], [at('recover'), 'chime', 0.24], [at('finds') - 0.05, 'ding', 0.36], [at('tap') + 0.12, 'tap', 0.6], [at('time') - 0.3, 'pop', 0.4], [at('time') - 0.2, 'chime', 0.3]]},
   '02': {Scene: Review, bg: C.olive, from: [520, 1100], sfx: ({at, R}) => [[0.72, 'nope', 0.22], [1.5, 'nope', 0.26], [2.3, 'nope', 0.3], [R - 0.28, 'whoosh', 0.3], [at('can') - 0.08, 'ding', 0.35], [at('no') + 0.02, 'tick', 0.28], [at('context'), 'thud', 0.45], [at('agenda'), 'thud', 0.55], [at('cancel') - 0.65, 'whooshbig', 0.28], [at('week') + 0.12, 'tap', 0.55], [at('evening') - 0.05, 'ding', 0.36], [at('heads-up', 0, 1) + 0.18, 'tap', 0.55], [at('prepare') - 0.12, 'pop', 0.45], [at('recover') - 0.12, 'pop', 0.45], [at('recover'), 'chime', 0.24]]},
-  '03': {Scene: Meet, from: [520, 1100], sfx: ({at, R}) => [[0.05, 'heart', 0.5], [0.6, 'heart', 0.5], [1.15, 'heart', 0.5], [at('your', 1) - 0.12, 'whoosh', 0.3], [R - 0.2, 'whooshbig', 0.32], [at('sleep') - 0.05, 'shimmer', 0.16], [at('meetings') - 0.05, 'pop', 0.34], [at('peak') + 0.05, 'tap', 0.55], [at('meeting') - 0.05, 'ding', 0.38], [at('asks') + 0.58, 'tap', 0.45], [at('feel', 0, 1) + 0.12, 'tap', 0.55], [at('feel', 0, 1) + 0.2, 'chime', 0.2], [at('give') - 0.25, 'whoosh', 0.2], ...[0, 1, 2, 3].map((i): [number, string, number] => [at('give') + i * 0.12, 'tick', 0.3]), [at('offers') - 0.35, 'tap', 0.4], [at('offers') - 0.15, 'whoosh', 0.2], [at('time') - 0.25, 'pop', 0.4], [at('once') + 0.14, 'tap', 0.6], [at('moves') - 0.05, 'pop', 0.42], [at('moves') + 0.05, 'chime', 0.3], [at('people') - 0.35, 'whooshbig', 0.2], [at('pattern') - 0.1, 'heart', 0.5], [at('while') - 0.1, 'heart', 0.45]]},
+  '03': {Scene: Meet, from: [520, 1100], sfx: ({at, R}) => [[0.05, 'heart', 0.5], [0.6, 'heart', 0.5], [1.15, 'heart', 0.5], [at('your', 1) - 0.12, 'whoosh', 0.3], [R - 0.2, 'whooshbig', 0.32], [at('sleep') - 0.05, 'shimmer', 0.16], [at('meetings') - 0.05, 'pop', 0.34], [at('peak') + 0.05, 'tap', 0.55], [at('meeting') - 0.05, 'ding', 0.38], [at('asks') + 0.58, 'tap', 0.45], [at('feel', 0, 1) + 0.12, 'tap', 0.55], [at('feel', 0, 1) + 0.2, 'chime', 0.2], [at('give') - 0.25, 'whoosh', 0.2], ...[0, 1, 2, 3].map((i): [number, string, number] => [at('give') + i * 0.12, 'tick', 0.3]), [at('offers') - 0.35, 'tap', 0.4], [at('offers') - 0.15, 'whoosh', 0.2], [at('time') - 0.25, 'pop', 0.4], [at('once') + 0.14, 'tap', 0.6], [at('moves') - 0.05, 'pop', 0.42], [at('moves') + 0.05, 'chime', 0.3], [at('people') - 0.35, 'whooshbig', 0.2], [at('this', 1) - 0.05, 'tap', 0.55], [at('this', 1), 'shimmer', 0.16], [at('pattern') - 0.1, 'heart', 0.5], [at('while') - 0.1, 'heart', 0.45]]},
   '04': {Scene: Which, from: [520, 1100], sfx: ({at, R}) => [[at('which') - 0.06, 'pop', 0.4], [at('which') + 0.02, 'pop', 0.38], [at('which') + 0.1, 'pop', 0.36], [R - 0.2, 'whoosh', 0.3], [at('stress') - 0.1, 'heart', 0.4], [at('tap') + 0.2, 'tap', 0.55], [at('tap') + 0.3, 'pop', 0.3], ...Array.from({length: 9}, (_, i): [number, string, number] => [at('never') - 0.3 + i * 0.2, 'tick', 0.16]), [at('right') - 0.05, 'ding', 0.4], [at('answer') + 0.2, 'tap', 0.55], [at('heart') + 0.02, 'heart', 0.5], [at('fast') - 0.3, 'whoosh', 0.2], [at("doesn't"), 'switch', 0.35], [at('three') - 0.2, 'tick', 0.4], [at('flags') - 0.02, 'tick', 0.45], [at('calls') - 0.05, 'thud', 0.45], [at('ones'), 'pop', 0.4], [at('ones') + 0.28, 'pop', 0.4], [at('coming') + 0.1, 'chime', 0.22]]},
 };

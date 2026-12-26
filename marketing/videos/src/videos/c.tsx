@@ -1,6 +1,6 @@
 import React from 'react';
 import type {Def} from '../def';
-import {C, Fill, SANS, SERIF, Say, When, clamp, ease, go, lerp, mix, spring, useVid} from '../lib';
+import {C, Fill, SANS, DISPLAY, Say, When, clamp, ease, go, lerp, mix, spring, useVid} from '../lib';
 import {AppIcon, D, DayPage, Device, Home, Lock, Note, Springboard, Tap, homePoint, pressAt} from '../app';
 import {Caps, Stage, tint, wide} from '../film';
 import {AiMail, AllOn, CalendarWall, Cv, Ev, FreeMonths, NightDesk, NoTime, Payslip, PhotoCard, Promoted, Stories, Train} from '../props';
@@ -25,7 +25,7 @@ const Wrote: React.FC = () => {
       <Fill s={{background: tint(t, [[0, C.mossDeep], [doc, C.platinum], [good, C.pale], [boss, '#DFE3EA'], [ride, '#262B22'], [cant, C.platinum], [day, '#DDE4CB'], [which, C.mossDeep]], mix)}} />
       <When to={R + 0.2}><Stories t={t} out={go(t, R - 0.35, 0.4, ease.in)} /></When>
       <Say lines={[0, 1]} whole hi={['1,450', 'drained']} mark="#5F7A3F" color={C.platinum} dim={0.42} out={R - 0.3} />
-      <When to={R}><div style={{position: 'absolute', left: 80, top: 1330, padding: '20px 46px 26px', borderRadius: 60, background: C.platinum, color: C.ink, fontFamily: SERIF, fontWeight: 560, fontSize: 150, letterSpacing: '-0.045em', lineHeight: 1, fontVariantNumeric: 'tabular-nums', boxShadow: '0 30px 70px rgba(10,14,6,.4)', opacity: 1 - go(t, R - 0.35, 0.25)}}>{n.toLocaleString('en-GB')}<span style={{fontFamily: SANS, fontWeight: 600, fontSize: 46, letterSpacing: '-0.02em', marginLeft: 24}}>stories read</span></div></When>
+      <When to={R}><div style={{position: 'absolute', left: 80, top: 1330, padding: '20px 46px 26px', borderRadius: 60, background: C.platinum, color: C.ink, fontFamily: DISPLAY, fontWeight: 540, fontSize: 150, letterSpacing: '-0.022em', lineHeight: 1, fontVariantNumeric: 'tabular-nums', boxShadow: '0 30px 70px rgba(10,14,6,.4)', opacity: 1 - go(t, R - 0.35, 0.25)}}>{n.toLocaleString('en-GB')}<span style={{fontFamily: SANS, fontWeight: 600, fontSize: 46, letterSpacing: '-0.02em', marginLeft: 24}}>stories read</span></div></When>
       <Caps hi={['eat', 'pee', 'doctor', 'on', 'ai', 'harder', '75', 'five', "can't", 'drains', 'protect', 'which']} color={(x) => (dark(x) ? C.platinum : C.ink)} mark={(x) => (dark(x) ? '#5F7A3F' : x > boss && x < ride ? '#BCC6DD' : x > day ? C.olive : '#EDB39A')} />
       <When from={doc - 0.05} to={good + 0.35}><Fill s={{opacity: go(t, doc, 0.3)}}><NoTime t={t - doc} out={go(t, good, 0.3)} /></Fill></When>
       <When from={good} to={boss + 0.35}><AllOn t={t - good} on={at('on') - good - 0.05} out={go(t, boss, 0.3)} /></When>
@@ -57,13 +57,13 @@ const Paper: React.FC = () => {
       <Fill s={{background: tint(t, [[0, C.olive], [cut, '#F2DED2'], [cv, C.platinum], [night, '#12151C'], [many, '#1B1F16'], [stay, C.platinum]], mix, 0.35)}} />
       <When to={cut + 0.4}><Fill s={{opacity: 1 - go(t, cut, 0.3)}}><Promoted t={t} pop={0.55} /></Fill></When>
       <When from={cut} to={cv + 0.35}><Fill s={{opacity: go(t, cut + 0.05, 0.25) * (1 - go(t, cv, 0.25))}}><Payslip t={t} less={at('less') - 0.1} stress={at('20x') - 0.15} /></Fill></When>
-      <Say lines={[0, 1]} whole hi={['promoted', 'less', '20x']} mark={t < cut ? C.platinum : '#EDB39A'} out={R - 0.3} size={100} />
+      <Say lines={[0, 1]} whole hi={['promoted', 'less', '20x']} mark={t < cut ? C.platinum : '#EDB39A'} out={R - 0.3} size={92} />
       <Caps skip={[3, 4]} hi={["doesn't", 'writing', 'quit', 'stay', 'links', 'protects', "can't"]} color={(x) => (dark(x) ? C.platinum : C.ink)} mark={(x) => (dark(x) ? '#8E3B2E' : x < night ? '#EDB39A' : C.olive)} />
       <When from={cv} to={night + 0.4}><Cv t={t - cv} slashAt={at('cv') - cv - 0.15} out={go(t, night, 0.4, ease.in)} /></When>
       <When from={night} to={many + 0.4}><Fill s={{opacity: go(t, night + 0.1, 0.3) * (1 - go(t, many, 0.3))}}><NightDesk t={t - night} />
-        <div style={{position: 'absolute', left: 80, top: 236, width: 920, fontFamily: SERIF, fontWeight: 540, fontSize: 104, letterSpacing: '-0.037em', lineHeight: 1.06, color: C.platinum}}>“{shown}{q2 >= 1 ? '”' : <span style={{opacity: Math.sin(t * 9) > 0 ? 0.9 : 0.15}}>|</span>}</div></Fill></When>
+        <div style={{position: 'absolute', left: 80, top: 236, width: 920, fontFamily: DISPLAY, fontWeight: 540, fontSize: 104, letterSpacing: '-0.022em', lineHeight: 1.06, color: C.platinum}}>“{shown}{q2 >= 1 ? '”' : <span style={{opacity: Math.sin(t * 9) > 0 ? 0.9 : 0.15}}>|</span>}</div></Fill></When>
       <When from={many} to={quit + 0.4}><Fill s={{opacity: 1 - go(t, quit, 0.3)}}>
-        {[[90, 520, 1], [330, 730, 0.8], [120, 940, 0.62], [380, 1130, 0.46], [90, 1310, 0.32]].map(([x, y, o], i) => { const k = spring(t, many + 0.12 + i * 0.17, 14, 0.62); return <div key={i} style={{position: 'absolute', left: x, top: y - 20, width: 620, padding: '34px 44px 42px', borderRadius: i % 2 ? '52px 52px 16px 52px' : '52px 52px 52px 16px', background: i % 2 ? '#5C6450' : '#363B2E', color: C.platinum, fontFamily: SERIF, fontWeight: 540, fontSize: 60, letterSpacing: '-0.035em', lineHeight: 1.02, opacity: clamp(k * 2) * o, transform: `scale(${k})`, transformOrigin: i % 2 ? '100% 100%' : '0% 100%', boxSizing: 'border-box', whiteSpace: 'nowrap'}}>I can’t afford to stop.</div>; })}
+        {[[90, 520, 1], [330, 730, 0.8], [120, 940, 0.62], [380, 1130, 0.46], [90, 1310, 0.32]].map(([x, y, o], i) => { const k = spring(t, many + 0.12 + i * 0.17, 14, 0.62); return <div key={i} style={{position: 'absolute', left: x, top: y - 20, width: 620, padding: '34px 44px 42px', borderRadius: i % 2 ? '52px 52px 16px 52px' : '52px 52px 52px 16px', background: i % 2 ? '#5C6450' : '#363B2E', color: C.platinum, fontFamily: DISPLAY, fontWeight: 540, fontSize: 60, letterSpacing: '-0.022em', lineHeight: 1.02, opacity: clamp(k * 2) * o, transform: `scale(${k})`, transformOrigin: i % 2 ? '100% 100%' : '0% 100%', boxSizing: 'border-box', whiteSpace: 'nowrap'}}>I can’t afford to stop.</div>; })}
       </Fill></When>
       <When from={quit}>
         <Stage><Device dy={(1 - go(t, quit, 0.65)) * 1500} dark={t < graph + 0.2} time={t < graph ? '19:24' : '17:40'} shots={[wide(0), zoomed(at('app') + 0.1, 300, 2.4), wide(swipe + 0.5, 2.1, 0.5), zoomed(at('stay') + 0.1, 310, 2.4), wide(graph + 0.35, 1.95, 0.5), zoomed(at('stress', 1) + 0.1, 330, 2.42, 215, 0.8), wide(day + 0.4, 2.1, 0.5), zoomed(at('meetings') + 0.1, 330, 2.5)]}
@@ -89,11 +89,11 @@ const Early: React.FC = () => {
   return (
     <>
       <Fill s={{background: tint(t, [[0, C.pale], [R, '#F2DED2'], [lunch, C.platinum], [app, C.pale], [read, C.platinum], [early, '#DDE4CB']], mix)}} />
-      <When to={R + 0.3}><CalendarWall t={t} dive={go(t, R - 0.42, 0.42, ease.in)} /></When>
-      <Say lines={[0]} whole hi={['too', 'many']} out={R - 0.25} size={108} />
+      <When to={R + 0.3}><Fill s={{maskImage: 'linear-gradient(transparent 560px, #000 700px)'}}><CalendarWall t={t} dive={go(t, R - 0.42, 0.42, ease.in)} /></Fill></When>
+      <Say lines={[0]} whole hi={['too', 'many']} out={R - 0.25} size={99} />
       <Caps hi={['managers', 'consultants', 'founders', 'lunch', 'iphone', 'heart', 'behind', 'protects', 'early', 'three']} mark={(x) => (x < lunch ? '#EDB39A' : C.olive)} />
       <When from={R} to={lunch + 0.4}><Fill s={{opacity: 1 - go(t, lunch, 0.3)}}>
-        {['Manager', 'Consultant', 'Founder'].map((n, i) => { const a = at(['managers', 'consultants', 'founders'][i]) - 0.12, k = spring(t, a, 14, 0.7); return <div key={n} style={{position: 'absolute', left: 56 + i * 330, top: 640 + (i % 2) * 44, width: 308, height: 800, borderRadius: 40, background: C.card, overflow: 'hidden', opacity: clamp(k * 2), transform: `translateY(${(1 - k) * 420}px) rotate(${(i - 1) * 2 * k}deg)`, boxShadow: '0 34px 70px rgba(122,46,28,.16)'}}><div style={{height: 96, background: C.moss, color: C.platinum, display: 'grid', placeItems: 'center', fontFamily: SERIF, fontWeight: 560, fontSize: 50, letterSpacing: '-0.03em'}}>{n}</div>{DAY.map(([title, y, h], j) => { const q = spring(t, a + 0.12 + j * 0.05, 15, 0.6); return <Ev key={j} x={20} y={96 + y} w={268} h={h} r={20} size={36} title={DAY[(j + i * 2) % 6][0]} kind={(j + i) % 3 === 1 ? 'hot' : 'plain'} s={{opacity: clamp(q * 2), transform: `scale(${lerp(0.7, 1, q)})`}} />; })}</div>; })}
+        {['Manager', 'Consultant', 'Founder'].map((n, i) => { const a = at(['managers', 'consultants', 'founders'][i]) - 0.12, k = spring(t, a, 14, 0.7); return <div key={n} style={{position: 'absolute', left: 56 + i * 330, top: 640 + (i % 2) * 44, width: 308, height: 800, borderRadius: 40, background: C.card, overflow: 'hidden', opacity: clamp(k * 2), transform: `translateY(${(1 - k) * 420}px) rotate(${(i - 1) * 2 * k}deg)`, boxShadow: '0 34px 70px rgba(122,46,28,.16)'}}><div style={{height: 96, background: C.moss, color: C.platinum, display: 'grid', placeItems: 'center', fontFamily: DISPLAY, fontWeight: 540, fontSize: 50, letterSpacing: '-0.022em'}}>{n}</div>{DAY.map(([title, y, h], j) => { const q = spring(t, a + 0.12 + j * 0.05, 15, 0.6); return <Ev key={j} x={20} y={96 + y} w={268} h={h} r={20} size={36} title={DAY[(j + i * 2) % 6][0]} kind={(j + i) % 3 === 1 ? 'hot' : 'plain'} s={{opacity: clamp(q * 2), transform: `scale(${lerp(0.7, 1, q)})`}} />; })}</div>; })}
       </Fill></When>
       <When from={lunch} to={app + 0.4}><Fill s={{opacity: 1 - go(t, app, 0.3)}}>
         <PhotoCard k={spring(t, lunch + 0.05, 14, 0.75)} x={150} y={600} w={780} h={820} r={-1.5} photo="lunch" name="Lunch" result="planned 12:30" />

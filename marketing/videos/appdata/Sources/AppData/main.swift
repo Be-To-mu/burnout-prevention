@@ -86,8 +86,12 @@ func body(recovery: [Activity: Double], seed: UInt64) -> SampleBundle {
             let p = at.split(separator: ":").map { Double($0)! }, k = (h - p[0] - p[1] / 60) * 60 / mins
             if k > 0, k < 1 { stress = max(stress, size * sin(k * .pi)) }
         }
-        if h < 7 || h >= 23 { bpm = 55 + drift * 0.45 - 2 * sin((h < 7 ? h + 1 : h - 23) / 8 * .pi) }
-        for i in 0..<5 { out.heartRate.append(HRPoint(date: t + Double(i) * 60, bpm: bpm * (1 + stress) + (h < 7 || h >= 23 ? 2.6 : 4.2) * r.normal())) }   // a reading a minute
+        if h < 7 || h >= 23 {
+            // Sleep comes in cycles of about an hour and a half. The last eight nights are calmer than the ones before.
+            let into = h < 7 ? h + 1 : h - 23, night = Double(cal.component(.day, from: t - 12 * 3600)), calmer = t > now - 8 * 86400
+            bpm = 56 + drift * 0.3 - 2 * sin(into / 8 * .pi) + (calmer ? -4.6 - 1.3 * sin(into / 1.6 * 2 * .pi + night) - 0.45 * sin(into / 0.7 * 2 * .pi + night * 2) : 1.7)
+        }
+        for i in 0..<5 { out.heartRate.append(HRPoint(date: t + Double(i) * 60, bpm: bpm * (1 + stress) + (h < 7 || h >= 23 ? 1.5 : 4.2) * r.normal())) }   // a reading a minute
         // Variability falls under stress and rises when someone unwinds. Everyday drift alone never looks like stress.
         out.hrv.append((t, 52 + 8 * min(1, max(0, (slow - 0.3) * 1.6, (-slow - 1.6) * 1.5)) - 420 * max(0, stress - 0.022) + 12 * ease + 0.7 * r.normal()))
         t += 300

@@ -1,6 +1,7 @@
 import React from 'react';
 import '@fontsource-variable/source-serif-4/opsz.css';
 import '@fontsource-variable/inter/wght.css';
+import '@fontsource-variable/urbanist/wght.css';
 import {Audio, Composition, Sequence, staticFile, useVideoConfig} from 'remotion';
 import {C, Fill, TIMING, Tm, TmProvider, atFor, clamp} from './lib';
 import {EndCard} from './brand';

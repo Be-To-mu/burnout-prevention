@@ -5,7 +5,7 @@ import {CheckIn, D, Device, HealthAsk, Home, Lock, Note, Onboarding, Profile, Pr
 /** Every rebuilt app screen, one per second: node stills.mjs out.png screens@0,1,2 */
 const top = D.day.tiers[0].peaks[0].t;
 const SCREENS: React.ReactNode[] = [
-  <Home />, <Home graph={{pick: top, lit: 'meetings', k: 1}} />, <Home graph={{span: 7 * 86400}} />, <Home y={330} />,
+  <Home />, <Home graph={{pick: top, lit: 'meetings', k: 1}} />, <Home graph={{span: 7 * 86400}} />, <Home graph={{style: 'contours'}} />, <Home graph={{style: 'bars'}} />, <Home graph={{style: 'contours', span: 7 * 86400}} />, <Home y={330} />,
   <Profile />, <Profile y={560} />, <Profile y={1180} />, <Profile y={1800} />, <Profile y={2500} />,
   <Relax />, <Relax y={500} />,
   <><Relax /><Sheet k={1}><Schedule /></Sheet></>, <><Relax /><Sheet k={1}><Schedule done={1} /></Sheet></>,
