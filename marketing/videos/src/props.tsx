@@ -90,7 +90,7 @@ export const Lights: React.FC<{t: number; beat: number; y: number; o: number}> =
 };
 export const Feed: React.FC<{t: number; beat: number}> = ({t, beat}) => {
   const step = (k: number) => go(t, 0.45 + k * beat * 2, 0.55, ease.inOut), scroll = (step(0) + step(1) + step(2) + step(3)) * 470;
-  return <div style={{position: 'absolute', left: 0, right: 0, top: 58 - scroll}}>{[['mum & dad', '#C4684A', <Tree key="a" t={t} />], ['the cousins', '#7F9A56', <Family key="b" />], ['sam', '#D9B15A', <Dinner key="c" />], ['jules', '#7C88A8', <Tree key="d" t={t + 2} />], ['the cousins', '#7F9A56', <Family key="e" />]].map(([who, c, el], i) => <Post key={i} y={i * 470} who={who as string} tint={c as string} likes={[84, 131, 97, 62, 118][i] + (t > 0.35 + i * beat * 2 ? 1 : 0)} heart={(t - 0.1 - i * beat * 2) / 0.3}>{el}</Post>)}</div>;
+  return <div style={{position: 'absolute', inset: '56px 0 0', overflow: 'hidden'}}><div style={{position: 'absolute', left: 0, right: 0, top: 2 - scroll}}>{[['mum & dad', '#C4684A', <Tree key="a" t={t} />], ['the cousins', '#7F9A56', <Family key="b" />], ['sam', '#D9B15A', <Dinner key="c" />], ['jules', '#7C88A8', <Tree key="d" t={t + 2} />], ['the cousins', '#7F9A56', <Family key="e" />]].map(([who, c, el], i) => <Post key={i} y={i * 470} who={who as string} tint={c as string} likes={[84, 131, 97, 62, 118][i] + (t > 0.35 + i * beat * 2 ? 1 : 0)} heart={(t - 0.1 - i * beat * 2) / 0.3}>{el}</Post>)}</div></div>;
 };
 
 // ---------- the envelope nobody opens ----------
